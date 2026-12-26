@@ -27,12 +27,20 @@ body{margin:0;background:var(--sand);color:var(--ink);font:700 16px/1.5 Tajawal,
 #pops{inset:0;direction:ltr;pointer-events:none}
 .top{top:9.5cqh;inset-inline:4cqw;display:grid;gap:1.4cqw;text-align:center;color:#fff;pointer-events:none}
 /* boards rendered in Blender: enamel in a brass frame, stretched from their middle */
-#ranks,#feed p,#banner,.crown h1,.card,#pad button{border-style:solid;border-color:transparent;border-image:var(--board) 54 fill/var(--rim)/0 stretch;border-width:calc(var(--rim)*.5)}
+#pad,#feed p,#banner,.crown h1,.card{border-style:solid;border-color:transparent;border-image:var(--board) 54 fill/var(--rim)/0 stretch;border-width:calc(var(--rim)*.5)}
 .gold{display:block;width:auto}
+#pad{--board:var(--dark-board);--rim:1.8cqw;margin:0 auto;padding:.2cqw .8cqw 0;display:grid;grid-template-columns:repeat(var(--n),auto);column-gap:2.6cqw;font-variant-numeric:tabular-nums;filter:drop-shadow(0 1cqw 1cqw #1a0c0480);pointer-events:auto}
+#pad button{all:unset;display:flex;gap:1.2cqw;align-items:center;min-height:7cqw;color:#ffd98a;font-size:3.1cqw;line-height:1.3;cursor:pointer}
+#pad button:focus-visible{outline:.4cqw solid #ffd98a}
+#pad b{padding-top:.5cqw}
+#pad img{width:5.4cqw;display:block}
+/* the route to the finish line, on the left */
+#route{left:5cqw;top:26cqh;height:46cqh;width:1.1cqw;direction:ltr;border-radius:1cqw;border:.3cqw solid #1a0c04;background:linear-gradient(0deg,#f6c453 calc(var(--p)*100%),#fff9 0);box-sizing:content-box;pointer-events:none}
+#route::before{content:"";position:absolute;left:50%;bottom:100%;width:7cqw;height:3.5cqw;transform:translateX(-50%);border:.3cqw solid #1a0c04;background:repeating-conic-gradient(#1a0c04 0 25%,#fff 0 50%) 0 0/1.75cqw 1.75cqw}
+#spot{position:absolute;left:50%;bottom:calc(var(--p)*100%);transform:translate(-3.5cqw,50%);display:flex;align-items:center;gap:1.2cqw;color:#fff;font-size:4cqw;font-variant-numeric:tabular-nums;text-shadow:0 .3cqw 1cqw #1a0c04,0 0 .4cqw #1a0c04}
+#spot img{width:7cqw;box-sizing:border-box;border:.4cqw solid #f6c453;border-radius:.5cqw;display:block}
+#spot b{padding-top:.6cqw}
 .digits{display:inline-flex;direction:ltr;align-items:center}
-#ranks{--board:var(--dark-board);--rim:1.8cqw;list-style:none;margin:0 auto;padding:.4cqw .8cqw .1cqw;display:flex;gap:2.4cqw;font-size:2.9cqw;line-height:1.3;font-variant-numeric:tabular-nums;color:#ffd98a;filter:drop-shadow(0 1cqw 1cqw #1a0c0480)}
-#ranks li{display:flex;gap:1.2cqw;align-items:center}
-#ranks img{width:4.4cqw;display:block;margin-top:-.5cqw}
 .pop{position:absolute;white-space:nowrap;color:#fff;font-size:3cqw;-webkit-text-stroke:.6cqw var(--ink);paint-order:stroke fill;animation:rise 1.5s ease-out forwards;pointer-events:none}
 .pop.gift{font-size:3.8cqw}
 @keyframes rise{from{transform:translate(-50%,0)}70%{opacity:1}to{transform:translate(-50%,-11cqw);opacity:0}}
@@ -72,12 +80,8 @@ body{margin:0;background:var(--sand);color:var(--ink);font:700 16px/1.5 Tajawal,
 .won .top,.won #banner{display:none}
 @keyframes drop{from{transform:translateY(-60cqh)}}
 #demo{inset-inline-start:3cqw;top:2.5cqh;background:#fff;color:var(--ink);font-size:2.9cqw;padding:.8cqw 2cqw .3cqw;border-radius:1cqw}
-#pad{inset-inline:3cqw;bottom:2.4cqh;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:1.6cqw}
 button{font:inherit;color:inherit;cursor:pointer;border:0}
 :focus-visible{outline:3px solid var(--red);outline-offset:2px}
-#pad button{--board:var(--cream-board);--rim:2.4cqw;background:none;padding:.5cqw .2cqw 0;display:grid;justify-items:center;gap:.8cqw;font-size:3cqw;line-height:1.2;filter:drop-shadow(0 .9cqw .5cqw #1a0c0480);min-height:44px}
-#pad button:active{transform:translateY(.7cqw)}
-#pad img{width:11cqw;display:block}
 #gear{top:2.2cqh;inset-inline-end:3cqw;background:var(--paper);border-radius:22px;min-height:44px;padding:4px 16px 0;font-size:15px}
 #wait{inset:0;display:grid;place-items:center;background:var(--sand);font-size:5cqw;text-align:center;padding:6cqw}
 /* host panel */
@@ -105,7 +109,6 @@ button:disabled{opacity:.5;cursor:default}
 #close{display:none}
 /* a phone held upright: the picture is the whole screen */
 @media(max-width:760px) and (max-aspect-ratio:3/4){#stage{width:100vw;height:100dvh;aspect-ratio:auto}}
-#pad:not(:has(:nth-child(6))){grid-template-columns:repeat(auto-fit,minmax(0,1fr))}
 @media(max-width:760px){body{grid-template-columns:minmax(0,1fr)}aside{position:fixed;inset:auto 0 0;width:auto;height:auto;max-height:78%;border-radius:18px 18px 0 0;box-shadow:0 -6px 0 #2a150933;z-index:5}aside:not(.open){display:none}#close{display:block}}
 body.clean aside{display:none}
 body.clean #gear{opacity:0}body.clean #gear:hover,body.clean #gear:focus-visible{opacity:1}
@@ -118,15 +121,15 @@ body.clean #gear{opacity:0}body.clean #gear:hover,body.clean #gear:focus-visible
     <canvas id="view" aria-label="سباق الطائرات"></canvas>
     <div id="pops"></div>
     <div class="top">
-      <ol id="ranks" aria-label="ترتيب الدول" hidden></ol>
+      <div id="pad" aria-label="نقاط الدول"></div>
     </div>
+    <div id="route" aria-label="المسار إلى خط النهاية" hidden><div id="spot"></div></div>
     <div id="feed" aria-live="off"></div>
     <div id="count" class="big" hidden></div>
     <p id="call" hidden></p>
     <div id="banner" class="big" hidden></div>
     <section id="podium" hidden></section>
     <div id="demo" hidden>تجربة: مشاهدون وهميون</div>
-    <div id="pad"></div>
     <button id="gear" type="button">الإعدادات</button>
     <div id="wait" class="big"><span id="load">سباق الدول<br>جاري تجهيز الطائرات</span></div>
   </div>
@@ -150,7 +153,7 @@ body.clean #gear{opacity:0}body.clean #gear:hover,body.clean #gear:focus-visible
   <button id="apply" type="button" disabled>اعتمد الدول</button>
   <h2>التجربة</h2>
   <label class="check" for="bots"><input type="checkbox" id="bots">مشاهدون وهميون</label>
-  <label class="check" for="taps"><input type="checkbox" id="taps" checked>أزرار التشجيع على الشاشة</label>
+  <label class="check" for="taps"><input type="checkbox" id="taps" checked>التشجيع بلمس الأعلام</label>
   <p>تتوقف التجربة تلقائياً عند الاتصال بالبث، فلا يُحسب إلا تشجيع المشاهدين.</p>
   <h2>قواعد السباق</h2>
   <label class="row" for="raceSeconds">مدة السباق<select id="raceSeconds"><option value="60">دقيقة</option><option value="120">دقيقتان</option><option value="180">3 دقائق</option><option value="300">5 دقائق</option></select></label>

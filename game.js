@@ -383,7 +383,7 @@ function fit() {
 const v3 = new THREE.Vector3(), back = new THREE.Vector3(), CLOSER = Math.max(.62, Math.min(1, (N + 3) / 13));
 const EYE = new THREE.Vector3(0, 158 * CLOSER, 128 * CLOSER), LOOK = new THREE.Vector3(0, 0, 0);   // the front row stays below the boards
 const eye = EYE.clone(), look = LOOK.clone(), eyeTo = eye.clone(), lookTo = look.clone(), aim = look.clone();
-let ranks = '', cutAt = -9, home = null, flying = false, night = 0, pace = 1;
+let cutAt = -9, home = null, flying = false, night = 0, pace = 1;
 function cut(p) {                                   // a new shot starts from the picture on screen now
   if (p !== 'podium' && p !== 'countdown' && p !== 'race' && p !== 'lobby' && p !== 'wait') return;
   eye.copy(camera.position); look.copy(aim);
@@ -521,13 +521,8 @@ function frame(dt) {
     v3.project(camera);
     j.sx = (v3.x + 1) / 2 * W; j.sy = (1 - v3.y) / 2 * H;
   });
-  // the first five, by flag, in one strip clear of the aircraft
-  const best = racing && top > 0 ? order.filter(i => race.points[i] > 0).slice(0, 5) : [], key = best.map(i => i + ':' + race.points[i]).join();
-  if (ranks !== key) {
-    ranks = key;
-    $('ranks').hidden = !best.length;
-    $('ranks').replaceChildren(...best.map(i => el('li', {}, flag(i), num(race.points[i]))));
-  }
+  // every flag with its points beside it, in one strip above the aircraft
+  totals.forEach((b, i) => { const t = num(race.points[i]); if (b.textContent !== t) b.textContent = t; });
   hud();
   // whoever leads is heard: their song during the race, and the winner's until the next one
   const singer = !$('sound').checked || !$('songs').checked ? -1 : won ? star : racing && top > 0 ? order[0] : -1;
@@ -537,6 +532,17 @@ function frame(dt) {
 
 function hud() {
   const left = Math.ceil(race.left);
+  // the route on the left: the leader's flag climbs to the finish line, beside it the time left to win
+  const on = race.phase === 'race' || race.phase === 'finish';
+  $('route').hidden = !on;
+  if (on) {
+    const secs = race.phase === 'race' ? left : 0, first = race.ranking()[0], who = race.points[first] > 0 ? first : -1, key = who + ':' + secs;
+    $('route').style.setProperty('--p', race.phase === 'race' ? Math.min(1, Math.max(0, 1 - race.left / race.settings.raceSeconds)).toFixed(4) : 1);
+    if ($('spot').dataset.key !== key) {
+      $('spot').dataset.key = key;
+      $('spot').replaceChildren(...(who < 0 ? [] : [flag(who)]), el('b', { textContent: `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}` }));
+    }
+  }
   if (race.phase === 'race' && left <= 5 && left > 0 && left !== lastTick) { lastTick = left; beep(660, .12); }
   if (race.phase === 'countdown') {
     const n = Math.ceil(race.left);
@@ -607,21 +613,21 @@ $('apply').addEventListener('click', () => {
 });
 count();
 
-$('pad').append(...COUNTRIES.map((c, i) => {
-  const b = el('button', { type: 'button' }, flag(i), c.name);
+const totals = COUNTRIES.map((c, i) => {
+  const points = el('b', { textContent: '0' }), b = el('button', { type: 'button', title: c.name }, flag(i), points);
   b.addEventListener('click', () => tap(i));
-  return b;
-}));
+  $('pad').append(b);
+  return points;
+});
+$('pad').style.setProperty('--n', Math.min(5, N));
 function tap(i) {
-  if (connected) return;                     // on air, only the audience moves the jets
+  if (connected || !$('taps').checked) return;                     // on air, only the audience moves the jets
   wake();
   race.add(i, 5, { type: 'tap', name: '' });
 }
 function view() {
-  $('pad').hidden = connected || !$('taps').checked || race.phase === 'podium';
   $('demo').hidden = connected || !bots;
 }
-$('taps').addEventListener('change', view);
 $('bots').addEventListener('change', e => { bots = e.target.checked; view(); });
 $('go').addEventListener('click', () => { wake(); $('panel').classList.remove('open'); if (race.phase === 'lobby' || race.phase === 'wait') race.start(race.phase === 'wait'); else race.stop();
   awake();
