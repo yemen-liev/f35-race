@@ -11,7 +11,7 @@ const store = {
   set(k, v) { try { localStorage.setItem('f35race.' + k, JSON.stringify(v)); return true; } catch { return false; } }, // false: private window
 };
 const COUNTRIES = ALL, starters = () => lineup(store.get('starters') ?? location.hash.slice(1).split('-')).map(c => ALL.indexOf(c));
-const LANE = 9.2, SPEED = 95, CALM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const LANE = 9.2, SPEED = 230, CALM = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const num = n => Math.round(n).toLocaleString('en-US');
 const short = n => n < 1e4 ? num(n) : n.toLocaleString('en-US', { notation: 'compact', maximumFractionDigits: 1 });
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
@@ -89,11 +89,13 @@ const fireworks = new Fireworks(scene, src => load.load(asset(src))), sparks = n
 // a flag's lights: its colours and gold; white only where there is little else, since fire is white already
 const festive = colors => { const all = [...new Set(colors)], bright = all.filter(c => c !== '#ffffff'); return [...(bright.length > 1 ? bright : all), '#ffc04a'].map(glowing); };
 let show = null;                                   // paths keyed in Blender, from show.json
+const rush = { value: 0 };                          // 0 still, 1 at full race speed
 const sandMap = texture('assets/sand.jpg', [14, 14]);
 // the tile is a grey noise: tint it between two sands
 const sandMat = new THREE.MeshLambertMaterial({ map: sandMap });
-sandMat.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>',
-  'float g=texture2D(map,vMapUv).r; float h=texture2D(map,vMapUv*.23).r; diffuseColor.rgb=mix(vec3(.40,.22,.11),vec3(.66,.43,.24),smoothstep(.02,.5,mix(g,h,.4)));'); };
+sandMat.onBeforeCompile = s => { s.uniforms.rush = rush; s.fragmentShader = 'uniform float rush;\n' + s.fragmentShader.replace('#include <map_fragment>',
+  // at speed the grains smear into streaks along the way: the same sand, stretched eight times
+  'float g=mix(texture2D(map,vMapUv).r,texture2D(map,vMapUv*vec2(1.,.12)).r,rush); float h=texture2D(map,vMapUv*.23).r; diffuseColor.rgb=mix(vec3(.40,.22,.11),vec3(.66,.43,.24),smoothstep(.02,.5,mix(g,h,.4)));'); };
 const ground = new THREE.Mesh(new THREE.PlaneGeometry(1400, 1400), sandMat);
 ground.rotation.x = -Math.PI / 2;
 ground.receiveShadow = true;
@@ -111,11 +113,19 @@ function field(geo, mat, places, period, shadow) {
   return m;
 }
 const white = new THREE.MeshLambertMaterial({ color: '#f7f2e8' }), red = new THREE.MeshLambertMaterial({ color: '#c8102e' });
-const EDGE = MAX * LANE / 2 + 6, rows = [...Array(24)].map((_, i) => -560 + i * 30);
-const lanes = field(new THREE.BoxGeometry(.7, .1, 13), white, rows.flatMap(z => [...Array(MAX + 3)].map((_, k) => [(k - MAX / 2 - 1) * LANE, .08, z])), 30);
+const EDGE = MAX * LANE / 2 + 6, rows = [...Array(24)].map((_, i) => -560 + i * 30), long = rows.filter((_, i) => i % 2 === 0);
+const lanes = field(new THREE.BoxGeometry(.7, .1, 30), white, long.flatMap(z => [...Array(MAX + 3)].map((_, k) => [(k - MAX / 2 - 1) * LANE, .08, z])), 60);
 // one side at a time, so the course can widen as aircraft join
 const posts = [-1, 1].flatMap(side => [0, 1].map(odd => Object.assign(field(new THREE.BoxGeometry(2.6, 4, 2.6), odd ? red : white,
-  rows.filter((_, i) => i % 2 === 0).flatMap(z => [0, 1, 2, 3, 4].filter(k => k % 2 === odd).map(k => [0, 2 + 4 * k, z])), 60, true), { side })));
+  long.flatMap(z => [0, 1, 2, 3, 4].filter(k => k % 2 === odd).map(k => [0, 2 + 4 * k, z])), 60, true), { side })));
+
+// streaks of air rushing past, faster than the ground; the harder the race, the clearer they are
+const airMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
+const wind = field(new THREE.BoxGeometry(.13, .05, 34), airMat, [...Array(26)].flatMap(() => {
+  const x = (Math.random() - .5) * 110, y = 5 + Math.random() * 34, z = Math.random() * 240;
+  return [-560, -320, -80].map(from => [x, y, from + z]);
+}), 240);
+moving.at(-1)[3] = 2.1;
 
 { // hills on both sides, periodic along the course so the wrap cannot be seen
   const L = 360, g = new THREE.PlaneGeometry(260, L * 3, 26, 108).rotateX(-Math.PI / 2), p = g.attributes.position;
@@ -217,7 +227,12 @@ async function loadJets() {
   const { mat, geos } = flames(src => load.load(asset(src)));
   flameMat = mat;
   const wake = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: .22, depthWrite: false, side: THREE.DoubleSide });
-  const trailGeo = new THREE.BoxGeometry(.16, .05, 26).translate(0, 0, 16);
+  const trailGeo = new THREE.BoxGeometry(.16, .05, 26).translate(0, 0, 13);
+  // the cone of vapour round an aircraft that breaks away: open at the back, thickest at its rim
+  const coneGeo = new THREE.CylinderGeometry(1.2, 6.4, 7, 28, 1, true).rotateX(Math.PI / 2);
+  const coneMat = () => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { a: { value: 0 } },
+    vertexShader: 'varying vec2 p; void main(){ p=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+    fragmentShader: 'uniform float a; varying vec2 p; void main(){ float k=1.-p.y; gl_FragColor=vec4(1.,1.,1.,a*smoothstep(0.,.75,k)*smoothstep(1.,.86,k)); }' });
   COUNTRIES.forEach((c, i) => {
     const map = texture(`assets/paint_${c.id}.png`);
     const root = new THREE.Group(), fire = new THREE.Group();
@@ -225,12 +240,14 @@ async function loadJets() {
     const rest = new THREE.Mesh(parts, partMat);
     body.castShadow = rest.castShadow = true;
     fire.add(...geos.map(geo => new THREE.Mesh(geo, mat)));
-    const trails = [-5.2, 5.2].map(x => { const t = new THREE.Mesh(trailGeo, wake); t.position.x = x; return t; });
-    root.add(body, rest, fire, ...trails);
+    const trails = [-5.2, 5.2].map(x => { const t = new THREE.Mesh(trailGeo, wake); t.position.set(x, 0, 3); return t; });
+    const cone = new THREE.Mesh(coneGeo, coneMat());
+    cone.visible = false;
+    root.add(cone, body, rest, fire, ...trails);
     root.scale.setScalar(.92);
     root.visible = false;
     scene.add(root);
-    const j = { light: festive(c.colors), root, fire, trails, map, x: null, z: BEHIND, vz: 0, boost: 0, roll: 0, seed: i * 1.7, sx: 0, sy: 0 };
+    const j = { light: festive(c.colors), root, fire, trails, cone, burst: 0, map, x: null, z: BEHIND, vz: 0, boost: 0, roll: 0, seed: i * 1.7, sx: 0, sy: 0 };
     jets.push(j);
   });
 }
@@ -241,6 +258,7 @@ function onRace(kind, d) {
     const j = jets[d.country], gift = d.type === 'gift';
     if (!j || !race.active.includes(d.country)) return;
     j.boost = Math.min(3, j.boost + (gift ? .9 : .3) + Math.log10(1 + d.points) * .5);
+    if (gift) j.burst = 1;
     if (gift) j.vz -= Math.min(70, 20 + 14 * Math.log10(1 + d.points));       // a gift is a push that can be seen
     if (d.type !== 'tap' || pops < 14) pop(j, '+' + num(d.points), gift);
     if (gift) {
@@ -266,9 +284,9 @@ let pops = 0;
 function pop(j, text, gift) {
   if (pops > 40) return;
   pops++;
-  const p = el('div', { className: 'pop big' + (gift ? ' gift' : ''), textContent: text });
+  const p = el('div', { className: 'pop big' + (gift ? ' bonus' : ''), textContent: text });
   p.style.left = j.sx + (Math.random() - .5) * 26 + 'px';
-  p.style.top = j.sy - 26 + 'px';
+  p.style.top = j.sy - (gift ? 30 : 4) + 'px';                                // the two never lie on each other
   $('pops').append(p);
   setTimeout(() => { p.remove(); pops--; }, 1500);
 }
@@ -301,7 +319,7 @@ function phase(p) {
   $('go').textContent = p === 'lobby' ? 'ابدأ السباق' : p === 'wait' ? 'انطلق الآن' : 'أوقف السباق';
   if (p === 'lobby' || p === 'wait') { startGate.visible = endGate.visible = false; }
   if (p === 'countdown') { startGate.visible = true; endGate.visible = false; lastTick = 0; $('count').replaceChildren(); awake(); }
-  if (p === 'race') { lastLead = clock; beep(1100, .5); jets.forEach(j => { j.boost = 1.6; }); }
+  if (p === 'race') { lastLead = clock; beep(1100, .5); jets.forEach(j => { j.boost = 1.6; j.burst = 1; }); }
   if (p === 'finish') { endGate.visible = true; endGate.position.z = -SPEED * 3; beep(880, .25); beep(1100, .5, .25); }
   if (p === 'podium') podium();
 }
@@ -448,7 +466,7 @@ function fly(root, path, act, mirror) {
 }
 // Flame and sparks from the nozzle; a winner also draws its path in the sky from both wing tips.
 function burn(j, root, fire, win, dt, run, count = j) {
-  const f = .8 + j.boost * .5 + Math.random() * .08 + (win ? .35 : 0), wide = 1 + j.boost * .3;
+  const f = .8 + j.boost * .5 + Math.random() * .08 + (win ? .35 : rush.value * .55), wide = 1 + j.boost * .3;
   fire.scale.set(wide, wide, f);
   fire.position.z = 7 * (1 - f);
   const color = () => j.light[Math.floor(Math.random() * j.light.length)];
@@ -482,10 +500,13 @@ function frame(real) {
   const act = race.act(), star = act.part === 'salute' ? act.hero.country : race.result?.winner;
   if (won) nextAct(act);
   // after the win the ground passes at the speed of the camera ship
-  pace += ((race.phase === 'wait' ? .35 : 1) - pace) * Math.min(1, dt * 4);   // waiting aircraft hold back, then the support sends them off
+  pace += ((race.phase === 'wait' ? .3 : 1) - pace) * Math.min(1, dt * 4);   // waiting aircraft hold back, then the support sends them off
   const run = dt * (won && flying ? show.pace[Math.min(show.pace.length - 1, Math.round((act.part === 'show' ? act.t : 99) * show.fps))] : SPEED * pace);
-  for (const [m, period, base = 0] of moving) m.position.z = base + ((m.position.z - base + run) % period);
-  sandMap.offset.y = (sandMap.offset.y + run / 100) % 1;
+  for (const [m, period, base = 0, rate = 1] of moving) m.position.z = base + ((m.position.z - base + run * rate) % period);
+  wind.visible = !won && !CALM;
+  airMat.opacity = .55 * rush.value * rush.value;
+  sandMap.offset.y = (sandMap.offset.y + run / 100) % 100;    // every sampling scale is a whole number per 100
+  rush.value += ((won ? 0 : racing ? .8 : .3) - rush.value) * Math.min(1, dt * 2);
   // the start gate arrives as the countdown ends, the finish gate as the race does
   if (startGate.visible) {
     startGate.position.z = race.phase === 'countdown' ? 10 - race.left * SPEED : startGate.position.z + run;
@@ -499,10 +520,11 @@ function frame(real) {
     // distance behind the leader always follows the points, so the order on screen is the ranking
     const place = order.indexOf(i), slot = race.active.indexOf(i);
     if (slot < 0) {
-      if (j.root.visible) { j.root.visible = false; j.map.dispose(); }      // its picture leaves the graphics memory
+      if (j.flew) { j.flew = j.root.visible = false; j.map.dispose(); }      // its picture leaves the graphics memory
       j.x = null; j.z = BEHIND; j.vz = 0; j.tip = null;
       return;
     }
+    j.flew = true;
     const lane = (slot - (race.active.length - 1) / 2) * LANE;
     j.x = j.x === null ? lane : j.x + (lane - j.x) * Math.min(1, dt * 3);
     let goal = racing || race.phase === 'podium' ? (60 * (1 - Math.exp(-(top - race.points[i]) / scale)) + place * 1.6 - 40) * spread * CLOSER : 0;
@@ -510,15 +532,19 @@ function frame(real) {
     j.vz += ((goal - j.z) * 3.2 - j.vz * 3) * dt;
     j.z += j.vz * dt;
     j.boost *= Math.exp(-dt * 1.1);
+    j.burst = Math.max(0, j.burst - dt * 1.25);
+    j.cone.visible = j.burst > 0 && !won;
+    if (j.cone.visible) { const g = 1 - j.burst; j.cone.material.uniforms.a.value = Math.min(1, g * 8) * j.burst * .85; j.cone.scale.set(.8 + g * .5, .8 + g * .5, .8 + g * .9); j.cone.position.z = -1 + g * 6; }
+    const shiver = won || CALM ? 0 : rush.value * .16;                 // the air shakes an aircraft at this speed
     const win = won && star === i, sway = Math.sin(clock * 1.1 + j.seed);
     j.roll += (sway * .1 - j.roll) * Math.min(1, dt * 4);
-    j.root.position.set(j.x + sway * .5, 14 + (slot % 2) * 4 + Math.sin(clock * 1.4 + j.seed * 2) * .7, j.z);
+    j.root.position.set(j.x + sway * .5, 14 + (slot % 2) * 4 + Math.sin(clock * 1.4 + j.seed * 2) * .7 + Math.sin(clock * 47 + j.seed * 5) * shiver, j.z + Math.sin(clock * 39 + j.seed * 3) * shiver);
     j.root.rotation.set(j.vz * -.006, 0, CALM ? 0 : j.roll);
     if (won && race.result.winner === i) home ??= j.root.position.clone();
     if (win && flying) fly(j.root, act.part === 'show' ? 'jet' : act.part === 'salute' ? 'hero' : 'rest', act);
     else if (win) j.root.position.copy(home);
     j.root.visible = !won || win;
-    j.trails.forEach(t => { t.visible = !(won && flying); });   // straight streaks would stay stiff through a loop
+    j.trails.forEach(t => { t.visible = !(won && flying); t.scale.z = .6 + rush.value * 1.5 + j.boost * .3; });   // straight streaks would stay stiff through a loop
     if (j.root.visible) burn(j, j.root, j.fire, win, dt, run);
   });
   wings.forEach((w, k) => {
@@ -559,9 +585,10 @@ function frame(real) {
   const ease = Math.min(1, since / (race.phase === 'countdown' ? .7 : 1)), k = ease * ease * (3 - 2 * ease);
   camera.position.lerpVectors(eye, eyeTo, k);
   aim.lerpVectors(look, lookTo, k);
+  if (!CALM && !won) { const q = rush.value * .14; camera.position.x += Math.sin(clock * 31) * q; camera.position.y += Math.sin(clock * 37 + 1) * q; }
   camera.lookAt(aim);
-  // while the invitation is up the picture slides down a little, so it never lies on the leader
-  const inviting = (race.phase === 'countdown' || race.phase === 'race') && race.active.length < MAX ? .055 : 0;
+  // during a race the picture sits a little lower, so the flags never lie on the leader
+  const inviting = race.phase === 'countdown' || race.phase === 'race' || race.phase === 'finish' ? .055 : 0;
   if (Math.abs(inviting - slide) > 1e-4) { slide += (inviting - slide) * Math.min(1, dt * 2.5); camera.setViewOffset(W, H, 0, -slide * H, W, H); }
   fireworks.tick(dt, won && flying ? run : 0);
   const flagUp = won && flying && (act.part === 'show' ? act.t > 12.4 && act.t < 17.6 : act.part === 'salute' && act.t > .1 && act.t < SALUTE - .75);
@@ -587,10 +614,11 @@ function frame(real) {
     $('pad').replaceChildren(...race.active.map(i => totals[i].parentNode));
   }
   for (const i of race.active) { const t = short(race.points[i]); if (totals[i].textContent !== t) totals[i].textContent = t; }
+  const running = race.phase === 'countdown' || race.phase === 'race' || race.phase === 'finish';
   const room = race.phase === 'wait' || ((race.phase === 'countdown' || race.phase === 'race') && race.active.length < MAX);
-  if ($('call').hidden === room) $('call').hidden = !room;
-  $('call').style.visibility = $('banner').hidden ? '' : 'hidden';                 // news takes its place for a moment
+  $('call').style.visibility = room && $('banner').hidden ? '' : 'hidden';         // its place stays, so the flags never move; news uses it for a moment
   $('ways').hidden = race.phase !== 'wait';
+  if ($('call').hidden === (running || room)) $('call').hidden = !(running || room);
   if (room) invite();
   hud();
   // whoever leads is heard: their song during the race, and the winner's until the next one

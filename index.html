@@ -38,7 +38,7 @@ img.gift{width:5cqw;height:5cqw;object-fit:contain}
 #pad img{display:block}
 #pad img:not(.gift){width:6cqw}#pad .gift{filter:drop-shadow(0 .2cqw .4cqw #1a0c0499)}
 #call p{margin:0}
-#ways{font-size:4cqw;display:flex;justify-content:center;gap:5cqw;margin-top:1cqw}
+#ways{font-size:4cqw;text-shadow:0 .3cqw 1cqw #1a0c04,0 0 .4cqw #1a0c04;display:flex;justify-content:center;gap:5cqw;margin-top:1cqw}
 #ways span{display:flex;align-items:center;gap:1.4cqw}
 #ways img{width:6.4cqw}
 #pad.plain .gift{display:none}
@@ -51,7 +51,7 @@ img.gift{width:5cqw;height:5cqw;object-fit:contain}
 #spot b{padding-top:.6cqw}
 .digits{display:inline-flex;direction:ltr;align-items:center}
 .pop{position:absolute;white-space:nowrap;color:#fff;font-size:3cqw;-webkit-text-stroke:.6cqw var(--ink);paint-order:stroke fill;animation:rise 1.5s ease-out forwards;pointer-events:none}
-.pop.gift{font-size:3.8cqw}
+.pop.bonus{font-size:3.8cqw}
 @keyframes rise{from{transform:translate(-50%,0)}70%{opacity:1}to{transform:translate(-50%,-11cqw);opacity:0}}
 #feed{inset-inline-start:3cqw;bottom:22cqh;display:grid;gap:1cqw;justify-items:start;pointer-events:none}
 #feed p{--board:var(--cream-board);--rim:1.5cqw;margin:0;color:var(--ink);padding:.2cqw .8cqw 0;font-size:2.6cqw;display:flex;gap:1.4cqw;align-items:center;max-width:62cqw}
@@ -59,12 +59,12 @@ img.gift{width:5cqw;height:5cqw;object-fit:contain}
 #feed bdi{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #feed img{width:4cqw;flex:none}
 /* one plain line while the aircraft wait for the first support */
-/* right under the flags: TikTok's own comments cover the lower half of a stream */
+/* above the flags: TikTok's own comments cover the lower half of a stream */
 #call{margin:0;line-height:1.3;color:#fff;font-size:5.8cqw;text-shadow:0 .3cqw 1cqw #1a0c04,0 0 .4cqw #1a0c04;pointer-events:none;animation:fade .5s both}
 #count{inset:0;display:grid;place-items:center;pointer-events:none;filter:drop-shadow(0 2cqw 2cqw #1a0c04a0)}
 #count .gold{height:36cqw;animation:stamp .9s cubic-bezier(.2,1.6,.4,1) both}
 @keyframes stamp{from{transform:scale(2.4);opacity:0}30%{opacity:1}}
-#banner{--board:var(--red-board);--rim:2.6cqw;inset-inline:0;margin:auto;width:fit-content;max-width:94cqw;box-sizing:border-box;white-space:nowrap;top:20.5cqh;color:#ffe2a6;text-align:center;font-size:4.4cqw;padding:.7cqw 2cqw .1cqw;pointer-events:none;filter:drop-shadow(0 1.4cqw 1.4cqw #1a0c0480)}
+#banner{--board:var(--red-board);--rim:2.6cqw;inset-inline:0;margin:auto;width:fit-content;max-width:94cqw;box-sizing:border-box;white-space:nowrap;top:9.2cqh;color:#ffe2a6;text-align:center;font-size:4.4cqw;padding:.7cqw 2cqw .1cqw;pointer-events:none;filter:drop-shadow(0 1.4cqw 1.4cqw #1a0c0480)}
 #banner img{height:4.4cqw;vertical-align:-.7cqw;margin-inline:1.2cqw}
 /* the win: name above, the whole aircraft in the clear middle, results below */
 #podium{inset:0;pointer-events:none;text-align:center}
@@ -140,8 +140,9 @@ body.clean #gear{opacity:0}body.clean #gear:hover,body.clean #gear:focus-visible
     <canvas id="view" aria-label="سباق الطائرات"></canvas>
     <div id="pops"></div>
     <div class="top">
+      <div id="call" hidden><p id="callText"></p></div>
       <div id="pad" aria-label="نقاط الدول"></div>
-      <div id="call" hidden><p id="callText"></p><div id="ways"></div></div>
+      <div id="ways" hidden></div>
     </div>
     <div id="route" aria-label="المسار إلى خط النهاية" hidden><div id="spot"></div></div>
     <div id="feed" aria-live="off"></div>
