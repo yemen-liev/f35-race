@@ -24,7 +24,10 @@ const digits = text => { const s = el('span', { className: 'digits', role: 'img'
 
 for (const n of ['red', 'dark', 'cream']) $('stage').style.setProperty('--' + n + '-board', `url("${asset(`assets/ui_${n}.webp`)}")`);
 
+const INVITE = 'حط اسم بلدك وادخل التحدي';       // nothing on screen may ask for gifts: TikTok can restrict a stream for it
 const saved = store.get('settings', {});
+if (saved.launch === 'gift') delete saved.launch;
+delete saved.doubleEnd;
 if (!store.get('coin20')) { delete saved.coin; store.set('settings', saved); store.set('coin20', true); }   // a coin is now worth 20 points
 const race = new Race(COUNTRIES, saved, onRace, starters());
 let wins = store.get('wins', {});            // by country id, so changing the line-up keeps them
@@ -241,7 +244,7 @@ function onRace(kind, d) {
     if (gift) j.vz -= Math.min(70, 20 + 14 * Math.log10(1 + d.points));       // a gift is a push that can be seen
     if (d.type !== 'tap' || pops < 14) pop(j, '+' + num(d.points), gift);
     if (gift) {
-      say(d.country, d.name, 'أرسل هدية');
+      say(d.country, d.name, 'يدعم ' + COUNTRIES[d.country].name);
       // every gift sets off a firework in the flag's colours above its aircraft
       const p = j.root.position, c = j.light[Math.floor(Math.random() * j.light.length)];
       if (race.phase !== 'podium') fireworks.burst(v3.set(p.x, p.y + 4, p.z - 21), Math.min(16, 7 + Math.log10(1 + d.points) * 2.6), c, d.points >= 300 ? 1 : 0, 1.3);
@@ -249,12 +252,12 @@ function onRace(kind, d) {
       beep(520, .1); beep(780, .16, .1);
     } else beep(300 + d.country * 22, .05, 0, .04);
   } else if (kind === 'join') say(d.country, d.name, 'يشجع ' + COUNTRIES[d.country].name);
-  else if (kind === 'enter') { showBanner(flag(d.country), COUNTRIES[d.country].name + ' تدخل السباق', giftIcon(race.gifts[d.country])); beep(440, .14); beep(660, .14, .12); beep(880, .3, .24); if (jets[d.country]) jets[d.country].boost = 3; }
+  else if (kind === 'enter') { showBanner(flag(d.country), COUNTRIES[d.country].name + ' تدخل السباق'); beep(440, .14); beep(660, .14, .12); beep(880, .3, .24); if (jets[d.country]) jets[d.country].boost = 3; }
   else if (kind === 'full') { if (clock - lastFull > 4) { lastFull = clock; say(d.country, d.name, 'تدخل طائرتكم السباق القادم'); } }
-  else if (kind === 'choose') say(-1, d.name, CHOOSE);
+  else if (kind === 'choose') say(-1, d.name, INVITE);
   else if (kind === 'lead') {
     if (clock - lastLead > 5) { lastLead = clock; announce(d.country, 'في الصدارة'); }
-  } else if (kind === 'double') { announce(-1, 'النقاط مضاعفة الآن'); beep(990, .2); beep(1320, .4, .2); }
+  }
   else if (kind === 'launch') showBanner(flag(d.country), el('bdi', { textContent: d.name || COUNTRIES[d.country].name }), d.name ? ' أطلق السباق' : ' أطلقت السباق');
   else if (kind === 'phase') phase(d.phase);
 }
@@ -269,7 +272,6 @@ function pop(j, text, gift) {
   $('pops').append(p);
   setTimeout(() => { p.remove(); pops--; }, 1500);
 }
-const CHOOSE = 'اكتب اسم دولتك لتصلها هداياك';
 function say(country, name, text) {
   const p = el('p', {}, ...(country >= 0 ? [flag(country)] : []), el('bdi', { textContent: name }), el('span', { textContent: text }));
   $('feed').append(p);
@@ -293,10 +295,10 @@ function phase(p) {
   $('count').hidden = p !== 'countdown';
   if (p === 'wait') awake();
   if (p === 'lobby') { keepWins(); tally(); }
-  if (p === 'wait' || p === 'countdown') race.undecided().slice(-3).forEach(name => say(-1, name, CHOOSE));   // said during the show, when nobody saw it
+  if (p === 'wait' || p === 'countdown') race.undecided().slice(-3).forEach(name => say(-1, name, INVITE));   // said during the show, when nobody saw it
   $('pops').hidden = $('feed').hidden = p === 'podium';
   view();
-  $('go').textContent = p === 'lobby' ? 'ابدأ السباق' : p === 'wait' ? 'انطلق الآن بدون دعم' : 'أوقف السباق';
+  $('go').textContent = p === 'lobby' ? 'ابدأ السباق' : p === 'wait' ? 'انطلق الآن' : 'أوقف السباق';
   if (p === 'lobby' || p === 'wait') { startGate.visible = endGate.visible = false; }
   if (p === 'countdown') { startGate.visible = true; endGate.visible = false; lastTick = 0; $('count').replaceChildren(); awake(); }
   if (p === 'race') { lastLead = clock; beep(1100, .5); jets.forEach(j => { j.boost = 1.6; }); }
@@ -308,7 +310,7 @@ function podium() {
   const { winner, points } = race.result;
   keepWins();
   tally();
-  const next = el('footer', { textContent: race.settings.autoNext ? { off: 'السباق القادم بعد لحظات', gift: 'أول هدية تطلق السباق القادم' }[race.settings.launch] ?? 'أول دعم يطلق السباق القادم' : 'شكراً لكل من شجّع' });
+  const next = el('footer', { textContent: race.settings.autoNext ? (race.settings.launch === 'off' ? 'السباق القادم بعد لحظات' : INVITE) : 'شكراً لكل من شجّع' });
   if (winner < 0) {
     $('podium').replaceChildren(el('div', { className: 'crown' }, el('h1', {}, gold('nobody', 'لا فائز')), el('b', { textContent: 'لم تحصل أي دولة على تشجيع' })),
       el('div', { className: 'card' }, next));
@@ -623,16 +625,18 @@ for (const id of ['raceSeconds', 'comment', 'likesPerPoint', 'coin']) {
     store.set('settings', settings);
   });
 }
-const call = () => { $('callText').textContent = settings.launch === 'gift' ? 'أرسل هدية دولتك لينطلق السباق' : 'ادخل السباق: اكتب اسم دولتك أو أرسل هديتها'; };
+$('callText').textContent = INVITE;
 $('launch').value = settings.launch;
-$('launch').addEventListener('change', e => { settings.launch = e.target.value; store.set('settings', settings); call(); if (race.phase === 'wait') race.start(); });
-call();
-for (const id of ['autoNext', 'doubleEnd']) {
+$('launch').addEventListener('change', e => { settings.launch = e.target.value; store.set('settings', settings); if (race.phase === 'wait') race.start(); });
+for (const id of ['autoNext']) {
   $(id).checked = settings[id];
   $(id).addEventListener('change', e => { settings[id] = e.target.checked; store.set('settings', settings); });
 }
 
 // The host's own songs: one per country, kept on this device.
+const showGifts = () => $('pad').classList.toggle('plain', !$('icons').checked);
+$('icons').checked = store.get('icons', true); showGifts();
+$('icons').addEventListener('change', () => { store.set('icons', $('icons').checked); showGifts(); });
 for (const id of ['songs', 'sound', 'taps']) { $(id).checked = store.get(id, true); $(id).addEventListener('change', e => store.set(id, e.target.checked)); }
 const songOf = $('songOf');
 songOf.append(...COUNTRIES.map(c => el('option', { value: c.id, textContent: c.name })));
@@ -677,15 +681,15 @@ $('apply').addEventListener('click', () => {
 });
 count();
 
-// Which gift brings which country in, a few at a time, for countries not in the race yet.
+// Countries that can still come in, a few at a time.
 const found = g => !!(g.img || pics[g.id] || seen.includes(g));      // known to be on offer to this audience
 let invited = '';
 function invite() {
-  const out = COUNTRIES.map((_, i) => i).filter(i => !race.active.includes(i) && found(race.gifts[i])), k = Math.floor(Math.max(0, clock) / 4) * 3;
+  const out = COUNTRIES.map((_, i) => i).filter(i => !race.active.includes(i)), k = Math.floor(Math.max(0, clock) / 4) * 3;
   const three = [...new Set([0, 1, 2].map(n => out[(k + n) % out.length]))].filter(i => i >= 0), key = three.join();
   if (key === invited) return;
   invited = key;
-  $('ways').replaceChildren(...three.map(i => el('span', {}, flag(i), giftIcon(race.gifts[i]))));
+  $('ways').replaceChildren(...three.map(i => el('span', {}, flag(i), COUNTRIES[i].name)));
 }
 // The host's choice of gifts; two countries never share one, so taking a gift hands the old one over.
 function giftsChanged() {

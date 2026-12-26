@@ -37,10 +37,10 @@ img.gift{width:5cqw;height:5cqw;object-fit:contain}
 #pad img{display:block}
 #pad img:not(.gift){width:5.4cqw}
 #call p{margin:0}
-#ways{display:flex;justify-content:center;gap:5cqw;margin-top:1cqw}
+#ways{font-size:4cqw;display:flex;justify-content:center;gap:5cqw;margin-top:1cqw}
 #ways span{display:flex;align-items:center;gap:1.4cqw}
-#ways img:not(.gift){width:7cqw}
-#ways .gift{font-size:6cqw}#ways img.gift{width:7cqw;height:7cqw}
+#ways img{width:6.4cqw}
+#pad.plain .gift{display:none}
 #gifts label span{display:flex;align-items:center;gap:8px}#gifts img{width:30px}#gifts .row{grid-template-columns:minmax(0,1fr) 205px}#gifts select{text-overflow:ellipsis}
 /* the route to the finish line, on the left */
 #route{left:4.2cqw;top:26cqh;height:46cqh;width:1.1cqw;direction:ltr;border-radius:1cqw;border:.3cqw solid #1a0c04;background:linear-gradient(0deg,#f6c453 calc(var(--p)*100%),#fff9 0);box-sizing:content-box;pointer-events:none}
@@ -58,7 +58,7 @@ img.gift{width:5cqw;height:5cqw;object-fit:contain}
 #feed bdi{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #feed img{width:4cqw;flex:none}
 /* one plain line while the aircraft wait for the first support */
-#call{bottom:10.5cqh;inset-inline:2cqw;margin:0;text-align:center;color:#fff;font-size:4.6cqw;text-shadow:0 .3cqw 1cqw #1a0c04,0 0 .4cqw #1a0c04;pointer-events:none;animation:fade .5s both}
+#call{bottom:10.5cqh;inset-inline:2cqw;margin:0;text-align:center;color:#fff;font-size:5.8cqw;text-shadow:0 .3cqw 1cqw #1a0c04,0 0 .4cqw #1a0c04;pointer-events:none;animation:fade .5s both}
 #count{inset:0;display:grid;place-items:center;pointer-events:none;filter:drop-shadow(0 2cqw 2cqw #1a0c04a0)}
 #count .gold{height:36cqw;animation:stamp .9s cubic-bezier(.2,1.6,.4,1) both}
 @keyframes stamp{from{transform:scale(2.4);opacity:0}30%{opacity:1}}
@@ -172,6 +172,7 @@ body.clean #gear{opacity:0}body.clean #gear:hover,body.clean #gear:focus-visible
   <h2>هدايا الدول</h2>
   <p>كل دولة لها هدية بعملة واحدة. من يرسلها تدخل طائرة دولته، وكل هداياه بعدها تروح لها حتى يكتب اسم دولة ثانية.</p>
   <p>تيك توك يعرض هدايا مختلفة حسب البلد. إذا ما لقيت هدية عندك، غيّرها من هنا. وأي هدية بعملة واحدة تصل في بثك تنضاف للقائمة.</p>
+  <label class="check" for="icons"><input type="checkbox" id="icons" checked>إظهار صورة الهدية تحت علم الدولة</label>
   <details><summary>اختيار هدية كل دولة</summary><div id="gifts"></div></details>
 
   <h2>التجربة</h2>
@@ -183,12 +184,11 @@ body.clean #gear{opacity:0}body.clean #gear:hover,body.clean #gear:focus-visible
   <p>تتوقف التجربة تلقائياً عند الاتصال بالبث، فلا يُحسب إلا تشجيع المشاهدين.</p>
   <h2>قواعد السباق</h2>
   <label class="row" for="raceSeconds">مدة السباق<select id="raceSeconds"><option value="60">دقيقة</option><option value="120">دقيقتان</option><option value="180">3 دقائق</option><option value="300">5 دقائق</option></select></label>
-  <label class="row" for="launch">ينطلق السباق<select id="launch"><option value="support">عند أول دعم</option><option value="gift">عند أول هدية</option><option value="off">بدون انتظار</option></select></label>
+  <label class="row" for="launch">ينطلق السباق<select id="launch"><option value="support">عند أول دعم</option><option value="off">بدون انتظار</option></select></label>
   <label class="row" for="comment">نقاط التعليق<input id="comment" type="number" min="0" max="1000"></label>
   <label class="row" for="likesPerPoint">إعجابات لكل نقطة<input id="likesPerPoint" type="number" min="1" max="1000"></label>
   <label class="row" for="coin">نقاط كل عملة هدية<input id="coin" type="number" min="1" max="1000"></label>
   <label class="check" for="autoNext"><input type="checkbox" id="autoNext">سباق جديد تلقائياً</label>
-  <label class="check" for="doubleEnd"><input type="checkbox" id="doubleEnd">نقاط مضاعفة آخر 20 ثانية</label>
   <label class="check" for="sound"><input type="checkbox" id="sound" checked>الصوت</label>
   <h2>أغاني الدول</h2>
   <label class="check" for="songs"><input type="checkbox" id="songs" checked>أغنية الدولة المتقدمة</label>

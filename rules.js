@@ -78,8 +78,7 @@ export function lineup(ids) {
   return list.length >= 2 ? list : lineup(DEFAULT_LINEUP);
 }
 
-export const DEFAULTS = { raceSeconds: 120, comment: 5, likesPerPoint: 10, coin: 20, autoNext: true, doubleEnd: true, launch: 'support' };   // launch: what sends a waiting race off: 'support' (any), 'gift', or 'off' (does not wait)
-export const DOUBLE = 20; // closing seconds in which every point counts twice
+export const DEFAULTS = { raceSeconds: 120, comment: 5, likesPerPoint: 10, coin: 20, autoNext: true, launch: 'support' };   // launch: what sends a waiting race off: 'support' (any) or 'off' (does not wait)
 export const LAUNCH = 3; // seconds from the support that starts a race to the start
 export const COUNTDOWN = 6, FINISH = 4, PODIUM = 8;
 export const SHOW = 20, SALUTE = 4.5; // seconds: the winner's display, then a salute to the best supporter of each of the first three countries
@@ -138,7 +137,6 @@ export class Race {
     this.called = null;               // the support that starts the next race
   }
 
-  get double() { return this.phase === 'race' && this.settings.doubleEnd && this.left <= DOUBLE; }
 
   viewer(key) {
     let v = this.viewers.get(key);
@@ -234,14 +232,13 @@ export class Race {
     if (!(pts > 0)) return;
     const seated = this.enlist(country, ev.name), live = this.phase === 'race' && seated;
     if (this.phase === 'race' && !seated) this.notify('full', { country, name: ev.name });   // no place left: it counts, and flies, in the next race
-    if (live && this.double) pts *= 2;
     if (live) {
       this.points[country] += pts;
       this.reached[country] = ++this.stamp;
     } else {
       this.bank[country] += pts;
       this.banked[country] = ++this.stamp;
-      if (this.settings.launch !== 'gift' || ev.type === 'gift') this.called ??= { country, name: ev.name };
+      this.called ??= { country, name: ev.name };
     }
     if (ev.user) {
       const fans = live ? this.fans : this.nextFans, key = ev.user + '|' + country, f = fans.get(key) ?? { points: 0 };   // one viewer may back several countries
@@ -303,9 +300,7 @@ export class Race {
 
   tick(dt) {
     if (this.phase === 'lobby' || this.phase === 'wait') return;
-    const before = this.double;
     this.left -= dt;
-    if (this.double && !before && this.left > 0) this.notify('double', {});
     if (this.left > 0) return;
     if (this.phase === 'countdown') {
       const flies = this.list.map((_, i) => this.active.includes(i));
