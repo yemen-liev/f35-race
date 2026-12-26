@@ -225,8 +225,8 @@ function onRace(kind, d) {
   } else if (kind === 'join') say(d.country, `${d.name} يشجع ${COUNTRIES[d.country].name}`);
   else if (kind === 'choose') say(-1, `${d.name}: اكتب اسم دولتك لتصلها هديتك`);
   else if (kind === 'lead') {
-    if (clock - lastLead > 5) { lastLead = clock; announce(d.country, 'في الصدارة'); voice('lead_' + COUNTRIES[d.country].id, `${COUNTRIES[d.country].name} في الصدارة`); }
-  } else if (kind === 'double') { announce(-1, 'النقاط مضاعفة الآن'); voice('double', 'النقاط مضاعفة الآن'); beep(990, .2); beep(1320, .4, .2); }
+    if (clock - lastLead > 5) { lastLead = clock; announce(d.country, 'في الصدارة'); }
+  } else if (kind === 'double') { announce(-1, 'النقاط مضاعفة الآن'); beep(990, .2); beep(1320, .4, .2); }
   else if (kind === 'launch') showBanner(flag(d.country), el('bdi', { textContent: d.name || COUNTRIES[d.country].name }), d.name ? ' أطلق السباق' : ' أطلقت السباق');
   else if (kind === 'phase') phase(d.phase);
 }
@@ -267,8 +267,8 @@ function phase(p) {
   view();
   $('go').textContent = p === 'lobby' ? 'ابدأ السباق' : p === 'wait' ? 'انطلق الآن بدون دعم' : 'أوقف السباق';
   if (p === 'lobby' || p === 'wait') { startGate.visible = endGate.visible = false; }
-  if (p === 'countdown') { startGate.visible = true; endGate.visible = false; lastTick = 0; $('count').replaceChildren(); voice('ready', 'استعدوا للسباق'); awake(); }
-  if (p === 'race') { lastLead = clock; voice('go', 'انطلق السباق'); beep(1100, .5); jets.forEach(j => { j.boost = 1.6; }); }
+  if (p === 'countdown') { startGate.visible = true; endGate.visible = false; lastTick = 0; $('count').replaceChildren(); awake(); }
+  if (p === 'race') { lastLead = clock; beep(1100, .5); jets.forEach(j => { j.boost = 1.6; }); }
   if (p === 'finish') { endGate.visible = true; endGate.position.z = -SPEED * 3; beep(880, .25); beep(1100, .5, .25); }
   if (p === 'podium') podium();
 }
@@ -295,7 +295,6 @@ function podium() {
   wings = CALM ? [] : [0, 1, 2, 3].map(() => { const w = j.root.clone(); w.userData = { fire: w.children[j.root.children.indexOf(j.fire)] }; w.children.slice(-j.trails.length).forEach(t => { t.visible = false; }); w.visible = false; scene.add(w); return w; });
   wonAt = clock;
   [523, 659, 784, 1047].forEach((hz, k) => beep(hz, k === 3 ? .9 : .25, k * .16, .16));
-  voice('win_' + c.id, `الفائز هو ${c.name}`, .7);
 }
 // The podium in parts: the winner's display, a salute to each supporter, then the results.
 let parts = {}, onNow = '', wings = [];
@@ -310,7 +309,6 @@ function nextAct(act) {
     display('salute');
     drones.paint(flag(h.country));
     $('podium').replaceChildren(el('div', { className: 'hero' }, el('p', {}, `${['المركز الأول', 'المركز الثاني', 'المركز الثالث'][h.place - 1]} · أفضل داعم`, flag(h.country)), el('bdi', { textContent: h.name })));
-    voice('hero_' + c.id, `تحية لأبطال ${c.name}`, .2);
     [784, 988, 1175].forEach((hz, k) => beep(hz, k === 2 ? .7 : .2, k * .13, .12));
   } else {
     parts.crown.style.setProperty('--wait', act.part === 'show' ? '1s' : '0s');   // first the aircraft, then the board
@@ -360,35 +358,7 @@ function beep(hz, len, delay = 0, vol = .12) {
   o.start(t); o.stop(t + len);
 }
 
-// The commentator: recorded clips from assets/voice.json where there are any,
-// otherwise the device's own Arabic voice, and silence where there is neither.
-let clips = {}, playing;
 const songs = new Songs(asset);
-fetch(asset('assets/voice.json')).then(r => r.json()).then(j => { clips = j; }).catch(() => {});
-async function voice(key, text, delay = 0) {
-  if (!$('voice').checked) return;
-  if (!clips[key] || !audio) return void setTimeout(speak, delay * 1000, text);
-  try {
-    const raw = Uint8Array.from(atob(clips[key]), c => c.charCodeAt(0));
-    const src = audio.createBufferSource();
-    src.buffer = await audio.decodeAudioData(raw.buffer);
-    src.connect(audio.destination);
-    try { playing?.stop(); } catch { /* it had already ended */ }
-    playing = src;
-    src.start(audio.currentTime + delay);
-    songs.hush(audio, delay + src.buffer.duration + .2);
-  } catch { speak(text); }
-}
-function speak(text) {
-  const s = globalThis.speechSynthesis;
-  if (!s || !$('voice').checked) return;
-  const arabic = s.getVoices().find(v => /^ar/i.test(v.lang));
-  if (!arabic) return;
-  const u = new SpeechSynthesisUtterance(text);
-  u.voice = arabic; u.lang = arabic.lang; u.rate = 1.05;
-  s.cancel();
-  s.speak(u);
-}
 
 /* ---------- frame loop ---------- */
 let W = 0, H = 0, clock = 0, lastTick = 0;
@@ -653,10 +623,9 @@ function view() {
 }
 $('taps').addEventListener('change', view);
 $('bots').addEventListener('change', e => { bots = e.target.checked; view(); });
-$('go').addEventListener('click', () => { wake(); $('panel').classList.remove('open'); if (race.phase === 'lobby' || race.phase === 'wait') race.start(race.phase === 'wait'); else race.stop();   // iPhone allows speech only once a tap has started it
+$('go').addEventListener('click', () => { wake(); $('panel').classList.remove('open'); if (race.phase === 'lobby' || race.phase === 'wait') race.start(race.phase === 'wait'); else race.stop();
   awake();
 });
-globalThis.speechSynthesis?.getVoices();   // some browsers load the list only after being asked
 $('sound').addEventListener('change', wake);
 addEventListener('pointerdown', () => wake());   // a race started by a viewer has sound once the host has touched the screen
 $('gear').addEventListener('click', () => { document.body.classList.remove('clean'); $('panel').classList.toggle('open'); });

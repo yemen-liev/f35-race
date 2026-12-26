@@ -18,7 +18,7 @@ export class Songs {
   constructor(asset) {
     this.asset = asset;
     this.list = {}; this.own = {}; this.cache = new Map();
-    this.now = null; this.want = null; this.since = 0; this.quietUntil = 0;
+    this.now = null; this.want = null; this.since = 0;
     this.ready = Promise.all([
       fetch(asset('assets/songs.json')).then(r => r.json()).then(j => { this.list = j; }).catch(() => {}),
       ask('readonly', s => s.getAllKeys()).then(async keys => { for (const k of keys) this.own[k] = await ask('readonly', s => s.get(k)); }).catch(() => {}),
@@ -84,9 +84,6 @@ export class Songs {
     } catch { this.cache.delete(id); mine.failed = true; }
   }
 
-  /** The commentator is talking: the song steps back for that long. */
-  hush(audio, secs) { this.quietUntil = Math.max(this.quietUntil, audio.currentTime + secs); }
-
   /** Every frame: which country's song should be heard, and how loud. A lead has to last a moment before the song changes. */
   tick(audio, id, loud, dt, hold = 1.2) {
     if (!audio) return;
@@ -94,6 +91,6 @@ export class Songs {
     this.since = id === this.want ? this.since + dt : 0;
     this.want = id;
     if (id !== (this.now?.id ?? null) && this.since > (id ? hold : 0)) id ? this.play(id, audio) : this.stop(1.5);
-    this.now?.gain?.gain.setTargetAtTime(audio.currentTime < this.quietUntil ? loud * .28 : loud, audio.currentTime, .15);
+    this.now?.gain?.gain.setTargetAtTime(loud, audio.currentTime, .15);
   }
 }

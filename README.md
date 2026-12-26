@@ -15,6 +15,5 @@
 ## المصادر
 
 - الأعلام: flag-icons (رخصة MIT، النص في `assets/flag-icons.LICENSE.txt`).
-- صوت المعلّق مولّد بالذكاء الاصطناعي ببرنامج Supertonic 3 (رخصة OpenRAIL-M).
 - مصدر كل نشيد ورخصته في `assets/songs.json`.
 - الرسم ثلاثي الأبعاد: three.js (رخصة MIT).
