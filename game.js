@@ -11,7 +11,7 @@ const store = {
   set(k, v) { try { localStorage.setItem('f35race.' + k, JSON.stringify(v)); return true; } catch { return false; } }, // false: private window
 };
 const COUNTRIES = ALL, starters = () => lineup(store.get('starters') ?? location.hash.slice(1).split('-')).map(c => ALL.indexOf(c));
-const LANE = 9.2, SPEED = 230, CALM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const LANE = 9.2, SPEED = 185, CALM = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const num = n => Math.round(n).toLocaleString('en-US');
 const short = n => n < 1e4 ? num(n) : n.toLocaleString('en-US', { notation: 'compact', maximumFractionDigits: 1 });
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
@@ -117,7 +117,7 @@ const EDGE = MAX * LANE / 2 + 6, rows = [...Array(24)].map((_, i) => -560 + i * 
 const lanes = field(new THREE.BoxGeometry(.7, .1, 30), white, long.flatMap(z => [...Array(MAX + 3)].map((_, k) => [(k - MAX / 2 - 1) * LANE, .08, z])), 60);
 // one side at a time, so the course can widen as aircraft join
 const posts = [-1, 1].flatMap(side => [0, 1].map(odd => Object.assign(field(new THREE.BoxGeometry(2.6, 4, 2.6), odd ? red : white,
-  long.flatMap(z => [0, 1, 2, 3, 4].filter(k => k % 2 === odd).map(k => [0, 2 + 4 * k, z])), 60, true), { side })));
+  long.filter((_, i) => i % 2 === 0).flatMap(z => [0, 1, 2, 3, 4].filter(k => k % 2 === odd).map(k => [0, 2 + 4 * k, z])), 120, true), { side })));
 
 // streaks of air rushing past, faster than the ground; the harder the race, the clearer they are
 const airMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
@@ -247,7 +247,7 @@ async function loadJets() {
     root.scale.setScalar(.92);
     root.visible = false;
     scene.add(root);
-    const j = { light: festive(c.colors), root, fire, trails, cone, burst: 0, map, x: null, z: BEHIND, vz: 0, boost: 0, roll: 0, seed: i * 1.7, sx: 0, sy: 0 };
+    const j = { light: festive(c.colors), root, fire, trails, cone, burst: 0, push: 0, map, x: null, vx: 0, asked: 0, ready: false, z: BEHIND, vz: 0, boost: 0, roll: 0, seed: i * 1.7, sx: 0, sy: 0 };
     jets.push(j);
   });
 }
@@ -259,7 +259,7 @@ function onRace(kind, d) {
     if (!j || !race.active.includes(d.country)) return;
     j.boost = Math.min(3, j.boost + (gift ? .9 : .3) + Math.log10(1 + d.points) * .5);
     if (gift) j.burst = 1;
-    if (gift) j.vz -= Math.min(70, 20 + 14 * Math.log10(1 + d.points));       // a gift is a push that can be seen
+    if (gift) j.push += Math.min(70, 20 + 14 * Math.log10(1 + d.points));       // a gift is a push that can be seen
     if (d.type !== 'tap' || pops < 14) pop(j, '+' + num(d.points), gift);
     if (gift) {
       say(d.country, d.name, 'يدعم ' + COUNTRIES[d.country].name);
@@ -415,11 +415,14 @@ const songs = new Songs(asset);
 
 /* ---------- frame loop ---------- */
 let W = 0, H = 0, clock = 0, lastTick = 0;
-let sharp = 2, spent = 0, drawn = 0;
-function keepSmooth(dt) {                          // a slow phone gets fewer pixels rather than a stuttering race
+let sharp = 2, spent = 0, drawn = 0, tried = null, settled = false;
+function keepSmooth(dt) {                        // a slow phone gets fewer pixels rather than a stuttering race
   spent += dt; drawn++;
   if (spent < 4) return;
-  if (drawn / spent < 26 && sharp > 1) { sharp = Math.max(1, Math.min(sharp, devicePixelRatio || 1) - .35); W = 0; }
+  const rate = drawn / spent, full = Math.min(sharp, devicePixelRatio || 1);
+  if (tried && rate < tried.rate * 1.12) { sharp = tried.sharp; tried = null; settled = true; W = 0; }        // no gain (a phone saving power draws 30 a second whatever we do): back to sharp
+  else if (!settled && rate < 50 && full > 1) { tried = { rate, sharp: full }; sharp = Math.max(1, full - .4); W = 0; }
+  else tried = null;
   spent = drawn = 0;
 }
 function fit() {
@@ -464,9 +467,20 @@ function fly(root, path, act, mirror) {
   root.position.copy(home).add(back);
   root.quaternion.copy(turned);
 }
+// Unpacking an aircraft's picture takes a phone longer than one frame: done aside, before it is drawn for the first time.
+let turn = Promise.resolve();
+function unpack(j) {
+  turn = turn.then(async () => {
+    for (let n = 0; n < 40 && !j.map.image; n++) await new Promise(r => setTimeout(r, 50));
+    await Promise.race([j.map.image?.decode?.().catch(() => {}), new Promise(r => setTimeout(r, 800))]);
+    if (j.flew) renderer.initTexture(j.map);
+    j.ready = true;
+    await new Promise(r => setTimeout(r, 40));
+  });
+}
 // Flame and sparks from the nozzle; a winner also draws its path in the sky from both wing tips.
 function burn(j, root, fire, win, dt, run, count = j) {
-  const f = .8 + j.boost * .5 + Math.random() * .08 + (win ? .35 : rush.value * .55), wide = 1 + j.boost * .3;
+  const f = .8 + j.boost * .5 + Math.sin(clock * 19 + j.seed * 7) * .04 + (win ? .35 : rush.value * .55), wide = 1 + j.boost * .3;
   fire.scale.set(wide, wide, f);
   fire.position.z = 7 * (1 - f);
   const color = () => j.light[Math.floor(Math.random() * j.light.length)];
@@ -490,9 +504,20 @@ function burn(j, root, fire, win, dt, run, count = j) {
   });
 }
 
+// A phone hands out frames a little early or late; moving by the average, with the difference paid back slowly, keeps every step equal.
+let beat = 1 / 60, owed = 0;
+function even(real) {
+  if (real > .1) { owed = 0; return .1; }          // a real stop: go on from here
+  beat += (real - beat) * .08;
+  owed += real - beat;
+  const back = owed * .06;
+  owed -= back;
+  return Math.max(0, beat + back);
+}
+
 function frame(real) {
-  const dt = Math.min(.1, real);
-  keepSmooth(dt);
+  const dt = even(real);
+  keepSmooth(Math.min(.1, real));
   fit();
   clock += dt;
   for (let s = Math.min(1, real); s > 0; s -= .1) race.tick(Math.min(.1, s));   // a slow phone skips pictures, not seconds
@@ -524,21 +549,25 @@ function frame(real) {
       j.x = null; j.z = BEHIND; j.vz = 0; j.tip = null;
       return;
     }
-    j.flew = true;
+    if (!j.flew) { j.flew = true; j.ready = false; j.asked = clock; unpack(j); }
+    if (!j.ready && clock - j.asked < 2) { j.root.visible = false; j.x = null; j.z = Math.max(j.z, race.phase === 'wait' ? 0 : BEHIND); return; }
     const lane = (slot - (race.active.length - 1) / 2) * LANE;
-    j.x = j.x === null ? lane : j.x + (lane - j.x) * Math.min(1, dt * 3);
+    if (j.x === null) { j.x = lane; j.vx = 0; }
+    j.vx += ((lane - j.x) * 5 - j.vx * 4.2) * dt;
+    j.x += j.vx * dt;
     let goal = racing || race.phase === 'podium' ? (60 * (1 - Math.exp(-(top - race.points[i]) / scale)) + place * 1.6 - 40) * spread * CLOSER : 0;
     if (race.phase === 'finish' && place === 0) goal -= 6 * CLOSER;
-    j.vz += ((goal - j.z) * 3.2 - j.vz * 3) * dt;
+    const shove = j.push * (1 - Math.exp(-dt * 5));                    // the push of a gift, spread over a moment
+    j.push -= shove;
+    j.vz += ((goal - j.z) * 3.2 - j.vz * 3) * dt - shove;
     j.z += j.vz * dt;
     j.boost *= Math.exp(-dt * 1.1);
     j.burst = Math.max(0, j.burst - dt * 1.25);
     j.cone.visible = j.burst > 0 && !won;
     if (j.cone.visible) { const g = 1 - j.burst; j.cone.material.uniforms.a.value = Math.min(1, g * 8) * j.burst * .85; j.cone.scale.set(.8 + g * .5, .8 + g * .5, .8 + g * .9); j.cone.position.z = -1 + g * 6; }
-    const shiver = won || CALM ? 0 : rush.value * .16;                 // the air shakes an aircraft at this speed
     const win = won && star === i, sway = Math.sin(clock * 1.1 + j.seed);
-    j.roll += (sway * .1 - j.roll) * Math.min(1, dt * 4);
-    j.root.position.set(j.x + sway * .5, 14 + (slot % 2) * 4 + Math.sin(clock * 1.4 + j.seed * 2) * .7 + Math.sin(clock * 47 + j.seed * 5) * shiver, j.z + Math.sin(clock * 39 + j.seed * 3) * shiver);
+    j.roll += (sway * .1 - Math.max(-.5, Math.min(.5, j.vx * .05)) - j.roll) * Math.min(1, dt * 4);
+    j.root.position.set(j.x + sway * .5, 14 + (slot % 2) * 4 + Math.sin(clock * 1.4 + j.seed * 2) * .7, j.z);
     j.root.rotation.set(j.vz * -.006, 0, CALM ? 0 : j.roll);
     if (won && race.result.winner === i) home ??= j.root.position.clone();
     if (win && flying) fly(j.root, act.part === 'show' ? 'jet' : act.part === 'salute' ? 'hero' : 'rest', act);
@@ -585,7 +614,6 @@ function frame(real) {
   const ease = Math.min(1, since / (race.phase === 'countdown' ? .7 : 1)), k = ease * ease * (3 - 2 * ease);
   camera.position.lerpVectors(eye, eyeTo, k);
   aim.lerpVectors(look, lookTo, k);
-  if (!CALM && !won) { const q = rush.value * .14; camera.position.x += Math.sin(clock * 31) * q; camera.position.y += Math.sin(clock * 37 + 1) * q; }
   camera.lookAt(aim);
   // during a race the picture sits a little lower, so the flags never lie on the leader
   const inviting = race.phase === 'countdown' || race.phase === 'race' || race.phase === 'finish' ? .055 : 0;
@@ -634,7 +662,7 @@ function hud() {
   $('route').hidden = !on;
   if (on) {
     const secs = race.phase === 'race' ? left : 0, first = race.ranking()[0], who = race.points[first] > 0 ? first : -1, key = who + ':' + secs;
-    $('route').style.setProperty('--p', race.phase === 'race' ? Math.min(1, Math.max(0, 1 - race.left / race.length)).toFixed(4) : 1);
+    $('route').style.setProperty('--p', race.phase === 'race' ? Math.min(1, Math.max(0, 1 - race.left / race.length)).toFixed(3) : 1);
     if ($('spot').dataset.key !== key) {
       $('spot').dataset.key = key;
       $('spot').replaceChildren(...(who < 0 ? [] : [flag(who)]), el('b', { textContent: `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}` }));
