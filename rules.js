@@ -25,37 +25,46 @@ export const COUNTRIES = [
   { id: 'lebanon', name: 'لبنان', words: ['لبنان', 'لبناني', 'lebanon', 'liban'], flag: '🇱🇧', colors: ['#ed1c24', '#00a651', '#ffffff'] },
 ];
 // One-coin gifts, one for each country: sending it is the same as writing the country's name.
-// TikTok shows a gift's name in the viewer's language, so its number decides; not every gift is offered in every region.
+// TikTok shows a gift's name in the viewer's language, so its number decides, then its name. Those with a
+// picture were seen in the host's own gift list (December 2026); the rest may not be offered in every region.
 export const GIFTS = [
-  { id: '5655', name: 'Rose', ar: 'وردة', icon: '🌹' },
-  { id: '5269', name: 'TikTok', ar: 'تيك توك', icon: '🎵' },
-  { id: '6064', name: 'GG', ar: 'جي جي', icon: '🎮' },
-  { id: '7934', name: 'Heart Me', ar: 'قلب لي', icon: '💖' },
-  { id: '5827', name: 'Ice Cream Cone', ar: 'آيس كريم', icon: '🍦' },
-  { id: '6246', name: 'Thumbs Up', ar: 'إعجاب', icon: '👍' },
-  { id: '1480044', name: 'Falafel', ar: 'فلافل', icon: '🧆' },
-  { id: '6784', name: 'Cake Slice', ar: 'قطعة كيك', icon: '🍰' },
-  { id: '6247', name: 'Heart', ar: 'قلب', icon: '❤️' },
-  { id: '17085', name: 'Music Album', ar: 'ألبوم موسيقى', icon: '💿' },
-  { id: '6788', name: 'Glow Stick', ar: 'عصا مضيئة', icon: '🪄' },
-  { id: '6652', name: 'Lightning Bolt', ar: 'برق', icon: '⚡' },
+  { id: '5655', name: 'Rose', ar: 'وردة', icon: '🌹', img: 'assets/gift_rose.webp' },
+  { id: 'i-love-saudi', name: 'I Love Saudi', ar: 'أحب السعودية', icon: '💚', img: 'assets/gift_saudi.webp' },
+  { id: 'i-love-uae', name: 'I Love UAE', ar: 'أحب الإمارات', icon: '❤️', img: 'assets/gift_uae.webp' },
+  { id: '7934', name: 'Heart Me', ar: 'أحبني', icon: '💖', img: 'assets/gift_heartme.webp' },
+  { id: '5827', name: 'Ice Cream Cone', ar: 'أيس كريم', icon: '🍦', img: 'assets/gift_ice.webp' },
+  { id: '919346', name: 'Welcome Dallah', ar: 'دلة الترحيب', icon: '🫖', img: 'assets/gift_dallah.webp' },
+  { id: '6784', name: 'Cake Slice', ar: 'قطعة كعك', icon: '🍰', img: 'assets/gift_cake.webp' },
+  { id: '6788', name: 'Glow Stick', ar: 'عصا مضيئة', icon: '🪄', img: 'assets/gift_glow.webp' },
+  { id: '5269', name: 'TikTok', ar: 'تيك توك', icon: '🎵', img: 'assets/gift_tiktok.webp' },
+  { id: '6064', name: 'GG', ar: 'جبتها صح', icon: '🎮', img: 'assets/gift_gg.webp' },
+  { id: '15231', name: 'Love you so much', ar: 'أحبك كثيرًا', icon: '🤗', img: 'assets/gift_loveyou.webp' },
+  { id: '1444192', name: 'LIVE FEST 26', ar: 'لايف فست 26', icon: '🎶', img: 'assets/gift_livefest.webp' },
   { id: '1347121', name: 'Mirwas Beat', ar: 'مرواس', icon: '🥁' },
   { id: '1347195', name: 'SEA Shell', ar: 'صدفة', icon: '🐚' },
   { id: '13651', name: 'Go Popular', ar: 'انتشار', icon: '📈' },
-  { id: '15231', name: 'Love you so much', ar: 'أحبك كثيراً', icon: '💌' },
+  { id: '1480044', name: 'Falafel', ar: 'فلافل', icon: '🧆' },
   { id: '10716', name: 'Blow a kiss', ar: 'قبلة', icon: '😘' },
   { id: '637990', name: 'Treasure Clover', ar: 'برسيم الحظ', icon: '🍀' },
   { id: '19441', name: 'Freestyle', ar: 'رقصة حرة', icon: '🕺' },
   { id: '1462838', name: 'Little Acorn', ar: 'بلوطة', icon: '🌰' },
   { id: '12355', name: 'Club Cheers', ar: 'هتاف', icon: '📣' },
   { id: '1485682', name: 'Claw', ar: 'مخلب', icon: '🐾' },
+  { id: '6246', name: 'Thumbs Up', ar: 'إعجاب', icon: '👍' },
+  { id: '17085', name: 'Music Album', ar: 'ألبوم موسيقى', icon: '💿' },
+  { id: '6652', name: 'Lightning Bolt', ar: 'برق', icon: '⚡' },
   { id: '17712', name: 'Community Heart', ar: 'قلب المجتمع', icon: '💞' },
   { id: '5650', name: 'Wishing Bottle', ar: 'زجاجة الأمنيات', icon: '🍾' },
   { id: '7886', name: 'Music Play', ar: 'تشغيل موسيقى', icon: '🎧' },
   { id: '1374221', name: 'Eye for an Eye', ar: 'عين بعين', icon: '👁️' },
   { id: '59511', name: 'Blue Lightning', ar: 'برق أزرق', icon: '🌩️' },
 ];
-export const DEFAULT_GIFTS = { yemen: '5655', saudi: '5269', uae: '6064', egypt: '7934', iraq: '5827', kuwait: '6246', palestine: '1480044', qatar: '6784', algeria: '6247', morocco: '17085', syria: '6788', jordan: '6652', oman: '1347121', bahrain: '1347195', sudan: '13651', lebanon: '15231', tunisia: '10716', libya: '637990', turkey: '19441', japan: '1462838', france: '12355', germany: '1485682' };
+export const DEFAULT_GIFTS = { yemen: '5655', saudi: 'i-love-saudi', uae: 'i-love-uae', egypt: '7934', iraq: '5827', kuwait: '919346', qatar: '6784', morocco: '6788', palestine: '5269', algeria: '6064', syria: '15231', jordan: '1444192', oman: '1347121', bahrain: '1347195', sudan: '13651', lebanon: '1480044', tunisia: '10716', libya: '637990', turkey: '19441', japan: '1462838', france: '12355', germany: '1485682' };
+/** The same gift, by number or by name (the Arabic one only where it was read from TikTok itself). */
+export function sameGift(g, ev) {
+  const plain = t => normalize(t ?? '').replace(/\s+/g, ' ').trim(), name = plain(ev.gift);
+  return (!!ev.id && g.id === String(ev.id)) || (!!name && (plain(g.name) === name || (!!g.img && plain(g.ar) === name)));
+}
 
 export const MAX = 10;                                        // aircraft in one race
 export const DEFAULT_LINEUP = ['yemen', 'saudi', 'uae'];       // on the course from the start; any other country flies in when a viewer names it
@@ -174,10 +183,12 @@ export class Race {
     }
   }
 
-  /** The country a gift belongs to, by its number, else by its English name; -1 for any other gift. */
+  /** The country a gift belongs to: its own gift, or one that names it, as in "I Love UAE"; -1 for any other. */
   giftOf(ev) {
-    const name = s => String(s ?? '').toLowerCase().replace(/\s+/g, ' ').trim(), i = this.gifts.findIndex(g => ev.id && g?.id === String(ev.id));
-    return i >= 0 ? i : this.gifts.findIndex(g => g?.name && name(g.name) === name(ev.gift));
+    const byId = this.gifts.findIndex(g => ev.id && g?.id === String(ev.id)), i = byId >= 0 ? byId : this.gifts.findIndex(g => g && sameGift(g, ev));
+    if (i >= 0) return i;
+    const loves = /^(?:i )?love (.+)$|^احب (.+)$/.exec(normalize(ev.gift ?? '').trim());
+    return loves ? findCountry(loves[1] ?? loves[2], this.list) : -1;
   }
 
   likes(v, ev) {

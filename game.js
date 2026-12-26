@@ -3,7 +3,7 @@ import * as THREE from './assets/three.module.min.js';
 import { EulerLink } from './euler.js';
 import { Drones, Fireworks, Sparks, flames, follow, glowing, shape } from './show.js';
 import { Songs } from './songs.js';
-import { COUNTRIES as ALL, SALUTE, DEFAULTS, MAX, Race, GIFTS, findCountry, lineup } from './rules.js';
+import { COUNTRIES as ALL, SALUTE, DEFAULTS, MAX, Race, GIFTS, sameGift, findCountry, lineup } from './rules.js';
 
 const $ = id => document.getElementById(id);
 const store = {
@@ -31,11 +31,11 @@ let wins = store.get('wins', {});            // by country id, so changing the l
 if (Array.isArray(wins)) wins = Object.fromEntries(wins.map((w, i) => [ALL[i].id, w]));
 COUNTRIES.forEach((c, i) => { race.wins[i] = wins[c.id] ?? 0; });
 // Gifts: the list, any other one-coin gift seen on a stream, and which one belongs to each country.
-const seen = store.get('seenGifts', []).filter(g => g?.id && g.name), pics = store.get('giftPics', {}), ownGifts = store.get('gifts', {});
+const seen = store.get('seenGifts', []).filter(g => g?.id && g.name), pics = store.get('giftPics', {}), ownGifts = store.get('gifts2', {});
 const allGifts = () => [...GIFTS, ...seen];
 COUNTRIES.forEach((c, i) => { race.gifts[i] = allGifts().find(g => g.id === ownGifts[c.id]) ?? race.gifts[i]; });
 const giftIcon = g => {
-  const sign = () => el('i', { className: 'gift', textContent: g.icon ?? '🎁' }), pic = pics[g.id];
+  const sign = () => el('i', { className: 'gift', textContent: g.icon ?? '🎁' }), pic = g.img ? asset(g.img) : pics[g.id];
   if (!pic) return sign();
   const im = el('img', { className: 'gift', src: pic, alt: g.name });
   im.addEventListener('error', () => im.replaceWith(sign()));     // no picture: the sign stands in
@@ -44,10 +44,11 @@ const giftIcon = g => {
 /** Keeps the real picture of every one-coin gift that arrives, and offers unknown ones in the settings. */
 function learn(ev) {
   if (ev.type !== 'gift' || !ev.id || ev.price !== 1) return;
-  const known = allGifts().some(g => g.id === ev.id);
+  const own = allGifts().find(g => sameGift(g, ev)), known = !!own, id = own?.id ?? ev.id;
+  if (own?.img) return;
   if (!known && seen.length < 60) { seen.push({ id: ev.id, name: ev.gift, ar: ev.gift }); store.set('seenGifts', seen); }
-  const fresh = ev.pic && pics[ev.id] !== ev.pic;
-  if (fresh) { pics[ev.id] = ev.pic; store.set('giftPics', pics); }
+  const fresh = ev.pic && pics[id] !== ev.pic;
+  if (fresh) { pics[id] = ev.pic; store.set('giftPics', pics); }
   if (fresh || !known) giftsChanged();
 }
 const keepWins = () => { COUNTRIES.forEach((c, i) => { wins[c.id] = race.wins[i]; }); store.set('wins', wins); };
@@ -677,10 +678,11 @@ $('apply').addEventListener('click', () => {
 count();
 
 // Which gift brings which country in, a few at a time, for countries not in the race yet.
+const found = g => !!(g.img || pics[g.id] || seen.includes(g));      // known to be on offer to this audience
 let invited = '';
 function invite() {
-  const out = COUNTRIES.map((_, i) => i).filter(i => !race.active.includes(i)), k = Math.floor(Math.max(0, clock) / 4) * 3;
-  const three = [0, 1, 2].map(n => out[(k + n) % out.length]), key = three.join();
+  const out = COUNTRIES.map((_, i) => i).filter(i => !race.active.includes(i) && found(race.gifts[i])), k = Math.floor(Math.max(0, clock) / 4) * 3;
+  const three = [...new Set([0, 1, 2].map(n => out[(k + n) % out.length]))].filter(i => i >= 0), key = three.join();
   if (key === invited) return;
   invited = key;
   $('ways').replaceChildren(...three.map(i => el('span', {}, flag(i), giftIcon(race.gifts[i]))));
@@ -690,12 +692,13 @@ function giftsChanged() {
   COUNTRIES.forEach((c, i) => totals[i].parentNode.querySelector('.gift').replaceWith(giftIcon(race.gifts[i])));
   invited = '';
   $('gifts').replaceChildren(...COUNTRIES.map((c, i) => {
-    const pick = el('select', { ariaLabel: 'هدية ' + c.name }, ...allGifts().map(g => el('option', { value: g.id, selected: g === race.gifts[i], textContent: `${g.icon ?? '🎁'} ${g.ar}${g.ar === g.name ? '' : ' · ' + g.name}` })));
+    const pick = el('select', { ariaLabel: 'هدية ' + c.name }, ...[['موجودة في تيك توك عندك', true], ['غير مؤكدة', false]].map(([label, sure]) => el('optgroup', { label },
+      ...allGifts().filter(g => found(g) === sure).map(g => el('option', { value: g.id, selected: g === race.gifts[i], textContent: `${g.icon ?? '🎁'} ${g.ar}${g.ar === g.name ? '' : ' · ' + g.name}` })))));
     pick.addEventListener('change', () => {
       const g = allGifts().find(x => x.id === pick.value), other = race.gifts.indexOf(g);
       if (other >= 0) race.gifts[other] = race.gifts[i];
       race.gifts[i] = g;
-      store.set('gifts', Object.fromEntries(COUNTRIES.map((x, k) => [x.id, race.gifts[k].id])));
+      store.set('gifts2', Object.fromEntries(COUNTRIES.map((x, k) => [x.id, race.gifts[k].id])));
       giftsChanged();
     });
     return el('label', { className: 'row' }, el('span', {}, icon(c), c.name), pick);
