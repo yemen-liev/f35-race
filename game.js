@@ -429,7 +429,7 @@ function frameCrew(dt) {
 }
 frameCrew(1);
 const eye = EYE.clone(), look = LOOK.clone(), eyeTo = eye.clone(), lookTo = look.clone(), aim = look.clone();
-let shown = '', cutAt = -9, home = null, flying = false, night = 0, pace = 1;
+let slide = 0, shown = '', cutAt = -9, home = null, flying = false, night = 0, pace = 1;
 function cut(p) {                                   // a new shot starts from the picture on screen now
   if (p !== 'podium' && p !== 'countdown' && p !== 'race' && p !== 'lobby' && p !== 'wait') return;
   eye.copy(camera.position); look.copy(aim);
@@ -560,6 +560,9 @@ function frame(real) {
   camera.position.lerpVectors(eye, eyeTo, k);
   aim.lerpVectors(look, lookTo, k);
   camera.lookAt(aim);
+  // while the invitation is up the picture slides down a little, so it never lies on the leader
+  const inviting = (race.phase === 'countdown' || race.phase === 'race') && race.active.length < MAX ? .055 : 0;
+  if (Math.abs(inviting - slide) > 1e-4) { slide += (inviting - slide) * Math.min(1, dt * 2.5); camera.setViewOffset(W, H, 0, -slide * H, W, H); }
   fireworks.tick(dt, won && flying ? run : 0);
   const flagUp = won && flying && (act.part === 'show' ? act.t > 12.4 && act.t < 17.6 : act.part === 'salute' && act.t > .1 && act.t < SALUTE - .75);
   if (won && flying && home) {
@@ -586,6 +589,8 @@ function frame(real) {
   for (const i of race.active) { const t = short(race.points[i]); if (totals[i].textContent !== t) totals[i].textContent = t; }
   const room = race.phase === 'wait' || ((race.phase === 'countdown' || race.phase === 'race') && race.active.length < MAX);
   if ($('call').hidden === room) $('call').hidden = !room;
+  $('call').style.visibility = $('banner').hidden ? '' : 'hidden';                 // news takes its place for a moment
+  $('ways').hidden = race.phase !== 'wait';
   if (room) invite();
   hud();
   // whoever leads is heard: their song during the race, and the winner's until the next one
