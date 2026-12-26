@@ -76,6 +76,8 @@ export class Race {
     this.points = Array(n).fill(0);
     this.reached = Array(n).fill(0);  // when each total was reached, to break ties
     this.bank = Array(n).fill(0);     // support that arrives between races counts in the next one
+    this.banked = Array(n).fill(0);   // when it arrived
+    this.length = this.settings.raceSeconds;
     this.wins = Array(n).fill(0);
     this.viewers = new Map();         // key -> { country, pending, likes, lastComment }
     this.phase = 'lobby';
@@ -113,23 +115,42 @@ export class Race {
         this.add(c, v.pending, { ...ev, type: 'gift' });
         v.pending = 0;
       }
+      this.likes(v, ev);              // and likes
     } else if (ev.type === 'like') {
       v.likes += ev.count;
-      if (v.country < 0) return;
-      const pts = Math.floor(v.likes / this.settings.likesPerPoint);
-      v.likes -= pts * this.settings.likesPerPoint;
-      if (pts) this.add(v.country, pts, ev);
+      this.likes(v, ev);
     } else if (ev.type === 'gift') {
       const pts = Math.round(ev.coins * this.settings.coin);
       if (pts <= 0) return;
       if (v.country < 0) {
         v.pending += pts;
+        v.name = ev.name;
         this.notify('choose', { name: ev.name });
       } else this.add(v.country, pts, ev);
     }
   }
 
+  likes(v, ev) {
+    if (v.country < 0) return;
+    const pts = Math.floor(v.likes / this.settings.likesPerPoint);
+    v.likes -= pts * this.settings.likesPerPoint;
+    this.add(v.country, pts, { ...ev, type: 'like' });
+  }
+
+  /** Names of viewers whose gifts wait for a country. */
+  undecided() { return [...this.viewers.values()].filter(v => v.pending && v.country < 0).map(v => v.name); }
+
+  /** A real stream begins: nothing from the rehearsal counts in it. */
+  forget() {
+    this.bank.fill(0);
+    this.nextFans = new Map();
+    this.viewers.clear();
+    this.called = null;
+    if (this.phase !== 'lobby') this.start();
+  }
+
   add(country, pts, ev) {
+    if (!(pts > 0)) return;
     const live = this.phase === 'race';
     if (this.double) pts *= 2;
     if (live) {
@@ -137,11 +158,12 @@ export class Race {
       this.reached[country] = ++this.stamp;
     } else {
       this.bank[country] += pts;
-      if (pts > 0 && (this.settings.launch !== 'gift' || ev.type === 'gift')) this.called ??= { country, name: ev.name };
+      this.banked[country] = ++this.stamp;
+      if (this.settings.launch !== 'gift' || ev.type === 'gift') this.called ??= { country, name: ev.name };
     }
-    if (ev.user && pts > 0) {
-      const fans = live ? this.fans : this.nextFans, f = fans.get(ev.user) ?? { points: 0 };
-      fans.set(ev.user, { name: ev.name, country, points: f.points + pts });
+    if (ev.user) {
+      const fans = live ? this.fans : this.nextFans, key = ev.user + '|' + country, f = fans.get(key) ?? { points: 0 };   // one viewer may back several countries
+      fans.set(key, { name: ev.name, country, points: f.points + pts });
     }
     this.notify('cheer', { country, points: pts, name: ev.name, type: ev.type, banked: !live });
     if (this.phase === 'wait' && this.called) this.launch();
@@ -204,12 +226,14 @@ export class Race {
     if (this.left > 0) return;
     if (this.phase === 'countdown') {
       this.points = this.bank.slice();
+      this.reached = this.banked.slice();
+      this.length = this.settings.raceSeconds;
       this.bank.fill(0);
       this.fans = this.nextFans;
       this.nextFans = new Map();
       this.leader = -1;
       this.called = null;
-      this.enter('race', this.settings.raceSeconds);
+      this.enter('race', this.length);
     } else if (this.phase === 'race') {
       const order = this.ranking();
       const winner = this.points[order[0]] > 0 ? order[0] : -1;   // nobody cheered: no winner

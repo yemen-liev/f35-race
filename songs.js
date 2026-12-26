@@ -25,7 +25,7 @@ export class Songs {
     ]);
   }
 
-  /** Keep up to 45 seconds of the host's file, from the second they choose. It stays on this device. */
+  /** Keep up to 45 seconds of the host's file, from the second they choose. It stays on this device. Resolves to whether it was saved. */
   async keep(id, file, from, audio) {
     const all = await audio.decodeAudioData(await file.arrayBuffer());
     const start = Math.max(0, Math.min(from || 0, all.duration - 5)), secs = Math.min(LONG, all.duration - start);
@@ -40,7 +40,7 @@ export class Songs {
     const song = { name: file.name, pcm };
     this.own[id] = song; this.cache.delete(id);
     if (this.now?.id === id) this.stop();
-    await ask('readwrite', s => s.put(song, id));
+    return ask('readwrite', s => s.put(song, id)).then(() => true, () => false);   // false: plays now, but this browser keeps nothing
   }
 
   async drop(id) {

@@ -7,7 +7,7 @@ const combos = new Map(); // running gift streaks: key -> how many were already 
 function who(data) {
   const u = data.user ?? {};
   const user = String(u.id || u.userId || u.displayId || u.uniqueId || '');
-  return user ? { user, name: String(u.nickname || u.displayId || u.uniqueId || 'مشاهد').slice(0, 24) } : null;
+  return user ? { user, name: [...String(u.nickname || u.displayId || u.uniqueId || 'مشاهد')].slice(0, 24).join('') } : null;
 }
 
 export function fromComment(data) {

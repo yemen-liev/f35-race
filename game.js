@@ -13,6 +13,7 @@ const store = {
 const COUNTRIES = lineup(store.get('lineup') ?? location.hash.slice(1).split('-'));
 const N = COUNTRIES.length, LANE = 9.2, SPEED = 95, CALM = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const num = n => Math.round(n).toLocaleString('en-US');
+const short = n => n < 1e5 ? num(n) : n.toLocaleString('en-US', { notation: 'compact', maximumFractionDigits: 1 });
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 const asset = path => globalThis.ASSETS?.[path] ?? path;   // the one-file build carries its assets inside
 const icon = c => el('img', { src: asset(`assets/flag_${c.id}.png`), alt: '' });
@@ -28,7 +29,7 @@ let wins = store.get('wins', {});            // by country id, so changing the l
 if (Array.isArray(wins)) wins = Object.fromEntries(wins.map((w, i) => [ALL[i].id, w]));
 COUNTRIES.forEach((c, i) => { race.wins[i] = wins[c.id] ?? 0; });
 const keepWins = () => { COUNTRIES.forEach((c, i) => { wins[c.id] = race.wins[i]; }); store.set('wins', wins); };
-let connected = false, bots = false;
+let connected = false, bots = false, rehearsed = false;
 
 /* ---------- 3D scene: the course scrolls, the jets hold formation ---------- */
 const renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: true });
@@ -215,15 +216,15 @@ function onRace(kind, d) {
     const gift = d.type === 'gift';
     if (d.type !== 'tap' || pops < 14) pop(j, '+' + num(d.points), gift);
     if (gift) {
-      say(d.country, `${d.name} أرسل هدية`);
+      say(d.country, d.name, 'أرسل هدية');
       // every gift sets off a firework in the flag's colours above its aircraft
       const p = j.root.position, c = j.light[Math.floor(Math.random() * j.light.length)];
       if (race.phase !== 'podium') fireworks.burst(v3.set(p.x, p.y + 4, p.z - 21), Math.min(16, 7 + Math.log10(1 + d.points) * 2.6), c, d.points >= 300 ? 1 : 0, 1.3);
       if (d.points >= 1000) shout(d.country, d.name, d.points);
       beep(520, .1); beep(780, .16, .1);
     } else beep(300 + d.country * 22, .05, 0, .04);
-  } else if (kind === 'join') say(d.country, `${d.name} يشجع ${COUNTRIES[d.country].name}`);
-  else if (kind === 'choose') say(-1, `${d.name}: اكتب اسم دولتك لتصلها هديتك`);
+  } else if (kind === 'join') say(d.country, d.name, 'يشجع ' + COUNTRIES[d.country].name);
+  else if (kind === 'choose') say(-1, d.name, CHOOSE);
   else if (kind === 'lead') {
     if (clock - lastLead > 5) { lastLead = clock; announce(d.country, 'في الصدارة'); }
   } else if (kind === 'double') { announce(-1, 'النقاط مضاعفة الآن'); beep(990, .2); beep(1320, .4, .2); }
@@ -241,14 +242,15 @@ function pop(j, text, gift) {
   $('pops').append(p);
   setTimeout(() => { p.remove(); pops--; }, 1500);
 }
-function say(country, text) {
-  const p = el('p', {}, ...(country >= 0 ? [flag(country)] : []), el('bdi', { textContent: text }));
+const CHOOSE = 'اكتب اسم دولتك لتصلها هديتك';
+function say(country, name, text) {
+  const p = el('p', {}, ...(country >= 0 ? [flag(country)] : []), el('bdi', { textContent: name }), el('span', { textContent: text }));
   $('feed').append(p);
   while ($('feed').children.length > 3) $('feed').firstChild.remove();
   setTimeout(() => p.remove(), 5000);
 }
 let shoutTimer, lastLead = -9;
-function shout(country, name, points) { showBanner(el('bdi', { textContent: name }), ' يطلق ' + COUNTRIES[country].name, flag(country), '+' + num(points)); }
+function shout(country, name, points) { showBanner(el('bdi', { textContent: name }), ' يطلق ' + COUNTRIES[country].name, flag(country), el('bdi', { dir: 'ltr', textContent: '+' + num(points) })); }
 function announce(country, text) { showBanner(...(country >= 0 ? [flag(country), COUNTRIES[country].name + ' '] : []), text); }
 function showBanner(...kids) {
   $('banner').replaceChildren(...kids);
@@ -263,6 +265,9 @@ function phase(p) {
   $('stage').classList.toggle('won', p === 'podium');
   $('count').hidden = p !== 'countdown';
   $('call').hidden = p !== 'wait';
+  if (p === 'wait') awake();
+  if (p === 'lobby') { keepWins(); tally(); }
+  if (p === 'wait' || p === 'countdown') race.undecided().slice(-3).forEach(name => say(-1, name, CHOOSE));   // said during the show, when nobody saw it
   $('pops').hidden = $('feed').hidden = p === 'podium';
   view();
   $('go').textContent = p === 'lobby' ? 'ابدأ السباق' : p === 'wait' ? 'انطلق الآن بدون دعم' : 'أوقف السباق';
@@ -277,7 +282,7 @@ function podium() {
   const { winner, points } = race.result;
   keepWins();
   tally();
-  const next = el('footer', { textContent: race.settings.autoNext ? race.settings.launch === 'off' ? 'السباق القادم بعد لحظات' : 'أول دعم يطلق السباق القادم' : 'شكراً لكل من شجّع' });
+  const next = el('footer', { textContent: race.settings.autoNext ? { off: 'السباق القادم بعد لحظات', gift: 'أول هدية تطلق السباق القادم' }[race.settings.launch] ?? 'أول دعم يطلق السباق القادم' : 'شكراً لكل من شجّع' });
   if (winner < 0) {
     $('podium').replaceChildren(el('div', { className: 'crown' }, el('h1', {}, gold('nobody', 'لا فائز')), el('b', { textContent: 'لم تحصل أي دولة على تشجيع' })),
       el('div', { className: 'card' }, next));
@@ -290,6 +295,7 @@ function podium() {
       el('li', {}, el('img', { src: asset(`assets/ui_medal${h.place}.webp`), alt: h.place }), flag(h.country), el('span', { textContent: COUNTRIES[h.country].name }), el('bdi', { textContent: h.name })))), next),
   };
   onNow = '';
+  jets.forEach(j => { j.tip = null; });
   for (const w of wings) scene.remove(w);
   const j = jets[winner];
   wings = CALM ? [] : [0, 1, 2, 3].map(() => { const w = j.root.clone(); w.userData = { fire: w.children[j.root.children.indexOf(j.fire)] }; w.children.slice(-j.trails.length).forEach(t => { t.visible = false; }); w.visible = false; scene.add(w); return w; });
@@ -340,7 +346,7 @@ function wake() {
   } catch { audio = null; }
 }
 function boom(vol) {                                 // a shell going off: a burst of low noise
-  if (!audio || !$('sound').checked) return;
+  if (audio?.state !== 'running' || !$('sound').checked) return;
   boom.noise ??= (() => { const b = audio.createBuffer(1, audio.sampleRate, audio.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 5; return b; })();
   const s = audio.createBufferSource(), f = audio.createBiquadFilter(), g = audio.createGain();
   s.buffer = boom.noise; s.playbackRate.value = .5 + Math.random() * .4;
@@ -350,7 +356,7 @@ function boom(vol) {                                 // a shell going off: a bur
   s.start();
 }
 function beep(hz, len, delay = 0, vol = .12) {
-  if (!audio || !$('sound').checked) return;
+  if (audio?.state !== 'running' || !$('sound').checked) return;   // a silenced phone must not save them up
   const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + delay;
   o.frequency.value = hz; o.type = 'triangle';
   g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + len);
@@ -366,7 +372,7 @@ let sharp = 2, spent = 0, drawn = 0;
 function keepSmooth(dt) {                          // a slow phone gets fewer pixels rather than a stuttering race
   spent += dt; drawn++;
   if (spent < 4) return;
-  if (drawn / spent < 34 && sharp > 1) { sharp = Math.max(1, Math.min(sharp, devicePixelRatio || 1) - .35); W = 0; }
+  if (drawn / spent < 26 && sharp > 1) { sharp = Math.max(1, Math.min(sharp, devicePixelRatio || 1) - .35); W = 0; }
   spent = drawn = 0;
 }
 function fit() {
@@ -381,7 +387,8 @@ function fit() {
   camera.updateProjectionMatrix();
 }
 const v3 = new THREE.Vector3(), back = new THREE.Vector3(), CLOSER = Math.max(.62, Math.min(1, (N + 3) / 13));
-const EYE = new THREE.Vector3(0, 158 * CLOSER, 128 * CLOSER), LOOK = new THREE.Vector3(0, 0, 0);   // the front row stays below the boards
+const WIDE = N > 8 ? 1.12 : 1, ASIDE = N > 8 ? -4 : 0;   // a full line-up needs room beside the route on the left
+const EYE = new THREE.Vector3(ASIDE, 158 * CLOSER * WIDE, 128 * CLOSER * WIDE), LOOK = new THREE.Vector3(ASIDE, 0, 0);   // the front row stays below the boards
 const eye = EYE.clone(), look = LOOK.clone(), eyeTo = eye.clone(), lookTo = look.clone(), aim = look.clone();
 let cutAt = -9, home = null, flying = false, night = 0, pace = 1;
 function cut(p) {                                   // a new shot starts from the picture on screen now
@@ -426,11 +433,12 @@ function burn(j, root, fire, win, dt, run, count = j) {
   });
 }
 
-function frame(dt) {
+function frame(real) {
+  const dt = Math.min(.1, real);
   keepSmooth(dt);
   fit();
   clock += dt;
-  race.tick(dt);
+  for (let s = Math.min(1, real); s > 0; s -= .1) race.tick(Math.min(.1, s));   // a slow phone skips pictures, not seconds
   const racing = race.phase === 'race' || race.phase === 'finish', won = race.phase === 'podium' && race.result?.winner >= 0;
   const act = race.act(), star = act.part === 'salute' ? act.hero.country : race.result?.winner;
   if (won) nextAct(act);
@@ -450,8 +458,8 @@ function frame(dt) {
   jets.forEach((j, i) => {
     // distance behind the leader always follows the points, so the order on screen is the ranking
     const place = order.indexOf(i);
-    let goal = racing || race.phase === 'podium' ? (60 * (1 - Math.exp(-(top - race.points[i]) / scale)) + place * 1.6 - 40) * spread : 0;
-    if (race.phase === 'finish' && place === 0) goal -= 6;
+    let goal = racing || race.phase === 'podium' ? (60 * (1 - Math.exp(-(top - race.points[i]) / scale)) + place * 1.6 - 40) * spread * CLOSER : 0;
+    if (race.phase === 'finish' && place === 0) goal -= 6 * CLOSER;
     j.vz += ((goal - j.z) * 3.2 - j.vz * 3) * dt;
     j.z += j.vz * dt;
     j.boost *= Math.exp(-dt * 1.1);
@@ -522,7 +530,7 @@ function frame(dt) {
     j.sx = (v3.x + 1) / 2 * W; j.sy = (1 - v3.y) / 2 * H;
   });
   // every flag with its points beside it, in one strip above the aircraft
-  totals.forEach((b, i) => { const t = num(race.points[i]); if (b.textContent !== t) b.textContent = t; });
+  totals.forEach((b, i) => { const t = short(race.points[i]); if (b.textContent !== t) b.textContent = t; });
   hud();
   // whoever leads is heard: their song during the race, and the winner's until the next one
   const singer = !$('sound').checked || !$('songs').checked ? -1 : won ? star : racing && top > 0 ? order[0] : -1;
@@ -537,7 +545,7 @@ function hud() {
   $('route').hidden = !on;
   if (on) {
     const secs = race.phase === 'race' ? left : 0, first = race.ranking()[0], who = race.points[first] > 0 ? first : -1, key = who + ':' + secs;
-    $('route').style.setProperty('--p', race.phase === 'race' ? Math.min(1, Math.max(0, 1 - race.left / race.settings.raceSeconds)).toFixed(4) : 1);
+    $('route').style.setProperty('--p', race.phase === 'race' ? Math.min(1, Math.max(0, 1 - race.left / race.length)).toFixed(4) : 1);
     if ($('spot').dataset.key !== key) {
       $('spot').dataset.key = key;
       $('spot').replaceChildren(...(who < 0 ? [] : [flag(who)]), el('b', { textContent: `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}` }));
@@ -571,7 +579,7 @@ for (const id of ['autoNext', 'doubleEnd']) {
 }
 
 // The host's own songs: one per country, kept on this device.
-for (const id of ['songs']) { $(id).checked = store.get(id, true); $(id).addEventListener('change', e => store.set(id, e.target.checked)); }
+for (const id of ['songs', 'sound', 'taps']) { $(id).checked = store.get(id, true); $(id).addEventListener('change', e => store.set(id, e.target.checked)); }
 const songOf = $('songOf');
 songOf.append(...COUNTRIES.map(c => el('option', { value: c.id, textContent: c.name })));
 function songNote(text) {
@@ -586,7 +594,7 @@ $('songFile').addEventListener('change', async e => {
   if (!file) return;
   wake();
   songNote('جاري الحفظ');
-  try { await songs.keep(id, file, +$('songFrom').value, audio ?? new OfflineAudioContext(1, 1, 24000)); songNote(); }
+  try { await songs.keep(id, file, +$('songFrom').value, audio ?? new OfflineAudioContext(1, 1, 24000)) ? songNote() : songNote(`أغنيتك: ${file.name}. تعمل حتى تغلق اللعبة، لأن المتصفح لا يسمح بالحفظ.`); }
   catch { songNote('تعذّر فتح هذا الملف. اختر ملف صوت مثل MP3 أو M4A.'); }
   e.target.value = '';
 });
@@ -621,19 +629,20 @@ const totals = COUNTRIES.map((c, i) => {
 });
 $('pad').style.setProperty('--n', Math.min(5, N));
 function tap(i) {
-  if (connected || !$('taps').checked) return;                     // on air, only the audience moves the jets
+  if (connected || i >= N || !$('taps').checked) return;                     // on air, only the audience moves the jets
   wake();
+  rehearsed = true;
   race.add(i, 5, { type: 'tap', name: '' });
 }
 function view() {
   $('demo').hidden = connected || !bots;
 }
 $('bots').addEventListener('change', e => { bots = e.target.checked; view(); });
-$('go').addEventListener('click', () => { wake(); $('panel').classList.remove('open'); if (race.phase === 'lobby' || race.phase === 'wait') race.start(race.phase === 'wait'); else race.stop();
+$('go').addEventListener('click', () => { wake(); $('panel').classList.remove('open'); if (race.phase === 'lobby' || race.phase === 'wait') race.start(true); else race.stop();
   awake();
 });
 $('sound').addEventListener('change', wake);
-addEventListener('pointerdown', () => wake());   // a race started by a viewer has sound once the host has touched the screen
+for (const t of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(t, () => { wake(); awake(); });   // a race started by a viewer has sound once the host has touched the screen
 $('gear').addEventListener('click', () => { document.body.classList.remove('clean'); $('panel').classList.toggle('open'); });
 $('close').addEventListener('click', () => $('panel').classList.remove('open'));
 $('clean').addEventListener('click', () => {
@@ -642,9 +651,12 @@ $('clean').addEventListener('click', () => {
   document.documentElement.requestFullscreen?.().catch(() => {});
 });
 // a stream must not end because the phone dimmed its screen
+let lock, asking = false;
 const awake = () => {
   if (audio && audio.state !== 'running' && !document.hidden) audio.resume().catch(() => {});   // iPhone pauses sound when apps switch
-  if (!document.hidden && race.phase !== 'lobby') navigator.wakeLock?.request('screen').catch(() => {});
+  if (document.hidden || race.phase === 'lobby' || asking || (lock && !lock.released) || !navigator.wakeLock) return;
+  asking = true;
+  navigator.wakeLock.request('screen').then(l => { lock = l; }, () => {}).then(() => { asking = false; });
 };
 document.addEventListener('visibilitychange', awake);
 $('reset').addEventListener('click', () => { race.wins.fill(0); wins = {}; keepWins(); tally(); });
@@ -658,6 +670,7 @@ addEventListener('keydown', e => {
 const crowd = [...Array(40)].map((_, i) => ({ user: 'bot' + i, name: 'مشاهد ' + (i + 1), country: Math.floor(Math.random() * N) }));
 setInterval(() => {
   if (!bots || connected || race.phase === 'lobby' || document.hidden || (race.phase === 'wait' && clock - cutAt < 5)) return;
+  rehearsed = true;
   const v = crowd[Math.floor(Math.random() * crowd.length)], r = Math.random();
   race.handle({ ...v, type: 'comment', text: COUNTRIES[v.country].name });
   if (r < .45) race.handle({ ...v, type: 'like', count: 5 + Math.floor(Math.random() * 40) });
@@ -666,12 +679,18 @@ setInterval(() => {
 
 /* ---------- link to the stream: through server.js on a computer, directly on a phone ---------- */
 function status({ state, user, message }) {
-  const text = { idle: 'غير متصل', connecting: 'جاري الاتصال…', connected: `متصل ببث ${user}@`, retrying: message, ended: message }[state] ?? message;
+  const text = { idle: 'غير متصل', connecting: 'جاري الاتصال…', connected: `متصل ببث ${user}@`, retrying: message, ended: message, failed: message }[state] ?? message;
   $('status').textContent = text;
-  $('status').className = state === 'connected' ? 'ok' : state === 'retrying' ? 'bad' : '';
-  $('leave').hidden = state === 'idle' || state === 'ended';
+  $('status').className = state === 'connected' ? 'ok' : state === 'retrying' || state === 'failed' ? 'bad' : '';
+  $('leave').hidden = state === 'idle' || state === 'ended' || state === 'failed';
   if (user && !$('user').value) $('user').value = user;
+  const before = connected;
   connected = state === 'connected' || (connected && (state === 'retrying' || state === 'connecting'));
+  if (connected && !before) {                      // on air: the pretend audience and its points go
+    $('bots').checked = bots = false;
+    $('feed').replaceChildren();
+    if (rehearsed) { rehearsed = false; race.forget(); }
+  }
   view();
 }
 const post = (path, body = {}) => fetch('/api/' + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
@@ -680,11 +699,13 @@ $('join').addEventListener('submit', async e => {
   e.preventDefault();
   store.set('user', $('user').value);
   if (!local) return direct();
-  try { const r = await post('connect', { user: $('user').value }); if (!r.ok) status({ state: 'retrying', message: (await r.json()).message }); }
-  catch { status({ state: 'retrying', message: 'برنامج اللعبة متوقف. شغّل start.bat من جديد.' }); }
+  try { const r = await post('connect', { user: $('user').value }); if (!r.ok) complain((await r.json()).message); }
+  catch { complain(STOPPED); }
 });
+const complain = message => { $('status').textContent = message; $('status').className = 'bad'; };   // the link itself has not changed
+const STOPPED = 'برنامج اللعبة متوقف. شغّل start.bat من جديد.';
 $('leave').addEventListener('click', () => {
-  if (local) return post('disconnect').catch(() => {});
+  if (local) return post('disconnect').catch(() => complain(STOPPED));
   euler.close();
   connected = false;
   status({ state: 'idle' });
@@ -693,25 +714,28 @@ const local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
 const euler = new EulerLink(ev => race.handle(ev), status);
 function direct() {
   const user = $('user').value.trim().replace(/^.*tiktok\.com\//, '').replace(/^@/, '').replace(/[/?].*$/, ''), key = $('key').value.trim();
-  if (!/^[\w.]{2,30}$/.test(user)) return status({ state: 'retrying', message: 'اكتب اسم المستخدم بالإنجليزية كما يظهر في حسابك.' });
-  if (!key) return status({ state: 'retrying', message: 'الصق مفتاح Euler Stream أولاً.' });
+  if (!/^[\w.]{2,30}$/.test(user)) return complain('اكتب اسم المستخدم بالإنجليزية كما يظهر في حسابك.');
+  if (!key) return complain('الصق مفتاح Euler Stream أولاً.');
   store.set('key', key);
   euler.connect(user, key);
 }
 if (local) {
   const es = new EventSource('/api/events');
   es.addEventListener('status', e => status(JSON.parse(e.data)));
+  es.onerror = () => complain(STOPPED);
   es.addEventListener('live', e => race.handle(JSON.parse(e.data)));
 } else if (window.claude) { $('link').hidden = true; $('nolink').hidden = false; } // previews cannot open connections
 else { $('keyRow').hidden = $('keyHelp').hidden = false; $('key').value = store.get('key', ''); }
 
 /* ---------- start ---------- */
+let ready;   // pictures first shown at the start and the win, fetched early so a weak network cannot spoil them
 tally(); view();
 loadJets().then(() => {
   $('wait').hidden = true;
+  ready = [...['count1', 'count2', 'count3', 'nobody', 'dcomma', ...[...'0123456789'].map(d => 'd' + d), ...COUNTRIES.map(c => c.id)].map(n => `gold_${n}`), 'ui_trophy', 'ui_medal1', 'ui_medal2', 'ui_medal3'].map(n => el('img', { src: asset(`assets/${n}.webp`) }));
   if (settings.launch === 'off') phase('lobby'); else race.start();   // lined up and waiting for the first support
   let last = performance.now();
-  const loop = now => { frame(Math.min(.1, (now - last) / 1000)); last = now; requestAnimationFrame(loop); };
+  const loop = now => { requestAnimationFrame(loop); const s = (now - last) / 1000; last = now; frame(s); };
   requestAnimationFrame(loop);
 }).catch(err => { console.error(err); $('load').textContent = 'تعذّر تحميل اللعبة. حدّث الصفحة.'; });
 window.game = { race, jets, songs };

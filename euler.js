@@ -13,21 +13,32 @@ const CODES = {
   4429: ['عدد الاتصالات تجاوز حد المفتاح.', 60],
 };
 
+const seen = new Set();   // ids of messages already counted: a reconnect may send some again
+function fresh(data) {
+  const id = data?.common?.msgId ?? data?.msgId;
+  if (!id) return true;
+  if (seen.has(id)) return false;
+  seen.add(id);
+  if (seen.size > 5000) seen.delete(seen.values().next().value);
+  return true;
+}
+
 /** One frame is either a bundle {messages:[...]} or a single {type, data}. */
 export function readFrame(text) {
   let frame;
   try { frame = JSON.parse(text); } catch { return []; }
   const list = Array.isArray(frame?.messages) ? frame.messages : [frame];
-  return list.map(m => MAP[m?.type]?.(m.data ?? {})).filter(Boolean);
+  return list.map(m => MAP[m?.type] && fresh(m.data) ? MAP[m.type](m.data ?? {}) : null).filter(Boolean);
 }
 
 export class EulerLink {
-  constructor(onEvent, onStatus, Socket = globalThis.WebSocket) { Object.assign(this, { onEvent, onStatus, Socket, tries: 0 }); }
+  constructor(onEvent, onStatus, Socket = globalThis.WebSocket) { Object.assign(this, { onEvent, onStatus, Socket, tries: 0, patience: 120 }); }
 
   connect(user, key) {
     this.close();
     this.user = user;
     this.tries = 0;
+    this.patience = 120;
     this.open(user, key);
   }
 
@@ -40,15 +51,23 @@ export class EulerLink {
       clearTimeout(settle);
       if (this.ws !== ws) return;
       this.ws = null;
-      if (!wait) return this.onStatus({ state: 'ended', user, message });
+      clearTimeout(this.silence);
+      if (!wait) return this.onStatus({ state: message === CODES[4005][0] ? 'ended' : 'failed', user, message });
       this.onStatus({ state: 'retrying', user, message: `${message} إعادة المحاولة بعد ${wait} ثانية.` });
       this.timer = setTimeout(() => this.open(user, key), wait * 1000);
     };
     try { ws = this.ws = new this.Socket('wss://ws.eulerstream.com?' + query); }
     catch { ws = this.ws; return fail('المتصفح منع الاتصال.', 0); }
     // a refusal arrives as a close right after opening, so wait for data or a quiet moment
-    ws.onopen = () => { settle = setTimeout(ready, 4000); };
-    ws.onmessage = e => { if (this.ws !== ws) return; const list = readFrame(e.data); if (list.length) ready(); list.forEach(this.onEvent); };
+    // a phone that changes network may never hear that its link died, so long silence means: link again
+    const listen = () => { clearTimeout(this.silence); this.silence = setTimeout(() => {
+      if (this.ws !== ws) return;
+      this.patience = Math.min(900, this.patience * 2);
+      this.close();
+      this.open(user, key);
+    }, this.patience * 1000); };
+    ws.onopen = () => { listen(); settle = setTimeout(ready, 4000); };
+    ws.onmessage = e => { if (this.ws !== ws) return; this.patience = 120; listen(); const list = readFrame(e.data); if (list.length) ready(); list.forEach(this.onEvent); };
     ws.onclose = e => {
       const [message, wait] = CODES[e.code] ?? ['انقطع الاتصال.', Math.min(60, 5 * 2 ** this.tries++)];
       fail(message, wait);
@@ -56,7 +75,7 @@ export class EulerLink {
   }
 
   close() {
-    clearTimeout(this.timer);
+    clearTimeout(this.timer); clearTimeout(this.silence);
     const old = this.ws;
     this.ws = null;
     if (old) { old.onopen = old.onmessage = old.onclose = null; old.close(); }
