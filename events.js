@@ -4,6 +4,12 @@
 
 const combos = new Map(); // running gift streaks: key -> how many were already counted
 
+// the gift's own picture, only from TikTok's picture servers
+function picture(data, g) {
+  const im = g.image ?? g.icon ?? {}, all = [data.giftPictureUrl, g.giftPictureUrl, im.giftPictureUrl, im.urlList, im.url, im.mUrls, im.urls].flat();
+  return all.find(u => typeof u === 'string' && /^https:\/\/[\w.-]+\.(tiktokcdn(-\w+)?|ibyteimg)\.com\//.test(u)) ?? '';
+}
+
 function who(data) {
   const u = data.user ?? {};
   const user = String(u.id || u.userId || u.displayId || u.uniqueId || '');
@@ -34,5 +40,5 @@ export function fromGift(data) {
     if (combos.size > 2000) combos.delete(combos.keys().next().value);
     count -= seen;
   }
-  return count > 0 && coins > 0 ? { type: 'gift', ...w, coins: coins * count, gift: String(g.name || g.giftName || 'هدية') } : null;
+  return count > 0 && coins > 0 ? { type: 'gift', ...w, coins: coins * count, gift: String(g.name || g.giftName || 'هدية'), id: String(data.giftId || g.id || g.giftId || ''), price: coins, pic: picture(data, g) } : null;
 }

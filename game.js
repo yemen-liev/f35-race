@@ -3,7 +3,7 @@ import * as THREE from './assets/three.module.min.js';
 import { EulerLink } from './euler.js';
 import { Drones, Fireworks, Sparks, flames, follow, glowing, shape } from './show.js';
 import { Songs } from './songs.js';
-import { COUNTRIES as ALL, SALUTE, DEFAULTS, MAX, Race, findCountry, lineup } from './rules.js';
+import { COUNTRIES as ALL, SALUTE, DEFAULTS, MAX, Race, GIFTS, findCountry, lineup } from './rules.js';
 
 const $ = id => document.getElementById(id);
 const store = {
@@ -13,7 +13,7 @@ const store = {
 const COUNTRIES = ALL, starters = () => lineup(store.get('starters') ?? location.hash.slice(1).split('-')).map(c => ALL.indexOf(c));
 const LANE = 9.2, SPEED = 95, CALM = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const num = n => Math.round(n).toLocaleString('en-US');
-const short = n => n < 1e5 ? num(n) : n.toLocaleString('en-US', { notation: 'compact', maximumFractionDigits: 1 });
+const short = n => n < 1e4 ? num(n) : n.toLocaleString('en-US', { notation: 'compact', maximumFractionDigits: 1 });
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 const asset = path => globalThis.ASSETS?.[path] ?? path;   // the one-file build carries its assets inside
 const icon = c => el('img', { src: asset(`assets/flag_${c.id}.png`), alt: '' });
@@ -30,6 +30,26 @@ const race = new Race(COUNTRIES, saved, onRace, starters());
 let wins = store.get('wins', {});            // by country id, so changing the line-up keeps them
 if (Array.isArray(wins)) wins = Object.fromEntries(wins.map((w, i) => [ALL[i].id, w]));
 COUNTRIES.forEach((c, i) => { race.wins[i] = wins[c.id] ?? 0; });
+// Gifts: the list, any other one-coin gift seen on a stream, and which one belongs to each country.
+const seen = store.get('seenGifts', []).filter(g => g?.id && g.name), pics = store.get('giftPics', {}), ownGifts = store.get('gifts', {});
+const allGifts = () => [...GIFTS, ...seen];
+COUNTRIES.forEach((c, i) => { race.gifts[i] = allGifts().find(g => g.id === ownGifts[c.id]) ?? race.gifts[i]; });
+const giftIcon = g => {
+  const sign = () => el('i', { className: 'gift', textContent: g.icon ?? '🎁' }), pic = pics[g.id];
+  if (!pic) return sign();
+  const im = el('img', { className: 'gift', src: pic, alt: g.name });
+  im.addEventListener('error', () => im.replaceWith(sign()));     // no picture: the sign stands in
+  return im;
+};
+/** Keeps the real picture of every one-coin gift that arrives, and offers unknown ones in the settings. */
+function learn(ev) {
+  if (ev.type !== 'gift' || !ev.id || ev.price !== 1) return;
+  const known = allGifts().some(g => g.id === ev.id);
+  if (!known && seen.length < 60) { seen.push({ id: ev.id, name: ev.gift, ar: ev.gift }); store.set('seenGifts', seen); }
+  const fresh = ev.pic && pics[ev.id] !== ev.pic;
+  if (fresh) { pics[ev.id] = ev.pic; store.set('giftPics', pics); }
+  if (fresh || !known) giftsChanged();
+}
 const keepWins = () => { COUNTRIES.forEach((c, i) => { wins[c.id] = race.wins[i]; }); store.set('wins', wins); };
 let connected = false, bots = false, rehearsed = false;
 
@@ -228,7 +248,7 @@ function onRace(kind, d) {
       beep(520, .1); beep(780, .16, .1);
     } else beep(300 + d.country * 22, .05, 0, .04);
   } else if (kind === 'join') say(d.country, d.name, 'يشجع ' + COUNTRIES[d.country].name);
-  else if (kind === 'enter') { showBanner(flag(d.country), COUNTRIES[d.country].name + ' تدخل السباق'); beep(440, .14); beep(660, .14, .12); beep(880, .3, .24); if (jets[d.country]) jets[d.country].boost = 3; }
+  else if (kind === 'enter') { showBanner(flag(d.country), COUNTRIES[d.country].name + ' تدخل السباق', giftIcon(race.gifts[d.country])); beep(440, .14); beep(660, .14, .12); beep(880, .3, .24); if (jets[d.country]) jets[d.country].boost = 3; }
   else if (kind === 'full') { if (clock - lastFull > 4) { lastFull = clock; say(d.country, d.name, 'تدخل طائرتكم السباق القادم'); } }
   else if (kind === 'choose') say(-1, d.name, CHOOSE);
   else if (kind === 'lead') {
@@ -248,7 +268,7 @@ function pop(j, text, gift) {
   $('pops').append(p);
   setTimeout(() => { p.remove(); pops--; }, 1500);
 }
-const CHOOSE = 'اكتب اسم دولتك لتصلها هديتك';
+const CHOOSE = 'اكتب اسم دولتك لتصلها هداياك';
 function say(country, name, text) {
   const p = el('p', {}, ...(country >= 0 ? [flag(country)] : []), el('bdi', { textContent: name }), el('span', { textContent: text }));
   $('feed').append(p);
@@ -553,16 +573,17 @@ function frame(real) {
     v3.project(camera);
     j.sx = (v3.x + 1) / 2 * W; j.sy = (1 - v3.y) / 2 * H;
   });
-  // every flag with its points beside it, in one strip above the aircraft
+  // one row above the aircraft: every flag, the country's gift and its points
   const seated = race.active.join();
   if (seated !== shown) {
     shown = seated;
-    $('pad').style.setProperty('--n', Math.min(5, race.active.length));
+    $('pad').style.setProperty('--n', race.active.length);
     $('pad').replaceChildren(...race.active.map(i => totals[i].parentNode));
   }
   for (const i of race.active) { const t = short(race.points[i]); if (totals[i].textContent !== t) totals[i].textContent = t; }
   const room = race.phase === 'wait' || ((race.phase === 'countdown' || race.phase === 'race') && race.active.length < MAX);
   if ($('call').hidden === room) $('call').hidden = !room;
+  if (room) invite();
   hud();
   // whoever leads is heard: their song during the race, and the winner's until the next one
   const singer = !$('sound').checked || !$('songs').checked ? -1 : won ? star : racing && top > 0 ? order[0] : -1;
@@ -601,7 +622,7 @@ for (const id of ['raceSeconds', 'comment', 'likesPerPoint', 'coin']) {
     store.set('settings', settings);
   });
 }
-const call = () => { $('call').textContent = settings.launch === 'gift' ? 'اكتب اسم دولتك تدخل طائرتكم، والهدية تطلق السباق' : 'اكتب اسم دولتك تدخل طائرتكم السباق'; };
+const call = () => { $('callText').textContent = settings.launch === 'gift' ? 'أرسل هدية دولتك لينطلق السباق' : 'ادخل السباق: اكتب اسم دولتك أو أرسل هديتها'; };
 $('launch').value = settings.launch;
 $('launch').addEventListener('change', e => { settings.launch = e.target.value; store.set('settings', settings); call(); if (race.phase === 'wait') race.start(); });
 call();
@@ -655,11 +676,38 @@ $('apply').addEventListener('click', () => {
 });
 count();
 
+// Which gift brings which country in, a few at a time, for countries not in the race yet.
+let invited = '';
+function invite() {
+  const out = COUNTRIES.map((_, i) => i).filter(i => !race.active.includes(i)), k = Math.floor(Math.max(0, clock) / 4) * 3;
+  const three = [0, 1, 2].map(n => out[(k + n) % out.length]), key = three.join();
+  if (key === invited) return;
+  invited = key;
+  $('ways').replaceChildren(...three.map(i => el('span', {}, flag(i), giftIcon(race.gifts[i]))));
+}
+// The host's choice of gifts; two countries never share one, so taking a gift hands the old one over.
+function giftsChanged() {
+  COUNTRIES.forEach((c, i) => totals[i].parentNode.querySelector('.gift').replaceWith(giftIcon(race.gifts[i])));
+  invited = '';
+  $('gifts').replaceChildren(...COUNTRIES.map((c, i) => {
+    const pick = el('select', { ariaLabel: 'هدية ' + c.name }, ...allGifts().map(g => el('option', { value: g.id, selected: g === race.gifts[i], textContent: `${g.icon ?? '🎁'} ${g.ar}${g.ar === g.name ? '' : ' · ' + g.name}` })));
+    pick.addEventListener('change', () => {
+      const g = allGifts().find(x => x.id === pick.value), other = race.gifts.indexOf(g);
+      if (other >= 0) race.gifts[other] = race.gifts[i];
+      race.gifts[i] = g;
+      store.set('gifts', Object.fromEntries(COUNTRIES.map((x, k) => [x.id, race.gifts[k].id])));
+      giftsChanged();
+    });
+    return el('label', { className: 'row' }, el('span', {}, icon(c), c.name), pick);
+  }));
+}
+
 const totals = COUNTRIES.map((c, i) => {
-  const points = el('b', { textContent: '0' }), b = el('button', { type: 'button', title: c.name }, flag(i), points);
+  const points = el('b', { textContent: '0' }), b = el('button', { type: 'button', title: c.name }, flag(i), giftIcon(race.gifts[i]), points);
   b.addEventListener('click', () => tap(i));
   return points;
 });
+giftsChanged();
 function tap(i) {
   if (connected || !race.active.includes(i) || !$('taps').checked) return;                     // on air, only the audience moves the jets
   wake();
@@ -675,10 +723,12 @@ $('guest').addEventListener('submit', e => {
   const user = 'guest', name = 'أنت', text = $('guestText').value.trim(), what = e.submitter?.value ?? 'comment';
   if (connected || !text) return;
   if (race.phase === 'lobby') race.start();
-  if (findCountry(text, COUNTRIES) < 0) { $('guestNote').textContent = 'لم أجد هذه الدولة في اللعبة.'; return; }
+  const c = findCountry(text, COUNTRIES);
+  if (c < 0) { $('guestNote').textContent = 'لم أجد هذه الدولة في اللعبة.'; return; }
   rehearsed = true;
   $('guestNote').textContent = '';
-  race.handle({ type: 'comment', user, name, text });
+  if (what === 'own') race.handle({ type: 'gift', user: user + c, name, coins: 1, id: race.gifts[c].id });      // no name written: the gift alone brings the country in
+  else race.handle({ type: 'comment', user, name, text });
   if (what === 'likes') race.handle({ type: 'like', user, name, count: 100 });
   if (what === 'gift') race.handle({ type: 'gift', user, name, coins: 10 });
   $('panel').classList.remove('open');
@@ -759,7 +809,8 @@ $('leave').addEventListener('click', () => {
   status({ state: 'idle' });
 });
 const local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
-const euler = new EulerLink(ev => race.handle(ev), status);
+const live = ev => { learn(ev); race.handle(ev); };
+const euler = new EulerLink(live, status);
 function direct() {
   const user = $('user').value.trim().replace(/^.*tiktok\.com\//, '').replace(/^@/, '').replace(/[/?].*$/, ''), key = $('key').value.trim();
   if (!/^[\w.]{2,30}$/.test(user)) return complain('اكتب اسم المستخدم بالإنجليزية كما يظهر في حسابك.');
@@ -771,7 +822,7 @@ if (local) {
   const es = new EventSource('/api/events');
   es.addEventListener('status', e => status(JSON.parse(e.data)));
   es.onerror = () => complain(STOPPED);
-  es.addEventListener('live', e => race.handle(JSON.parse(e.data)));
+  es.addEventListener('live', e => live(JSON.parse(e.data)));
 } else if (window.claude) { $('link').hidden = true; $('nolink').hidden = false; } // previews cannot open connections
 else { $('keyRow').hidden = $('keyHelp').hidden = false; $('key').value = store.get('key', ''); }
 

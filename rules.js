@@ -24,6 +24,39 @@ export const COUNTRIES = [
   { id: 'sudan', name: 'السودان', words: ['السودان', 'سودان', 'سوداني', 'sudan'], flag: '🇸🇩', colors: ['#d21034', '#ffffff', '#007229'] },
   { id: 'lebanon', name: 'لبنان', words: ['لبنان', 'لبناني', 'lebanon', 'liban'], flag: '🇱🇧', colors: ['#ed1c24', '#00a651', '#ffffff'] },
 ];
+// One-coin gifts, one for each country: sending it is the same as writing the country's name.
+// TikTok shows a gift's name in the viewer's language, so its number decides; not every gift is offered in every region.
+export const GIFTS = [
+  { id: '5655', name: 'Rose', ar: 'وردة', icon: '🌹' },
+  { id: '5269', name: 'TikTok', ar: 'تيك توك', icon: '🎵' },
+  { id: '6064', name: 'GG', ar: 'جي جي', icon: '🎮' },
+  { id: '7934', name: 'Heart Me', ar: 'قلب لي', icon: '💖' },
+  { id: '5827', name: 'Ice Cream Cone', ar: 'آيس كريم', icon: '🍦' },
+  { id: '6246', name: 'Thumbs Up', ar: 'إعجاب', icon: '👍' },
+  { id: '1480044', name: 'Falafel', ar: 'فلافل', icon: '🧆' },
+  { id: '6784', name: 'Cake Slice', ar: 'قطعة كيك', icon: '🍰' },
+  { id: '6247', name: 'Heart', ar: 'قلب', icon: '❤️' },
+  { id: '17085', name: 'Music Album', ar: 'ألبوم موسيقى', icon: '💿' },
+  { id: '6788', name: 'Glow Stick', ar: 'عصا مضيئة', icon: '🪄' },
+  { id: '6652', name: 'Lightning Bolt', ar: 'برق', icon: '⚡' },
+  { id: '1347121', name: 'Mirwas Beat', ar: 'مرواس', icon: '🥁' },
+  { id: '1347195', name: 'SEA Shell', ar: 'صدفة', icon: '🐚' },
+  { id: '13651', name: 'Go Popular', ar: 'انتشار', icon: '📈' },
+  { id: '15231', name: 'Love you so much', ar: 'أحبك كثيراً', icon: '💌' },
+  { id: '10716', name: 'Blow a kiss', ar: 'قبلة', icon: '😘' },
+  { id: '637990', name: 'Treasure Clover', ar: 'برسيم الحظ', icon: '🍀' },
+  { id: '19441', name: 'Freestyle', ar: 'رقصة حرة', icon: '🕺' },
+  { id: '1462838', name: 'Little Acorn', ar: 'بلوطة', icon: '🌰' },
+  { id: '12355', name: 'Club Cheers', ar: 'هتاف', icon: '📣' },
+  { id: '1485682', name: 'Claw', ar: 'مخلب', icon: '🐾' },
+  { id: '17712', name: 'Community Heart', ar: 'قلب المجتمع', icon: '💞' },
+  { id: '5650', name: 'Wishing Bottle', ar: 'زجاجة الأمنيات', icon: '🍾' },
+  { id: '7886', name: 'Music Play', ar: 'تشغيل موسيقى', icon: '🎧' },
+  { id: '1374221', name: 'Eye for an Eye', ar: 'عين بعين', icon: '👁️' },
+  { id: '59511', name: 'Blue Lightning', ar: 'برق أزرق', icon: '🌩️' },
+];
+export const DEFAULT_GIFTS = { yemen: '5655', saudi: '5269', uae: '6064', egypt: '7934', iraq: '5827', kuwait: '6246', palestine: '1480044', qatar: '6784', algeria: '6247', morocco: '17085', syria: '6788', jordan: '6652', oman: '1347121', bahrain: '1347195', sudan: '13651', lebanon: '15231', tunisia: '10716', libya: '637990', turkey: '19441', japan: '1462838', france: '12355', germany: '1485682' };
+
 export const MAX = 10;                                        // aircraft in one race
 export const DEFAULT_LINEUP = ['yemen', 'saudi', 'uae'];       // on the course from the start; any other country flies in when a viewer names it
 /** Saved ids -> countries, ignoring anything unknown; a broken choice falls back to the default. */
@@ -70,6 +103,7 @@ export class Race {
   constructor(list, settings = {}, notify = () => {}, starters = list.map((_, i) => i).slice(0, MAX)) {
     this.list = list;
     this.starters = starters;
+    this.gifts = list.map(c => GIFTS.find(g => g.id === DEFAULT_GIFTS[c.id]));   // each country's own gift
     this.active = starters.slice();   // who flies in this race, in order of arrival
     this.settings = { ...DEFAULTS, ...settings };
     this.notify = notify;
@@ -99,7 +133,7 @@ export class Race {
     return v;
   }
 
-  /** ev: {type:'comment',text} | {type:'like',count} | {type:'gift',coins,gift}, each with user and name. */
+  /** ev: {type:'comment',text} | {type:'like',count} | {type:'gift',coins,gift,id}, each with user and name. */
   handle(ev, now = Date.now()) {
     const v = this.viewer(ev.user);
     if (ev.type === 'comment') {
@@ -122,14 +156,28 @@ export class Race {
       v.likes += ev.count;
       this.likes(v, ev);
     } else if (ev.type === 'gift') {
-      const pts = Math.round(ev.coins * this.settings.coin);
+      const pts = Math.round(ev.coins * this.settings.coin), c = v.country < 0 ? this.giftOf(ev) : -1;
       if (pts <= 0) return;
+      if (c >= 0) {                   // a first gift that belongs to a country chooses it; from then on every gift goes there, until another name is written
+        v.country = c;
+        this.enlist(c, ev.name);
+        this.notify('join', { country: c, name: ev.name });
+        this.add(c, v.pending, ev);
+        v.pending = 0;
+        this.likes(v, ev);
+      }
       if (v.country < 0) {
         v.pending += pts;
         v.name = ev.name;
         this.notify('choose', { name: ev.name });
       } else this.add(v.country, pts, ev);
     }
+  }
+
+  /** The country a gift belongs to, by its number, else by its English name; -1 for any other gift. */
+  giftOf(ev) {
+    const name = s => String(s ?? '').toLowerCase().replace(/\s+/g, ' ').trim(), i = this.gifts.findIndex(g => ev.id && g?.id === String(ev.id));
+    return i >= 0 ? i : this.gifts.findIndex(g => g?.name && name(g.name) === name(ev.gift));
   }
 
   likes(v, ev) {
