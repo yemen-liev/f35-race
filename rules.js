@@ -40,6 +40,10 @@ export const GIFTS = [
   { id: '6064', name: 'GG', ar: 'جبتها صح', icon: '🎮', img: 'assets/gift_gg.webp' },
   { id: '15231', name: 'Love you so much', ar: 'أحبك كثيرًا', icon: '🤗', img: 'assets/gift_loveyou.webp' },
   { id: '1444192', name: 'LIVE FEST 26', ar: 'لايف فست 26', icon: '🎶', img: 'assets/gift_livefest.webp' },
+  { id: 'qatar-heart', name: 'Qatar Heart', ar: 'قلب قطر', icon: '❤️', img: 'assets/gift_qatar.webp' },
+  { id: 'yalla-habibi', name: 'Yalla!habibi!', ar: 'يالا يا حبيبي!', icon: '✨', img: 'assets/gift_yalla.webp' },
+  { id: 'rap-shaabi', name: 'راب أو شعبي', ar: 'راب أو شعبي', icon: '🎹', img: 'assets/gift_shaabi.webp' },
+  { id: '1167779', name: 'Mantap', ar: 'ممتاز', icon: '👏', img: 'assets/gift_mantap.webp' },
   { id: '1347121', name: 'Mirwas Beat', ar: 'مرواس', icon: '🥁' },
   { id: '1347195', name: 'SEA Shell', ar: 'صدفة', icon: '🐚' },
   { id: '13651', name: 'Go Popular', ar: 'انتشار', icon: '📈' },
@@ -59,10 +63,10 @@ export const GIFTS = [
   { id: '1374221', name: 'Eye for an Eye', ar: 'عين بعين', icon: '👁️' },
   { id: '59511', name: 'Blue Lightning', ar: 'برق أزرق', icon: '🌩️' },
 ];
-export const DEFAULT_GIFTS = { yemen: '5655', saudi: 'i-love-saudi', uae: 'i-love-uae', egypt: '7934', iraq: '5827', kuwait: '919346', qatar: '6784', morocco: '6788', palestine: '5269', algeria: '6064', syria: '15231', jordan: '1444192', oman: '1347121', bahrain: '1347195', sudan: '13651', lebanon: '1480044', tunisia: '10716', libya: '637990', turkey: '19441', japan: '1462838', france: '12355', germany: '1485682' };
+export const DEFAULT_GIFTS = { yemen: '5655', saudi: 'i-love-saudi', uae: 'i-love-uae', egypt: '7934', iraq: '5827', kuwait: '919346', qatar: 'qatar-heart', morocco: '6788', palestine: '5269', algeria: '6064', syria: '15231', jordan: '1444192', oman: 'rap-shaabi', bahrain: '6784', sudan: '1167779', lebanon: 'yalla-habibi', tunisia: '10716', libya: '637990', turkey: '19441', japan: '1462838', france: '12355', germany: '1485682' };
 /** The same gift, by number or by name (the Arabic one only where it was read from TikTok itself). */
 export function sameGift(g, ev) {
-  const plain = t => normalize(t ?? '').replace(/\s+/g, ' ').trim(), name = plain(ev.gift);
+  const plain = t => normalize(t ?? '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim(), name = plain(ev.gift);
   return (!!ev.id && g.id === String(ev.id)) || (!!name && (plain(g.name) === name || (!!g.img && plain(g.ar) === name)));
 }
 
@@ -183,12 +187,11 @@ export class Race {
     }
   }
 
-  /** The country a gift belongs to: its own gift, or one that names it, as in "I Love UAE"; -1 for any other. */
+  /** The country a gift belongs to: its own gift, or a heart that names it, as in "I Love UAE" or "Qatar Heart"; -1 for any other. */
   giftOf(ev) {
     const byId = this.gifts.findIndex(g => ev.id && g?.id === String(ev.id)), i = byId >= 0 ? byId : this.gifts.findIndex(g => g && sameGift(g, ev));
     if (i >= 0) return i;
-    const loves = /^(?:i )?love (.+)$|^احب (.+)$/.exec(normalize(ev.gift ?? '').trim());
-    return loves ? findCountry(loves[1] ?? loves[2], this.list) : -1;
+    return /\b(love|heart)\b|احب|قلب/.test(normalize(ev.gift ?? '')) ? findCountry(ev.gift, this.list) : -1;
   }
 
   likes(v, ev) {
