@@ -1,0 +1,224 @@
+// Race rules with no drawing in them: who supports whom, points, and rounds.
+
+export const COUNTRIES = [
+  { id: 'yemen', name: 'اليمن', words: ['اليمن', 'يمن', 'يمني', 'yemen'], flag: '🇾🇪', colors: ['#ce1126', '#ffffff', '#15110f'] },
+  { id: 'uae', name: 'الإمارات', words: ['الامارات', 'امارات', 'اماراتي', 'uae', 'emirates'], flag: '🇦🇪', colors: ['#00732f', '#ffffff', '#d8000f'] },
+  { id: 'kuwait', name: 'الكويت', words: ['الكويت', 'كويت', 'كويتي', 'kuwait'], flag: '🇰🇼', colors: ['#007a3d', '#ffffff', '#ce1126'] },
+  { id: 'qatar', name: 'قطر', words: ['قطر', 'قطري', 'qatar'], flag: '🇶🇦', colors: ['#8a1538', '#ffffff', '#8a1538'] },
+  { id: 'palestine', name: 'فلسطين', words: ['فلسطين', 'فلسطيني', 'palestine'], flag: '🇵🇸', colors: ['#007a3d', '#ffffff', '#ce1126'] },
+  { id: 'algeria', name: 'الجزائر', words: ['الجزائر', 'الجزاير', 'جزائر', 'جزائري', 'algeria', 'algerie'], flag: '🇩🇿', colors: ['#006633', '#ffffff', '#d21034'] },
+  { id: 'turkey', name: 'تركيا', words: ['تركيا', 'تركي', 'turkey', 'turkiye'], flag: '🇹🇷', colors: ['#e30a17', '#ffffff', '#e30a17'] },
+  { id: 'japan', name: 'اليابان', words: ['اليابان', 'يابان', 'ياباني', 'japan'], flag: '🇯🇵', colors: ['#ffffff', '#bc002d', '#ffffff'] },
+  { id: 'france', name: 'فرنسا', words: ['فرنسا', 'فرنسي', 'france'], flag: '🇫🇷', colors: ['#1f4fa8', '#ffffff', '#ef4135'] },
+  { id: 'germany', name: 'ألمانيا', words: ['المانيا', 'الماني', 'germany', 'deutschland'], flag: '🇩🇪', colors: ['#15110f', '#dd0000', '#ffce00'] },
+  { id: 'saudi', name: 'السعودية', words: ['السعودية', 'سعودية', 'سعودي', 'المملكة', 'ksa', 'saudi'], flag: '🇸🇦', colors: ['#165d31', '#ffffff', '#2c8a4e'] },
+  { id: 'egypt', name: 'مصر', words: ['مصر', 'مصري', 'egypt'], flag: '🇪🇬', colors: ['#ce1126', '#ffffff', '#15110f'] },
+  { id: 'iraq', name: 'العراق', words: ['العراق', 'عراق', 'عراقي', 'iraq'], flag: '🇮🇶', colors: ['#ce1126', '#ffffff', '#007a3d'] },
+  { id: 'syria', name: 'سوريا', words: ['سوريا', 'سوريه', 'سوري', 'syria'], flag: '🇸🇾', colors: ['#007a3d', '#ffffff', '#ce1126'] },
+  { id: 'jordan', name: 'الأردن', words: ['الاردن', 'اردن', 'اردني', 'jordan'], flag: '🇯🇴', colors: ['#007a3d', '#ffffff', '#ce1126'] },
+  { id: 'oman', name: 'عُمان', words: ['عمان', 'عماني', 'oman'], flag: '🇴🇲', colors: ['#db161b', '#ffffff', '#008000'] },
+  { id: 'bahrain', name: 'البحرين', words: ['البحرين', 'بحرين', 'بحريني', 'bahrain'], flag: '🇧🇭', colors: ['#ce1126', '#ffffff', '#ce1126'] },
+  { id: 'morocco', name: 'المغرب', words: ['المغرب', 'مغرب', 'مغربي', 'morocco', 'maroc'], flag: '🇲🇦', colors: ['#c1272d', '#006233', '#c1272d'] },
+  { id: 'tunisia', name: 'تونس', words: ['تونس', 'تونسي', 'tunisia', 'tunisie'], flag: '🇹🇳', colors: ['#e70013', '#ffffff', '#e70013'] },
+  { id: 'libya', name: 'ليبيا', words: ['ليبيا', 'ليبي', 'libya'], flag: '🇱🇾', colors: ['#e70013', '#15110f', '#239e46'] },
+  { id: 'sudan', name: 'السودان', words: ['السودان', 'سودان', 'سوداني', 'sudan'], flag: '🇸🇩', colors: ['#d21034', '#ffffff', '#007229'] },
+  { id: 'lebanon', name: 'لبنان', words: ['لبنان', 'لبناني', 'lebanon', 'liban'], flag: '🇱🇧', colors: ['#ed1c24', '#00a651', '#ffffff'] },
+];
+export const MAX = 10;
+export const DEFAULT_LINEUP = ['yemen', 'saudi', 'uae', 'kuwait', 'qatar', 'iraq', 'egypt', 'palestine', 'algeria', 'morocco'];
+/** Saved ids -> countries, ignoring anything unknown; a broken choice falls back to the default. */
+export function lineup(ids) {
+  const list = [...new Set(Array.isArray(ids) ? ids : [])].map(id => COUNTRIES.find(c => c.id === id)).filter(Boolean).slice(0, MAX);
+  return list.length >= 2 ? list : lineup(DEFAULT_LINEUP);
+}
+
+export const DEFAULTS = { raceSeconds: 120, comment: 5, likesPerPoint: 10, coin: 10, autoNext: true, doubleEnd: true, launch: 'support' };   // launch: what sends a waiting race off: 'support' (any), 'gift', or 'off' (does not wait)
+export const DOUBLE = 20; // closing seconds in which every point counts twice
+export const LAUNCH = 3; // seconds from the support that starts a race to the start
+export const COUNTDOWN = 6, FINISH = 4, PODIUM = 8;
+export const SHOW = 20, SALUTE = 4.5; // seconds: the winner's display, then a salute to the best supporter of each of the first three countries
+const PLACES = 3;
+const COMMENT_GAP = 3000; // ms between two scoring comments from one viewer
+
+// One spelling for the many ways people type Arabic.
+export function normalize(text) {
+  return String(text).toLowerCase().normalize('NFKD')
+    .replace(/[\u0300-\u036f\u064b-\u065f\u0670\u0640]/g, '')
+    .replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/ئ/g, 'ي').replace(/ؤ/g, 'و')
+    .replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d))
+    .replace(/(.)\1{2,}/gu, '$1'); // يمننننن -> يمن
+}
+
+const WORDS = new Map(COUNTRIES.flatMap(c => c.words.map(w => [normalize(w), c])));
+
+/** Index in `list` of the country a comment names, or -1. A comment that is only a number 1-10 also counts. */
+export function findCountry(text, list) {
+  const raw = String(text);
+  let best = -1, at = Infinity;
+  list.forEach((c, i) => { const p = raw.indexOf(c.flag); if (p >= 0 && p < at) { at = p; best = i; } });
+  if (best >= 0) return best;
+  const clean = normalize(raw);
+  const n = clean.trim();
+  if (/^\d{1,2}$/.test(n) && +n >= 1 && +n <= list.length) return +n - 1;
+  for (const word of clean.split(/[^\p{L}]+/u)) {
+    const hit = WORDS.get(word) ?? (word.length > 3 && /^[وبلي]/.test(word) ? WORDS.get(word.slice(1)) : undefined);
+    if (hit && list.includes(hit)) return list.indexOf(hit);
+  }
+  return -1;
+}
+
+export class Race {
+  constructor(list, settings = {}, notify = () => {}) {
+    this.list = list;
+    this.settings = { ...DEFAULTS, ...settings };
+    this.notify = notify;
+    const n = list.length;
+    this.points = Array(n).fill(0);
+    this.reached = Array(n).fill(0);  // when each total was reached, to break ties
+    this.bank = Array(n).fill(0);     // support that arrives between races counts in the next one
+    this.wins = Array(n).fill(0);
+    this.viewers = new Map();         // key -> { country, pending, likes, lastComment }
+    this.phase = 'lobby';
+    this.left = 0;
+    this.stamp = 0;
+    this.result = null;
+    this.fans = new Map();            // supporters of this race, and of the next one
+    this.nextFans = new Map();
+    this.leader = -1;
+    this.called = null;               // the support that starts the next race
+  }
+
+  get double() { return this.phase === 'race' && this.settings.doubleEnd && this.left <= DOUBLE; }
+
+  viewer(key) {
+    let v = this.viewers.get(key);
+    if (!v) this.viewers.set(key, v = { country: -1, pending: 0, likes: 0, lastComment: -Infinity });
+    return v;
+  }
+
+  /** ev: {type:'comment',text} | {type:'like',count} | {type:'gift',coins,gift}, each with user and name. */
+  handle(ev, now = Date.now()) {
+    const v = this.viewer(ev.user);
+    if (ev.type === 'comment') {
+      const c = findCountry(ev.text, this.list);
+      if (c < 0) return;
+      const joined = v.country !== c;
+      v.country = c;
+      if (joined) this.notify('join', { country: c, name: ev.name });
+      if (now - v.lastComment >= COMMENT_GAP) {
+        v.lastComment = now;
+        this.add(c, this.settings.comment, ev);
+      }
+      if (v.pending) {                // gifts sent before choosing a country
+        this.add(c, v.pending, { ...ev, type: 'gift' });
+        v.pending = 0;
+      }
+    } else if (ev.type === 'like') {
+      v.likes += ev.count;
+      if (v.country < 0) return;
+      const pts = Math.floor(v.likes / this.settings.likesPerPoint);
+      v.likes -= pts * this.settings.likesPerPoint;
+      if (pts) this.add(v.country, pts, ev);
+    } else if (ev.type === 'gift') {
+      const pts = Math.round(ev.coins * this.settings.coin);
+      if (pts <= 0) return;
+      if (v.country < 0) {
+        v.pending += pts;
+        this.notify('choose', { name: ev.name });
+      } else this.add(v.country, pts, ev);
+    }
+  }
+
+  add(country, pts, ev) {
+    const live = this.phase === 'race';
+    if (this.double) pts *= 2;
+    if (live) {
+      this.points[country] += pts;
+      this.reached[country] = ++this.stamp;
+    } else {
+      this.bank[country] += pts;
+      if (pts > 0 && (this.settings.launch !== 'gift' || ev.type === 'gift')) this.called ??= { country, name: ev.name };
+    }
+    if (ev.user && pts > 0) {
+      const fans = live ? this.fans : this.nextFans, f = fans.get(ev.user) ?? { points: 0 };
+      fans.set(ev.user, { name: ev.name, country, points: f.points + pts });
+    }
+    this.notify('cheer', { country, points: pts, name: ev.name, type: ev.type, banked: !live });
+    if (this.phase === 'wait' && this.called) this.launch();
+    if (live) {
+      const first = this.ranking()[0];
+      if (first !== this.leader && this.points[first] > 0) { this.leader = first; this.notify('lead', { country: first }); }
+    }
+  }
+
+  /** Country indexes from first to last. */
+  ranking() {
+    return this.points.map((_, i) => i)
+      .sort((a, b) => this.points[b] - this.points[a] || this.reached[a] - this.reached[b] || a - b);
+  }
+
+  /** The best supporter of each of the first three countries, in order. */
+  heroes(order) {
+    const best = new Map();
+    for (const f of this.fans.values()) if (f.points > (best.get(f.country)?.points ?? 0)) best.set(f.country, f);
+    return order.slice(0, PLACES).map((c, i) => best.has(c) && { ...best.get(c), place: i + 1 }).filter(Boolean);
+  }
+
+  /** Which part of the podium is on, and how far into it: the show, a salute (with its supporter), or the results. */
+  act() {
+    if (this.phase !== 'podium' || !(this.result.winner >= 0)) return { part: 'results', t: 0 };
+    const all = this.result.heroes, t = SHOW + all.length * SALUTE + PODIUM - this.left;
+    if (t < SHOW) return { part: 'show', t };
+    const i = Math.floor((t - SHOW) / SALUTE);
+    return i < all.length ? { part: 'salute', i, hero: all[i], t: t - SHOW - i * SALUTE } : { part: 'results', t: t - SHOW - all.length * SALUTE };
+  }
+
+  /** The aircraft line up; the first support sends them off, also support that came during the last show. `now` does not wait for it. */
+  start(now = false) {
+    this.points.fill(0);
+    this.reached.fill(0);
+    this.result = null;
+    if (this.settings.launch === 'off') this.enter('countdown', COUNTDOWN);
+    else if (now || this.called) this.launch();
+    else this.enter('wait', 0);
+  }
+
+  launch() {
+    this.enter('countdown', LAUNCH);
+    if (this.called) this.notify('launch', this.called);
+  }
+
+  stop() { this.enter('lobby', 0); }
+
+  enter(phase, seconds) {
+    this.phase = phase;
+    this.left = seconds;
+    this.notify('phase', { phase });
+  }
+
+  tick(dt) {
+    if (this.phase === 'lobby' || this.phase === 'wait') return;
+    const before = this.double;
+    this.left -= dt;
+    if (this.double && !before && this.left > 0) this.notify('double', {});
+    if (this.left > 0) return;
+    if (this.phase === 'countdown') {
+      this.points = this.bank.slice();
+      this.bank.fill(0);
+      this.fans = this.nextFans;
+      this.nextFans = new Map();
+      this.leader = -1;
+      this.called = null;
+      this.enter('race', this.settings.raceSeconds);
+    } else if (this.phase === 'race') {
+      const order = this.ranking();
+      const winner = this.points[order[0]] > 0 ? order[0] : -1;   // nobody cheered: no winner
+      if (winner >= 0) this.wins[winner]++;
+      this.result = { order, winner, points: this.points.slice(), heroes: this.heroes(order) };
+      this.enter('finish', FINISH);
+    } else if (this.phase === 'finish') {
+      this.enter('podium', this.result.winner < 0 ? PODIUM : SHOW + this.result.heroes.length * SALUTE + PODIUM);
+    } else if (this.settings.autoNext) this.start();
+    else this.stop();
+  }
+}

@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>سباق الدول المباشر</title>
+<meta name="claude:search" content="Live air race game in Arabic for a TikTok LIVE stream. Up to ten F-35 jets painted as national flags, chosen from 22 countries, race over a desert course in 3D, and viewers push their country ahead with comments, likes and gifts. A phone-shaped screen shows the race, points, timer and winner, beside a control panel for the host. Also called a country battle or flag race.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="apple-touch-icon" href="assets/icon.png">
+<meta name="apple-mobile-web-app-title" content="سباق الدول">
+<style>
+@font-face{font-family:Lalezar;src:url(assets/Lalezar.ttf);font-display:swap}
+@font-face{font-family:Tajawal;src:url(assets/Tajawal-Bold.ttf);font-weight:700;font-display:swap}
+:root{color-scheme:light;--ink:#2a1509;--sand:#e9c79a;--paper:#fff8ee;--red:#c8102e;--line:#d9b98f}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--sand);color:var(--ink);font:700 16px/1.5 Tajawal,"Segoe UI",Tahoma,sans-serif;overflow:hidden;
+  display:grid;grid-template-columns:minmax(0,1fr) auto;justify-content:center}
+[hidden]{display:none!important}
+/* the broadcast picture: always 9:16, sized in cqw so it looks the same at any size */
+.wrap{display:grid;place-items:center;height:100%}
+#stage{position:relative;overflow:hidden;container-type:size;background:#8fb8d8;height:min(100dvh,177.78vw);aspect-ratio:9/16;max-width:100%;user-select:none;touch-action:manipulation}
+#view{position:absolute;inset:0;width:100%;height:100%;display:block}
+#stage>*:not(#view){position:absolute}
+.big{font-family:Lalezar,Tajawal,sans-serif;font-weight:400;line-height:1.05}
+#pops{inset:0;direction:ltr;pointer-events:none}
+.top{top:9.5cqh;inset-inline:4cqw;display:grid;gap:1.4cqw;text-align:center;color:#fff;pointer-events:none}
+/* boards rendered in Blender: enamel in a brass frame, stretched from their middle */
+#ranks,#feed p,#banner,.crown h1,.card,#pad button{border-style:solid;border-color:transparent;border-image:var(--board) 54 fill/var(--rim)/0 stretch;border-width:calc(var(--rim)*.5)}
+.gold{display:block;width:auto}
+.digits{display:inline-flex;direction:ltr;align-items:center}
+#ranks{--board:var(--dark-board);--rim:1.8cqw;list-style:none;margin:0 auto;padding:.4cqw .8cqw .1cqw;display:flex;gap:2.4cqw;font-size:2.9cqw;line-height:1.3;font-variant-numeric:tabular-nums;color:#ffd98a;filter:drop-shadow(0 1cqw 1cqw #1a0c0480)}
+#ranks li{display:flex;gap:1.2cqw;align-items:center}
+#ranks img{width:4.4cqw;display:block;margin-top:-.5cqw}
+.pop{position:absolute;white-space:nowrap;color:#fff;font-size:3cqw;-webkit-text-stroke:.6cqw var(--ink);paint-order:stroke fill;animation:rise 1.5s ease-out forwards;pointer-events:none}
+.pop.gift{font-size:3.8cqw}
+@keyframes rise{from{transform:translate(-50%,0)}70%{opacity:1}to{transform:translate(-50%,-11cqw);opacity:0}}
+#feed{inset-inline-start:3cqw;bottom:22cqh;display:grid;gap:1cqw;justify-items:start;pointer-events:none}
+#feed p{--board:var(--cream-board);--rim:1.5cqw;margin:0;color:var(--ink);padding:.2cqw .8cqw 0;font-size:2.6cqw;display:flex;gap:1.4cqw;align-items:center;max-width:62cqw}
+#feed bdi{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#feed img{width:4cqw;flex:none}
+/* one plain line while the aircraft wait for the first support */
+#call{bottom:23cqh;inset-inline:6cqw;margin:0;text-align:center;color:#fff;font-size:4.6cqw;text-shadow:0 .3cqw 1cqw #1a0c04,0 0 .4cqw #1a0c04;pointer-events:none;animation:fade .5s both}
+#count{inset:0;display:grid;place-items:center;pointer-events:none;filter:drop-shadow(0 2cqw 2cqw #1a0c04a0)}
+#count .gold{height:36cqw;animation:stamp .9s cubic-bezier(.2,1.6,.4,1) both}
+@keyframes stamp{from{transform:scale(2.4);opacity:0}30%{opacity:1}}
+#banner{--board:var(--red-board);--rim:2.6cqw;inset-inline:0;margin:auto;width:fit-content;top:20.5cqh;color:#ffe2a6;text-align:center;font-size:4.4cqw;padding:.7cqw 2cqw .1cqw;pointer-events:none;filter:drop-shadow(0 1.4cqw 1.4cqw #1a0c0480)}
+#banner img{height:4.4cqw;vertical-align:-.7cqw;margin-inline:1.2cqw}
+/* the win: name above, the whole aircraft in the clear middle, results below */
+#podium{inset:0;pointer-events:none;text-align:center}
+#podium>*{position:absolute}
+.crown{top:9cqh;inset-inline:0;color:#fff;animation:drop .6s var(--wait,0s) cubic-bezier(.2,1.3,.4,1) both;filter:drop-shadow(0 .8cqw .8cqw #1a0c0480)}
+.crown h1{--board:var(--red-board);--rim:3cqw;margin:0 auto;width:fit-content;padding:.4cqw 1.6cqw;display:flex;align-items:center;gap:2cqw}
+.crown .gold{height:6.4cqw}
+.crown .digits .gold{height:5cqw}
+.crown h1>img:not(.gold){width:7cqw}
+.crown h1>.cup{width:5cqw}
+.crown b{font-size:3.4cqw;text-shadow:0 .3cqw .8cqw #1a0c04}
+/* supporters: a line of plain text over the sky */
+.hero{bottom:17cqh;inset-inline:6cqw;color:#fff;text-shadow:0 .3cqw 1cqw #1a0c04,0 0 .4cqw #1a0c04;animation:fade .5s both}
+.hero p{margin:0;font-size:3.6cqw;display:flex;justify-content:center;align-items:center;gap:1.4cqw}
+.hero img{width:5cqw}
+.hero bdi{display:block;font-size:6cqw;line-height:1.3;color:#ffd98a;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.card{--board:var(--dark-board);--rim:3cqw;bottom:9cqh;inset-inline:0;margin:auto;width:fit-content;max-width:80cqw;color:#fff3df;padding:1.6cqw 2cqw .4cqw;filter:drop-shadow(0 .8cqw .8cqw #1a0c0480);animation:fade .5s both}
+.card ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:auto auto auto minmax(0,1fr);gap:1cqw 1.6cqw;font-size:3.3cqw;line-height:1.4;text-align:start}
+.card li{display:contents}
+.card li img{width:4.6cqw;align-self:center}
+.card bdi{color:#ffd98a;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-inline-start:1.4cqw;text-align:right}
+.card footer{font-size:2.6cqw;margin:.4cqw 0 0}
+@keyframes fade{from{opacity:0}}
+.won .top,.won #banner{display:none}
+@keyframes drop{from{transform:translateY(-60cqh)}}
+#demo{inset-inline-start:3cqw;top:2.5cqh;background:#fff;color:var(--ink);font-size:2.9cqw;padding:.8cqw 2cqw .3cqw;border-radius:1cqw}
+#pad{inset-inline:3cqw;bottom:2.4cqh;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:1.6cqw}
+button{font:inherit;color:inherit;cursor:pointer;border:0}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+#pad button{--board:var(--cream-board);--rim:2.4cqw;background:none;padding:.5cqw .2cqw 0;display:grid;justify-items:center;gap:.8cqw;font-size:3cqw;line-height:1.2;filter:drop-shadow(0 .9cqw .5cqw #1a0c0480);min-height:44px}
+#pad button:active{transform:translateY(.7cqw)}
+#pad img{width:11cqw;display:block}
+#gear{top:2.2cqh;inset-inline-end:3cqw;background:var(--paper);border-radius:22px;min-height:44px;padding:4px 16px 0;font-size:15px}
+#wait{inset:0;display:grid;place-items:center;background:var(--sand);font-size:5cqw;text-align:center;padding:6cqw}
+/* host panel */
+aside{width:340px;height:100%;overflow-y:auto;background:var(--paper);padding:20px 20px 32px}
+aside h1{font-size:34px;margin:0 0 4px}
+aside h2{font-size:18px;margin:26px 0 8px;padding-top:16px;border-top:2px solid var(--line)}
+aside p{margin:0 0 10px;font-size:15px}
+label{display:grid;gap:4px;font-size:15px;margin-bottom:12px}
+label.row{grid-template-columns:1fr 96px;align-items:center}
+label.check{grid-template-columns:24px 1fr;align-items:center;min-height:44px;margin:0}
+input,select{font:700 16px Tajawal,sans-serif;color:var(--ink);background:#fff;border:2px solid var(--line);border-radius:8px;min-height:44px;padding:4px 10px;width:100%}
+input[type=checkbox]{width:22px;min-height:22px;accent-color:var(--red)}
+aside button{background:#f3dcb9;border-radius:8px;min-height:46px;padding:6px 16px 2px;width:100%;margin-bottom:8px}
+aside button.main{background:var(--red);color:#fff;font-size:19px}
+#status{background:#f3dcb9;border-radius:8px;padding:10px 12px 6px}
+#status.ok{background:#1f6b3a;color:#fff}#status.bad{background:var(--ink);color:#fff}
+#teams{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:10px}
+#teams button{margin:0;padding:6px 2px 2px;display:grid;justify-items:center;gap:3px;font-size:13px;line-height:1.3;background:#fff;border:2px solid var(--line);opacity:.62}
+#teams button[aria-pressed=true]{border-color:var(--red);opacity:1}
+#teams img{width:34px}
+button:disabled{opacity:.5;cursor:default}
+#tally{list-style:none;margin:0;padding:0;columns:2;font-size:15px}
+#tally li{display:flex;gap:8px;align-items:center;padding:3px 0;break-inside:avoid}
+#tally img{width:27px}#tally b{margin-inline-start:auto}
+#close{display:none}
+/* a phone held upright: the picture is the whole screen */
+@media(max-width:760px) and (max-aspect-ratio:3/4){#stage{width:100vw;height:100dvh;aspect-ratio:auto}}
+#pad:not(:has(:nth-child(6))){grid-template-columns:repeat(auto-fit,minmax(0,1fr))}
+@media(max-width:760px){body{grid-template-columns:minmax(0,1fr)}aside{position:fixed;inset:auto 0 0;width:auto;height:auto;max-height:78%;border-radius:18px 18px 0 0;box-shadow:0 -6px 0 #2a150933;z-index:5}aside:not(.open){display:none}#close{display:block}}
+body.clean aside{display:none}
+body.clean #gear{opacity:0}body.clean #gear:hover,body.clean #gear:focus-visible{opacity:1}
+@media(prefers-reduced-motion:reduce){.pop{animation-duration:.01s;animation-delay:1.2s}.crown,.card,.hero,#count .gold{animation:none}}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <div id="stage">
+    <canvas id="view" aria-label="سباق الطائرات"></canvas>
+    <div id="pops"></div>
+    <div class="top">
+      <ol id="ranks" aria-label="ترتيب الدول" hidden></ol>
+    </div>
+    <div id="feed" aria-live="off"></div>
+    <div id="count" class="big" hidden></div>
+    <p id="call" hidden></p>
+    <div id="banner" class="big" hidden></div>
+    <section id="podium" hidden></section>
+    <div id="demo" hidden>تجربة: مشاهدون وهميون</div>
+    <div id="pad"></div>
+    <button id="gear" type="button">الإعدادات</button>
+    <div id="wait" class="big"><span id="load">سباق الدول<br>جاري تجهيز الطائرات</span></div>
+  </div>
+</main>
+<aside id="panel" aria-label="لوحة المذيع">
+  <h1 class="big">لوحة المذيع</h1>
+  <button id="go" class="main" type="button">ابدأ السباق</button>
+  <button id="close" type="button">إغلاق اللوحة</button>
+  <h2>الربط ببث تيك توك</h2>
+  <div id="link">
+    <p id="status">غير متصل</p>
+    <form id="join"><label for="user">اسم حسابك في تيك توك<input id="user" dir="ltr" autocomplete="off" spellcheck="false" placeholder="username"></label>
+    <label for="key" id="keyRow" hidden>مفتاح Euler Stream<input id="key" type="password" dir="ltr" autocomplete="off" spellcheck="false"></label>
+    <p id="keyHelp" hidden>احصل على مفتاح مجاني من <a href="https://www.eulerstream.com" target="_blank" rel="noopener">eulerstream.com</a>. يُحفظ في جهازك فقط. اتصل قبل مشاركة الشاشة حتى لا يظهر شيء من هذه اللوحة.</p>
+    <button id="connect">اتصل بالبث</button></form>
+    <button id="leave" type="button" hidden>قطع الاتصال</button>
+  </div>
+  <p id="nolink" hidden>هذه نسخة للتجربة، ولا يمكنها قراءة تعليقات البث. للبث الحقيقي استخدم ملف اللعبة على جهازك.</p>
+  <h2>الدول المشاركة <span id="picked"></span></h2>
+  <div id="teams"></div>
+  <button id="apply" type="button" disabled>اعتمد الدول</button>
+  <h2>التجربة</h2>
+  <label class="check" for="bots"><input type="checkbox" id="bots">مشاهدون وهميون</label>
+  <label class="check" for="taps"><input type="checkbox" id="taps" checked>أزرار التشجيع على الشاشة</label>
+  <p>تتوقف التجربة تلقائياً عند الاتصال بالبث، فلا يُحسب إلا تشجيع المشاهدين.</p>
+  <h2>قواعد السباق</h2>
+  <label class="row" for="raceSeconds">مدة السباق<select id="raceSeconds"><option value="60">دقيقة</option><option value="120">دقيقتان</option><option value="180">3 دقائق</option><option value="300">5 دقائق</option></select></label>
+  <label class="row" for="launch">ينطلق السباق<select id="launch"><option value="support">عند أول دعم</option><option value="gift">عند أول هدية</option><option value="off">بدون انتظار</option></select></label>
+  <label class="row" for="comment">نقاط التعليق<input id="comment" type="number" min="0" max="1000"></label>
+  <label class="row" for="likesPerPoint">إعجابات لكل نقطة<input id="likesPerPoint" type="number" min="1" max="1000"></label>
+  <label class="row" for="coin">نقاط كل عملة هدية<input id="coin" type="number" min="0" max="1000"></label>
+  <label class="check" for="autoNext"><input type="checkbox" id="autoNext">سباق جديد تلقائياً</label>
+  <label class="check" for="doubleEnd"><input type="checkbox" id="doubleEnd">نقاط مضاعفة آخر 20 ثانية</label>
+  <label class="check" for="voice"><input type="checkbox" id="voice" checked>المعلّق الصوتي</label>
+  <p>صوت المعلّق مولّد بالذكاء الاصطناعي (Supertonic).</p>
+  <label class="check" for="sound"><input type="checkbox" id="sound" checked>الصوت</label>
+  <h2>أغاني الدول</h2>
+  <label class="check" for="songs"><input type="checkbox" id="songs" checked>أغنية الدولة المتقدمة</label>
+  <p>لتضع أغنيتك، اختر الدولة ثم ملف الصوت. تُحفظ 45 ثانية في جهازك فقط.</p>
+  <label class="row" for="songOf">الدولة<select id="songOf"></select></label>
+  <label class="row" for="songFrom">تبدأ من الثانية<input id="songFrom" type="number" min="0" max="600" value="0"></label>
+  <label for="songFile">ملف الأغنية<input id="songFile" type="file" accept="audio/*,.mp3,.m4a,.wav"></label>
+  <p id="songNote" role="status"></p>
+  <button id="songDrop" type="button" hidden>احذف أغنيتي</button>
+  <p>الأغاني المسجّلة لها حقوق، وقد يكتم تيك توك البث بسببها. استخدم ما تملك حق بثه.</p>
+  <h2>عدد مرات الفوز</h2>
+  <ol id="tally"></ol>
+  <button id="reset" type="button">تصفير الفوز</button>
+  <h2>العرض</h2>
+  <button id="clean" type="button">شاشة كاملة للبث</button>
+</aside>
+<script type="module" src="game.js"></script>
+</body>
+</html>
