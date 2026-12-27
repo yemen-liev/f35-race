@@ -23,28 +23,56 @@ body{margin:0;background:var(--sand);color:var(--ink);font:700 16px/1.5 Tajawal,
 #stage{position:relative;overflow:hidden;container-type:size;background:#8fb8d8;height:min(100dvh,177.78vw);aspect-ratio:9/16;max-width:100%;user-select:none;touch-action:manipulation}
 #view{position:absolute;inset:0;width:100%;height:100%;display:block}
 #stage>*:not(#view){position:absolute}
+#veil{inset:0;background:#24121a;opacity:0;pointer-events:none}
 .big{font-family:Lalezar,Tajawal,sans-serif;font-weight:400;line-height:1.05}
 #pops{inset:0;direction:ltr;pointer-events:none}
-.top{top:max(1.6cqh,env(safe-area-inset-top) + .6cqh);inset-inline:4cqw;display:grid;gap:1.4cqw;text-align:center;color:#fff;pointer-events:none}
+/* What viewers see is this picture under TikTok's own: its two rows of buttons cover the top 23% of the width, its comments
+   everything below 58% of the height. All words stand between: one line of text, the flags, and the results in their place. */
+.top{top:24cqw;inset-inline:4cqw;display:grid;gap:1.4cqw;text-align:center;color:#fff;pointer-events:none}
 /* boards rendered in Blender: enamel in a brass frame, stretched from their middle */
-#feed p,#banner,.crown h1,.card{border-style:solid;border-color:transparent;border-image:var(--board) 54 fill/var(--rim)/0 stretch;border-width:calc(var(--rim)*.5)}
+#banner{border-style:solid;border-color:transparent;border-image:var(--board) 54 fill/var(--rim)/0 stretch;border-width:calc(var(--rim)*.5)}
 .gold{display:block;width:auto}
 /* no board: only the flag, the gift and the points over the picture */
-#pad{margin:0 auto;display:grid;grid-template-columns:repeat(var(--n),minmax(8.6cqw,auto));column-gap:.5cqw;font-variant-numeric:tabular-nums;pointer-events:auto}
-#pad button{all:unset;display:grid;justify-items:center;gap:.5cqw;color:#fff;font-size:3.1cqw;line-height:1.25;text-shadow:0 .2cqw .3cqw #1a0c04,0 0 .5cqw #1a0c04,0 0 1.2cqw #1a0c04;cursor:pointer}
+/* a small column on the right, whoever leads on top: level and flag, beside them the points. The rows change places as the race does */
+#pad{--row:min(8.8cqw,(57cqh - 33cqw)/var(--n));top:33cqw;right:2.4cqw;width:24cqw;direction:ltr;font-variant-numeric:tabular-nums;color:#fff}
+#pad button{all:unset;position:absolute;top:0;right:0;transform:translateY(calc(var(--at,0)*var(--row)));transition:transform .5s cubic-bezier(.3,1.2,.5,1);display:grid;grid-template:"points gift level" "points gift flag"/auto auto 5.2cqw;align-items:center;column-gap:1cqw;font-size:3.6cqw;line-height:1;text-shadow:0 .2cqw .3cqw #1a0c04,0 0 .5cqw #1a0c04,0 0 1.2cqw #1a0c04;cursor:pointer}
+#pad .lv{grid-area:level}#pad img:not(.gift){grid-area:flag}#pad .gift{grid-area:gift}#pad b:last-child{grid-area:points;padding-top:.4cqw}
+#pad .first b:last-child{color:#ffd977;font-size:4.2cqw}
 .gift{font:normal 4.4cqw/1.15 "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;text-shadow:none}
-img.gift{width:5cqw;height:5cqw;object-fit:contain}
+img.gift{width:4.6cqw;height:4.6cqw;object-fit:contain}
 #pad button:focus-visible{outline:.4cqw solid #ffd98a}
 #pad img{display:block}
-#pad img:not(.gift){width:6cqw}#pad .gift{filter:drop-shadow(0 .2cqw .4cqw #1a0c0499)}
+#pad img:not(.gift){width:5.2cqw}#pad .gift{filter:drop-shadow(0 .2cqw .4cqw #1a0c0499)}
 #call p{margin:0}
-#ways{font-size:4cqw;text-shadow:0 .3cqw 1cqw #1a0c04,0 0 .4cqw #1a0c04;display:flex;justify-content:center;gap:5cqw;margin-top:1cqw}
+.lv{font:700 2.3cqw/1.35 Tajawal,sans-serif;color:#2b1200;text-shadow:none;border-radius:1.4cqw;padding:.3cqw 1.1cqw 0;white-space:nowrap;background:linear-gradient(#f0b07c,#b86a35);box-shadow:0 .2cqw .5cqw #1a0c0499}
+.lv.silver{background:linear-gradient(#fff,#aeb8c4)}.lv.goldlv{background:linear-gradient(#ffeb94,#eaa612)}.lv.royal{color:#fff;background:linear-gradient(#c77bff,#6a1fc0)}.lv.legend{color:#ffd86b;background:linear-gradient(#4a3a12,#0d0a05);box-shadow:0 0 0 .3cqw #ffd86b}
+#pad .lv{padding:.25cqw 0 .35cqw;font-size:2cqw;box-sizing:border-box;text-align:center}
+#pad .lv::after{content:"";display:block;height:.6cqw;margin:0 .6cqw;border-radius:1cqw;background:linear-gradient(90deg,#25d366 var(--done,0%),#1a0c04b3 0)}
+.lv.up{animation:up .5s 3}@keyframes up{50%{transform:scale(1.5)}}
+#banner .lv{font-size:1em;padding:.2cqw 1.6cqw 0;display:inline-block}
+#pad .lv{width:5.2cqw;border-radius:1cqw 1cqw 0 0;margin-bottom:-.1cqw}
+.climb{margin:.3cqw 0 0}
+/* the level: a winged shield at each end, and between them a glass tube that fills with gold */
+.climb .lane{display:flex;direction:ltr;align-items:center}
+.climb .lane>:not(.bar){flex:none}
+.rank{position:relative;display:block;width:11.5cqw;aspect-ratio:520/272;background:var(--rank) center/contain no-repeat;filter:drop-shadow(0 .4cqw .5cqw #1a0c04b0)}
+.rank b{position:absolute;inset:18% 0 26%;display:grid;place-items:center;font:400 3cqw/1 Lalezar,Tajawal,sans-serif;color:#fff;-webkit-text-stroke:.42cqw #1a0c04;paint-order:stroke fill}
+.climb .lane>:last-child:not(.peak) .rank{filter:brightness(.72) saturate(.75) drop-shadow(0 .6cqw .7cqw #1a0c04b0)}
+.climb .bar{position:relative;z-index:-1;flex:1;margin:0 -3.5cqw .6cqw;height:3cqw;border-radius:3cqw;box-sizing:border-box;border:.3cqw solid #e9b04a;border-block-color:#ffe9b0 #a8641a;box-shadow:inset 0 .6cqw 1cqw #000c;background:#160b06e0;display:grid;place-items:center;overflow:hidden}
+.climb .bar::before{content:"";position:absolute;inset:0 auto 0 0;width:calc(2cqw + (100% - 4cqw)*var(--part,0));background:linear-gradient(#fff3b8,#ffc53d 38%,#e07c06 80%,#ffae2e);box-shadow:0 0 1.6cqw #ffd35a,inset -.5cqw 0 .3cqw #fff8}
+.climb .bar::after{content:"";position:absolute;inset:.2cqw 1cqw auto;height:.7cqw;border-radius:1cqw;background:linear-gradient(#fff9,#fff1)}
+.climb bdi{position:relative;white-space:nowrap;font:700 1.9cqw/1 Tajawal,sans-serif;color:#fff;-webkit-text-stroke:.45cqw #1a0c04;paint-order:stroke fill;padding-top:.5cqw;font-variant-numeric:tabular-nums}
+.climb p{margin:-.2cqw 0 0;text-align:center;font-weight:700;font-size:2.4cqw;line-height:1.3;color:#f6e7cf}.climb p b{color:#ffd977;font-size:2.7cqw}
+.rank.up{animation:up .6s 2}
+.card .lv{font-size:1.9cqw;padding:.2cqw .8cqw 0}.rise{display:flex;align-items:center;gap:.8cqw}.rise small{font-size:2.3cqw;color:#7df0a6;font-weight:700;padding-top:.2cqw}
+#tally .lv{font-size:13px;border-radius:8px;padding:2px 8px 0;margin-inline-start:8px;box-shadow:none}
+#ways{font-size:3.7cqw;text-shadow:0 .3cqw 1cqw #1a0c04,0 0 .4cqw #1a0c04;display:flex;justify-content:center;gap:4cqw;margin-top:1cqw;padding-right:11cqw}
 #ways span{display:flex;align-items:center;gap:1.4cqw}
-#ways img{width:6.4cqw}
+#ways img{width:5.4cqw}
 #pad.plain .gift{display:none}
 #gifts label span{display:flex;align-items:center;gap:8px}#gifts img{width:30px}#gifts .row{grid-template-columns:minmax(0,1fr) 205px}#gifts select{text-overflow:ellipsis}
 /* the route to the finish line, on the left */
-#route{left:4.2cqw;top:26cqh;height:46cqh;width:1.1cqw;direction:ltr;border-radius:1cqw;border:.3cqw solid #1a0c04;background:linear-gradient(0deg,#f6c453 calc(var(--p)*100%),#fff9 0);box-sizing:content-box;pointer-events:none}
+#route{left:4.2cqw;top:40cqw;height:max(20cqh,55cqh - 40cqw);width:1.1cqw;direction:ltr;border-radius:1cqw;border:.3cqw solid #1a0c04;background:linear-gradient(0deg,#f6c453 calc(var(--p)*100%),#fff9 0);box-sizing:content-box;pointer-events:none}
 #route::before{content:"";position:absolute;left:50%;bottom:calc(100% + 1.6cqw);width:5.25cqw;height:3.5cqw;transform:translateX(-50%);border:.3cqw solid #1a0c04;background:repeating-conic-gradient(#1a0c04 0 25%,#fff 0 50%) 0 0/1.75cqw 1.75cqw}
 #spot{position:absolute;left:50%;bottom:calc(var(--p)*100%);transform:translate(-50%,50%);display:grid;justify-items:center;color:#fff;font-size:3.4cqw;line-height:1.3;font-variant-numeric:tabular-nums;text-shadow:0 .3cqw 1cqw #1a0c04,0 0 .4cqw #1a0c04}
 #spot img{width:6.2cqw;box-sizing:border-box;border:.4cqw solid #f6c453;border-radius:.5cqw;display:block}
@@ -53,44 +81,42 @@ img.gift{width:5cqw;height:5cqw;object-fit:contain}
 .pop{position:absolute;white-space:nowrap;color:#fff;font-size:3cqw;-webkit-text-stroke:.6cqw var(--ink);paint-order:stroke fill;animation:rise 1.5s ease-out forwards;pointer-events:none}
 .pop.bonus{font-size:3.8cqw}
 @keyframes rise{from{transform:translate(-50%,0)}70%{opacity:1}to{transform:translate(-50%,-11cqw);opacity:0}}
-#feed{inset-inline-start:3cqw;bottom:11cqh;display:grid;gap:1cqw;justify-items:start;pointer-events:none}
-#feed p{--board:var(--cream-board);--rim:1.5cqw;margin:0;color:var(--ink);padding:.2cqw .8cqw 0;font-size:2.6cqw;display:flex;gap:1.4cqw;align-items:center;max-width:62cqw}
-#feed span{flex:none}
-#feed bdi{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#feed img{width:4cqw;flex:none}
+/* the invitation, or a piece of news in its place */
+#slot{display:grid;place-items:center;height:7cqw}#slot>*{grid-area:1/1}
 /* one plain line while the aircraft wait for the first support */
 /* above the flags: TikTok's own comments cover the lower half of a stream */
 #call{margin:0;line-height:1.3;color:#fff;font-size:5.8cqw;text-shadow:0 .3cqw 1cqw #1a0c04,0 0 .4cqw #1a0c04;pointer-events:none;animation:fade .5s both}
-#count{inset:0;display:grid;place-items:center;pointer-events:none;filter:drop-shadow(0 2cqw 2cqw #1a0c04a0)}
-#count .gold{height:36cqw;animation:stamp .9s cubic-bezier(.2,1.6,.4,1) both}
+#count{inset:44cqw 0 auto;display:grid;place-items:center;pointer-events:none;filter:drop-shadow(0 2cqw 2cqw #1a0c04a0)}
+#count .gold{height:27cqw;animation:stamp .9s cubic-bezier(.2,1.6,.4,1) both}
 @keyframes stamp{from{transform:scale(2.4);opacity:0}30%{opacity:1}}
-#banner{--board:var(--red-board);--rim:2.6cqw;inset-inline:0;margin:auto;width:fit-content;max-width:94cqw;box-sizing:border-box;white-space:nowrap;top:max(1.3cqh,env(safe-area-inset-top) + .3cqh);color:#ffe2a6;text-align:center;font-size:4.4cqw;padding:.7cqw 2cqw .1cqw;pointer-events:none;filter:drop-shadow(0 1.4cqw 1.4cqw #1a0c0480)}
+#banner{--board:var(--red-board);--rim:2.6cqw;inset-inline:0;margin:auto;width:fit-content;max-width:94cqw;box-sizing:border-box;white-space:nowrap;top:23.6cqw;color:#ffe2a6;text-align:center;font-size:4.4cqw;padding:.7cqw 2cqw .1cqw;pointer-events:none;filter:drop-shadow(0 1.4cqw 1.4cqw #1a0c0480)}
 #banner img{height:4.4cqw;vertical-align:-.7cqw;margin-inline:1.2cqw}
-/* the win: name above, the whole aircraft in the clear middle, results below */
+/* the win: one small board on the left, clear of the aircraft; the results open inside it */
 #podium{inset:0;pointer-events:none;text-align:center}
 #podium>*{position:absolute}
-.crown{top:9cqh;inset-inline:0;color:#fff;animation:drop .6s var(--wait,0s) cubic-bezier(.2,1.3,.4,1) both;filter:drop-shadow(0 .8cqw .8cqw #1a0c0480)}
-.crown h1{--board:var(--red-board);--rim:3cqw;margin:0 auto;width:fit-content;padding:.4cqw 1.6cqw;display:flex;align-items:center;gap:2cqw}
-.crown .gold{height:6.4cqw}
-.crown .digits .gold{height:5cqw}
-.crown h1>img:not(.gold){width:7cqw}
-.crown h1>.cup{width:5cqw}
-.crown b{font-size:3.4cqw;text-shadow:0 .3cqw .8cqw #1a0c04}
+.crown{top:25cqw;left:2.6cqw;width:45cqw;box-sizing:border-box;padding:1.3cqw 1.8cqw 1.2cqw;color:#fff;border-radius:2.8cqw;border:.25cqw solid #e9b04a8f;background:linear-gradient(#1d100ad1,#120904bd);box-shadow:0 .8cqw 2.2cqw #0000005c,inset 0 .2cqw 0 #ffe9b026;animation:drop .6s var(--wait,0s) cubic-bezier(.2,1.3,.4,1) both}
+.crown h1{margin:0 0 .2cqw;display:flex;align-items:center;gap:1.2cqw}.crown h1 .digits{margin-right:auto}
+.crown .gold{height:4.1cqw}
+.crown .digits .gold{height:3.1cqw}
+.crown h1>img:not(.gold){width:4.6cqw;border-radius:.5cqw}
+.crown h1>.cup{width:3.4cqw}
+.crown>b{display:block;font-size:2.8cqw;font-weight:700}
 /* supporters: a line of plain text over the sky */
-.hero{bottom:17cqh;inset-inline:6cqw;color:#fff;text-shadow:0 .2cqw .3cqw #1a0c04,0 0 .5cqw #1a0c04,0 0 1.2cqw #1a0c04,0 0 2cqw #1a0c04;animation:fade .5s both}
+.hero{top:25cqw;inset-inline:6cqw;color:#fff;text-shadow:0 .2cqw .3cqw #1a0c04,0 0 .5cqw #1a0c04,0 0 1.2cqw #1a0c04,0 0 2cqw #1a0c04;animation:fade .5s both}
 .hero p{margin:0;font-size:3.6cqw;display:flex;justify-content:center;align-items:center;gap:1.4cqw}
 .hero img{width:5cqw}
 .hero bdi{display:block;font-size:6cqw;line-height:1.3;color:#ffd98a;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.card{--board:var(--dark-board);--rim:3cqw;bottom:9cqh;inset-inline:0;margin:auto;width:fit-content;max-width:80cqw;color:#fff3df;padding:1.6cqw 2cqw .4cqw;filter:drop-shadow(0 .8cqw .8cqw #1a0c0480);animation:fade .5s both}
-.card ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:auto auto auto minmax(0,1fr);gap:1cqw 1.6cqw;font-size:3.3cqw;line-height:1.4;text-align:start}
+.card{margin-top:1cqw;padding-top:1cqw;border-top:.2cqw solid #e9b04a4d;color:#fff3df;animation:fade .5s both}
+.card ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;align-items:center;gap:.8cqw 1.1cqw;font-size:2.7cqw;font-weight:700;line-height:1.3;text-align:start}
 .card li{display:contents}
-.card li img{width:4.6cqw;align-self:center}
-.card bdi{color:#ffd98a;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-inline-start:1.4cqw;text-align:right}
-.card footer{font-size:2.6cqw;margin:.4cqw 0 0}
+.card li img{width:3.5cqw;border-radius:.4cqw}
+.card li div{min-width:0;line-height:1.25}.card li div span{display:block}
+.card bdi{display:block;color:#ffd98a;font-size:2.2cqw;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right}.card bdi:empty{display:none}
+.card footer{font-size:2.2cqw;margin:.9cqw 0 0;color:#fff3dfb3}
 @keyframes fade{from{opacity:0}}
 #banner bdi{display:inline-block;max-width:34cqw;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom}
 #keyHelp a{display:inline-block;padding:12px 4px;margin:-12px -4px}
-.won .top,.won #banner{display:none}
+.won .top,.won #pad,.won #banner{display:none}
 @keyframes drop{from{transform:translateY(-60cqh)}}
 #demo{inset-inline-start:3cqw;bottom:max(3cqh,env(safe-area-inset-bottom));background:#fff;color:var(--ink);font-size:2.9cqw;padding:.8cqw 2cqw .3cqw;border-radius:1cqw}
 button{font:inherit;color:inherit;cursor:pointer;border:0}
@@ -140,14 +166,14 @@ body.clean #gear{opacity:0}body.clean #gear:hover,body.clean #gear:focus-visible
 <main class="wrap">
   <div id="stage">
     <canvas id="view" aria-label="سباق الطائرات"></canvas>
+    <div id="veil"></div>
     <div id="pops"></div>
     <div class="top">
-      <div id="call" hidden><p id="callText"></p></div>
-      <div id="pad" aria-label="نقاط الدول"></div>
+      <div id="slot"><div id="call" hidden><p id="callText"></p></div></div>
       <div id="ways" hidden></div>
     </div>
+    <div id="pad" aria-label="نقاط الدول"></div>
     <div id="route" aria-label="المسار إلى خط النهاية" hidden><div id="spot"></div></div>
-    <div id="feed" aria-live="off"></div>
     <div id="count" class="big" hidden></div>
     <div id="banner" class="big" hidden></div>
     <section id="podium" hidden></section>
@@ -201,16 +227,19 @@ body.clean #gear{opacity:0}body.clean #gear:hover,body.clean #gear:focus-visible
   <p id="soundNote" role="status"></p>
   <h2>أغاني الدول</h2>
   <label class="check" for="songs"><input type="checkbox" id="songs" checked>أغنية الدولة المتقدمة</label>
-  <p>لتضع أغنيتك، اختر الدولة ثم ملف الصوت. تُحفظ 45 ثانية في جهازك فقط.</p>
+  <p>لتضع أغنيتك، اختر الدولة ثم ملف الصوت. تُحفظ الأغنية كاملة (إلى 7 دقائق) في جهازك فقط، وتشتغل لآخرها ثم تعيد ما دامت الدولة في الصدارة.</p>
   <label class="row" for="songOf">الدولة<select id="songOf"></select></label>
   <label class="row" for="songFrom">تبدأ من الثانية<input id="songFrom" type="number" min="0" max="600" value="0"></label>
   <label for="songFile">ملف الأغنية<input id="songFile" type="file" accept="audio/*,.mp3,.m4a,.wav"></label>
   <p id="songNote" role="status"></p>
   <button id="songDrop" type="button" hidden>احذف أغنيتي</button>
   <p>الأغاني المسجّلة لها حقوق، وقد يكتم تيك توك البث بسببها. استخدم ما تملك حق بثه.</p>
-  <h2>عدد مرات الفوز</h2>
+  <h2>ليفل الدول وعدد مرات الفوز</h2>
+  <p>نقاط أول ثلاث دول في كل سباق تُضاف إلى ليفلها، والزائد ينتقل معها إلى الليفل التالي. باقي الدول يبقى ليفلها كما هو ولا ينزل أبدًا. الليفل 1 يحتاج 200 نقطة، ثم 400، ثم 600، وكل ليفل أصعب من الذي قبله حتى ليفل 40. الليفل محفوظ من بث إلى بث، ولا يرجع من البداية إلا إذا ضغطت زر التصفير.</p>
   <ol id="tally"></ol>
-  <button id="reset" type="button">تصفير الفوز</button>
+  <label class="row" for="trial">شوف مميزات الليفل<select id="trial"><option value="0">بدون</option><option value="10">10: دخان بألوان العلم</option><option value="20">20: طائرتا حراسة</option><option value="30">30: لهب ملكي</option><option value="40">40: كل المميزات</option></select></label>
+  <p>للتجربة قبل البث فقط: كل الطائرات تلبس الميزة، ولا يتغير الليفل المحفوظ. كل ليفل يحتفظ بمميزات الذي قبله.</p>
+  <button id="reset" type="button">تصفير الفوز والليفل</button>
   <h2>العرض</h2>
   <button id="clean" type="button">شاشة كاملة للبث</button>
 </aside>

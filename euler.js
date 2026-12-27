@@ -67,7 +67,7 @@ export class EulerLink {
       this.open(user, key);
     }, this.patience * 1000); };
     ws.onopen = () => { listen(); settle = setTimeout(ready, 4000); };
-    ws.onmessage = e => { if (this.ws !== ws) return; this.patience = 120; listen(); const list = readFrame(e.data); if (list.length) ready(); list.forEach(this.onEvent); };
+    ws.onmessage = e => { if (this.ws !== ws) return; this.patience = 120; listen(); const list = readFrame(e.data); if (list.length) ready(); for (const ev of list) try { this.onEvent(ev); } catch (err) { console.error(err); } };      // one odd event must not lose the rest of its bundle
     ws.onclose = e => {
       const [message, wait] = CODES[e.code] ?? ['انقطع الاتصال.', Math.min(60, 5 * 2 ** this.tries++)];
       fail(message, wait);

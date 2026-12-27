@@ -7,7 +7,7 @@ export const COUNTRIES = [
   { id: 'qatar', name: 'قطر', words: ['قطر', 'قطري', 'qatar'], flag: '🇶🇦', colors: ['#8a1538', '#ffffff', '#8a1538'] },
   { id: 'palestine', name: 'فلسطين', words: ['فلسطين', 'فلسطيني', 'palestine'], flag: '🇵🇸', colors: ['#007a3d', '#ffffff', '#ce1126'] },
   { id: 'algeria', name: 'الجزائر', words: ['الجزائر', 'الجزاير', 'جزائر', 'جزائري', 'algeria', 'algerie'], flag: '🇩🇿', colors: ['#006633', '#ffffff', '#d21034'] },
-  { id: 'turkey', name: 'تركيا', words: ['تركيا', 'تركي', 'turkey', 'turkiye'], flag: '🇹🇷', colors: ['#e30a17', '#ffffff', '#e30a17'] },
+  { id: 'turkey', name: 'تركيا', words: ['تركيا', 'تركيه', 'اتراك', 'turkey', 'turkiye'], flag: '🇹🇷', colors: ['#e30a17', '#ffffff', '#e30a17'] },
   { id: 'japan', name: 'اليابان', words: ['اليابان', 'يابان', 'ياباني', 'japan'], flag: '🇯🇵', colors: ['#ffffff', '#bc002d', '#ffffff'] },
   { id: 'france', name: 'فرنسا', words: ['فرنسا', 'فرنسي', 'france'], flag: '🇫🇷', colors: ['#1f4fa8', '#ffffff', '#ef4135'] },
   { id: 'germany', name: 'ألمانيا', words: ['المانيا', 'الماني', 'germany', 'deutschland'], flag: '🇩🇪', colors: ['#15110f', '#dd0000', '#ffce00'] },
@@ -79,11 +79,20 @@ export function lineup(ids) {
 }
 
 export const DEFAULTS = { raceSeconds: 120, comment: 3, likesPerPoint: 1, coin: 10, autoNext: true, launch: 'support' };   // launch: what sends a waiting race off: 'support' (any) or 'off' (does not wait)
+// Levels: the points of the first three count for their levels and what is left over goes on to the next one; the others keep theirs
+// and nobody ever loses any. 200 for the first, then 400 and 600, each harder than the last: 1300, 2200, 3200 … 97,700.
+export const LAST = 40;
+export const step = n => Math.round(2 * n * Math.max(1, n - 2) ** .7) * 100;         // points from level n to the next
+const NEED = [0, 0];                                           // points for each level, all together
+for (let n = 1; n < LAST; n++) NEED.push(NEED[n] + step(n));
+export const need = n => NEED[Math.min(n, LAST)];
+export function levelOf(xp) { let n = 1; while (n < LAST && xp >= NEED[n + 1]) n++; return n; }
 export const LAUNCH = 3; // seconds from the support that starts a race to the start
 export const COUNTDOWN = 6, FINISH = 4, PODIUM = 8;
-export const SHOW = 20, SALUTE = 4.5; // seconds: the winner's display, then a salute to the best supporter of each of the first three countries
+export const SHOW = 20, SALUTE = 4.5; // seconds: the winner's display, then a salute to its best supporter; the second and the third are only named on the results
 const PLACES = 3;
 const COMMENT_GAP = 3000; // ms between two scoring comments from one viewer
+const SWITCH_GAP = 30000; // ms before one viewer may change country again
 
 // One spelling for the many ways people type Arabic.
 export function normalize(text) {
@@ -96,19 +105,38 @@ export function normalize(text) {
 
 const WORDS = new Map(COUNTRIES.flatMap(c => c.words.map(w => [normalize(w), c])));
 
+// "for Yemen", "and Yemen", "O Yemen" in one word, and its people: "Yemenis", "the Saudis"
+function spelled(word) {
+  const roots = [word];
+  if (word.length > 4) {
+    if (word.startsWith('لل')) roots.push('ال' + word.slice(2));
+    if (word.startsWith('يا')) roots.push(word.slice(2));
+  }
+  if (word.length > 3 && /^[وبليفك]/.test(word)) roots.push(word.slice(1));
+  for (const w of roots) {
+    const bare = w.replace(/^ال/, ''), people = bare.replace(/(?<=ي)(ه|ين|ون|ات)$/, '');
+    const hit = WORDS.get(w) ?? (bare.length > 3 ? WORDS.get(bare) : undefined) ?? (people !== bare && people.length > 3 ? WORDS.get(people) : undefined);
+    if (hit) return hit;
+  }
+}
+
 /** Index in `list` of the country a comment names, or -1. */
 export function findCountry(text, list) {
   const raw = String(text);
   let best = -1, at = Infinity;
   list.forEach((c, i) => { const p = raw.indexOf(c.flag); if (p >= 0 && p < at) { at = p; best = i; } });
   if (best >= 0) return best;
-  const clean = normalize(raw);
+  const clean = normalize(raw.replace(/عمّان/g, 'الاردن'));      // Amman, not Oman
   for (const word of clean.split(/[^\p{L}]+/u)) {
-    const hit = WORDS.get(word) ?? (word.length > 3 && /^[وبلي]/.test(word) ? WORDS.get(word.slice(1)) : undefined);
+    const hit = spelled(word);
     if (hit && list.includes(hit)) return list.indexOf(hit);
   }
   return -1;
 }
+
+/** True when a comment is nothing but that country: its flag, or its name with at most a word of cheering. */
+const CHEER = new Set(['يلا', 'يا', 'مع', 'انا', 'كلنا', 'احنا', 'دعم', 'ادعم', 'فوز', 'صوتي', 'اختار', 'go', 'yalla', 'vamos', 'team']);
+const plain = (text, country) => String(text).includes(country.flag) || normalize(text).split(/[^\p{L}]+/u).filter(w => w && !CHEER.has(w)).length <= 1;
 
 export class Race {
   /** `starters`: the countries (as indexes in `list`) on the course when a race begins. */
@@ -128,6 +156,7 @@ export class Race {
     this.mark = this.before = -1;     // where the clock of `seen` stood when this race and the one before it began
     this.length = this.settings.raceSeconds;
     this.wins = Array(n).fill(0);
+    this.setXp(Array(n).fill(0));
     this.viewers = new Map();         // key -> { country, pending, likes, lastComment }
     this.phase = 'lobby';
     this.left = 0;
@@ -142,7 +171,7 @@ export class Race {
 
   viewer(key) {
     let v = this.viewers.get(key);
-    if (!v) this.viewers.set(key, v = { country: -1, pending: 0, likes: 0, lastComment: -Infinity });
+    if (!v) this.viewers.set(key, v = { country: -1, pending: 0, likes: 0, lastComment: -Infinity, moved: -Infinity });
     return v;
   }
 
@@ -150,9 +179,14 @@ export class Race {
   handle(ev, now = Date.now()) {
     const v = this.viewer(ev.user);
     if (ev.type === 'comment') {
-      const named = findCountry(ev.text, this.list), c = named < 0 ? v.country : named;      // naming a country once is enough: from then on every comment cheers for it
+      // naming a country once is enough: from then on every comment cheers for it. To change country a viewer writes the new one's name
+      // or flag by itself, and not again for half a minute: a word in passing ("after maghrib", "sorry") moves nobody
+      let named = findCountry(ev.text, this.list);
+      if (v.country >= 0 && named >= 0 && named !== v.country && (now - v.moved < SWITCH_GAP || !plain(ev.text, this.list[named]))) named = -1;
+      const c = named < 0 ? v.country : named;
       if (c < 0) return;
       const joined = v.country !== c;
+      if (joined && v.country >= 0) v.moved = now;
       v.country = c;
       this.enlist(c, ev.name);
       if (joined) this.notify('join', { country: c, name: ev.name });
@@ -201,8 +235,6 @@ export class Race {
     this.add(v.country, pts, { ...ev, type: 'like' });
   }
 
-  /** Names of viewers whose gifts wait for a country. */
-  undecided() { return [...this.viewers.values()].filter(v => v.pending && v.country < 0).map(v => v.name); }
 
   /** A real stream begins: nothing from the rehearsal counts in it. */
   forget() {
@@ -235,7 +267,9 @@ export class Race {
   /** Who is on the course when a race is set up: the starters, everyone who flew in the last one, and every country supported since. */
   seat() {
     const held = this.bank.map((_, i) => i).filter(i => this.bank[i] > 0).sort((a, b) => this.banked[a] - this.banked[b]);
-    const all = [...new Set([...this.starters, ...this.active, ...held])];
+    const flown = this.chosen ? this.active.filter(i => this.seen[i] > 0) : this.active;
+    this.chosen = false;
+    const all = [...new Set([...this.starters, ...flown, ...held])];
     const least = (a, b) => this.points[a] - this.points[b] || this.seen[a] - this.seen[b] || all.indexOf(b) - all.indexOf(a);
     while (all.length > MAX) {            // support that waits goes before an idle country, and the least supported in the last race makes room first
       const [out] = all.filter(i => !this.bank[i]).sort(least);
@@ -248,7 +282,7 @@ export class Race {
   /** The host picks other starters: countries that viewers brought in stay. */
   choose(starters) {
     this.starters = starters;
-    this.active = this.active.filter(i => this.seen[i] > 0);
+    this.chosen = true;                   // the old starters nobody supports leave when the next race is set up, not in the middle of this one
   }
 
   /** Every viewer's country as [viewer, country id], to be kept on the device, and back again. */
@@ -263,7 +297,7 @@ export class Race {
   add(country, pts, ev) {
     if (!(pts > 0)) return;
     const seated = this.enlist(country, ev.name), live = this.phase === 'race' && seated;
-    if (this.phase === 'race' && !seated) this.notify('full', { country, name: ev.name });   // no place left: it counts, and flies, in the next race
+    if (['wait', 'countdown', 'race'].includes(this.phase) && !seated) this.notify('full', { country, name: ev.name });   // no place left: it counts, and flies, in the next race
     if (live) {
       this.points[country] += pts;
       this.reached[country] = ++this.stamp;
@@ -297,10 +331,19 @@ export class Race {
     return order.slice(0, PLACES).map((c, i) => best.has(c) && { ...best.get(c), place: i + 1 }).filter(Boolean);
   }
 
+  /** The points of every race each country ended among the first three; its level follows from them. */
+  setXp(xp) {
+    this.xp = xp;
+    this.levels = xp.map(levelOf);
+  }
+
+  /** Who is saluted in the show: it belongs to the winner alone. */
+  salutes() { return this.result.heroes.filter(h => h.place === 1); }
+
   /** Which part of the podium is on, and how far into it: the show, a salute (with its supporter), or the results. */
   act() {
     if (this.phase !== 'podium' || !(this.result.winner >= 0)) return { part: 'results', t: 0 };
-    const all = this.result.heroes, t = SHOW + all.length * SALUTE + PODIUM - this.left;
+    const all = this.salutes(), t = SHOW + all.length * SALUTE + PODIUM - this.left;
     if (t < SHOW) return { part: 'show', t };
     const i = Math.floor((t - SHOW) / SALUTE);
     return i < all.length ? { part: 'salute', i, hero: all[i], t: t - SHOW - i * SALUTE } : { part: 'results', t: t - SHOW - all.length * SALUTE };
@@ -352,10 +395,15 @@ export class Race {
       const order = this.ranking();
       const winner = this.points[order[0]] > 0 ? order[0] : -1;   // nobody cheered: no winner
       if (winner >= 0) this.wins[winner]++;
-      this.result = { order, winner, points: this.points.slice(), heroes: this.heroes(order) };
+      this.result = { order, winner, points: this.points.slice(), heroes: this.heroes(order), xp: {} };
+      for (const c of order.slice(0, PLACES)) if (this.points[c] > 0) {
+        const from = this.xp[c], to = this.xp[c] = from + this.points[c];
+        this.levels[c] = levelOf(to);
+        this.result.xp[c] = { from, to };
+      }
       this.enter('finish', FINISH);
     } else if (this.phase === 'finish') {
-      this.enter('podium', this.result.winner < 0 ? PODIUM : SHOW + this.result.heroes.length * SALUTE + PODIUM);
+      this.enter('podium', this.result.winner < 0 ? PODIUM : SHOW + this.salutes().length * SALUTE + PODIUM);
     } else if (this.settings.autoNext) this.start();
     else this.stop();
   }
@@ -372,8 +420,11 @@ export const TOP = 5000;
 export function ahead(points) {
   const n = points.filter(p => p > 0).length, step = Math.min(.18, .85 / Math.max(1, n)), at = points.map(() => 0);
   for (let i = n - 1; i >= 0; i--) {
-    const own = (Math.log1p(points[i] / 20) / Math.log1p(TOP / 20)) ** .6;      // 1 coin .29, 10 .61, 70 .85
+    const own = (Math.log1p(points[i] / 20) / Math.log1p(TOP / 20)) ** .85;     // 1 coin .11, 10 .39, 70 .74: much more support is a long way ahead
     at[i] = i === n - 1 ? own : Math.max(own, at[i + 1] + step * (.5 + .5 * (1 - points[i + 1] / points[i])));
   }
-  return at[0] > 1 ? at.map(a => a / at[0]) : at;
+  const far = at[0] > 1 ? at.map(a => a / at[0]) : at;
+  if (n < 2) return far;
+  const rest = Math.min(1, (1 - .45 * (1 - points[1] / points[0])) * far[0] / far[1]);       // far more support than the second: a wide gap opens behind the first
+  return far.map((a, i) => i ? a * rest : a);
 }

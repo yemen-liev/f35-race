@@ -2,7 +2,8 @@
 // Field names differ between versions of tiktok-live-connector, so both are read:
 // 2.6 sends content / count / gift, earlier ones comment / likeCount / giftDetails.
 
-const combos = new Map(); // running gift streaks: key -> how many were already counted
+const combos = new Map(); // running gift streaks: key -> how many were already counted, and when
+const STREAK = 15000;      // ms of silence after which the same key is a new streak
 
 // the gift's own picture, only from TikTok's picture servers
 function picture(data, g) {
@@ -13,7 +14,9 @@ function picture(data, g) {
 function who(data) {
   const u = data.user ?? {};
   const user = String(u.id || u.userId || u.displayId || u.uniqueId || '');
-  return user ? { user, name: [...String(u.nickname || u.displayId || u.uniqueId || 'مشاهد')].slice(0, 24).join('') } : null;
+  // a name of nothing but invisible characters would be saluted as an empty line
+  const shown = [u.nickname, u.displayId, u.uniqueId].map(n => String(n ?? '').replace(/[\p{Cf}\p{Zl}\p{Zp}\u3164\u115f\u1160\uffa0]/gu, '').replace(/\s+/g, ' ').trim()).find(Boolean) ?? 'مشاهد';
+  return user ? { user, name: [...shown].slice(0, 24).join('') } : null;
 }
 
 export function fromComment(data) {
@@ -23,7 +26,7 @@ export function fromComment(data) {
 
 export function fromLike(data) {
   const w = who(data), count = Number(data.count ?? data.likeCount ?? 0);
-  return w && count > 0 ? { type: 'like', ...w, count } : null;
+  return w && count > 0 && Number.isFinite(count) ? { type: 'like', ...w, count } : null;
 }
 
 /** A streak repeats with a growing count, so only the new gifts in it are passed on. */
@@ -34,11 +37,11 @@ export function fromGift(data) {
   let count = Math.max(1, Number(data.repeatCount ?? 1));
   if ((g.type ?? g.giftType) === 1) {
     const key = [w.user, data.giftId, data.groupId].join('|');
-    const seen = combos.get(key) ?? 0;
+    const was = combos.get(key), at = Date.now(), seen = was && at - was.at < STREAK ? was.n : 0;
     combos.delete(key);
-    combos.set(key, Math.max(seen, count));
+    combos.set(key, { n: Math.max(seen, count), at });
     if (combos.size > 2000) combos.delete(combos.keys().next().value);
     count -= seen;
   }
-  return count > 0 && coins > 0 ? { type: 'gift', ...w, coins: coins * count, gift: String(g.name || g.giftName || 'هدية'), id: String(data.giftId || g.id || g.giftId || ''), price: coins, pic: picture(data, g) } : null;
+  return count > 0 && coins > 0 && Number.isFinite(coins * count) ? { type: 'gift', ...w, coins: coins * count, gift: String(g.name || g.giftName || 'هدية'), id: String(data.giftId || g.id || g.giftId || ''), price: coins, pic: picture(data, g) } : null;
 }
