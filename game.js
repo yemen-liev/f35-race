@@ -28,7 +28,8 @@ const INVITE = 'حط اسم بلدك وادخل التحدي';       // nothing 
 const saved = store.get('settings', {});
 if (saved.launch === 'gift') delete saved.launch;
 delete saved.doubleEnd;
-if (!store.get('coin20')) { delete saved.coin; store.set('settings', saved); store.set('coin20', true); }   // a coin is now worth 20 points
+if (!store.get('coin20')) { delete saved.coin; store.set('settings', saved); store.set('coin20', true); }
+if (!store.get('points2')) { for (const k of ['coin', 'comment', 'likesPerPoint']) delete saved[k]; store.set('settings', saved); store.set('points2', true); }   // now 10 a coin, 3 a comment, 1 a like
 const race = new Race(COUNTRIES, saved, onRace, starters());
 let wins = store.get('wins', {});            // by country id, so changing the line-up keeps them
 if (Array.isArray(wins)) wins = Object.fromEntries(wins.map((w, i) => [ALL[i].id, w]));
@@ -58,7 +59,7 @@ const keepWins = () => { COUNTRIES.forEach((c, i) => { wins[c.id] = race.wins[i]
 let connected = false, bots = false, rehearsed = false;
 
 /* ---------- 3D scene: the course scrolls, the jets hold formation ---------- */
-const renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: true });
+const renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: true, powerPreference: 'high-performance' });
 renderer.shadowMap.enabled = true;
 const scene = new THREE.Scene();
 scene.fog = new THREE.Fog('#cf7b42', 260, 620);
@@ -75,7 +76,7 @@ const load = new THREE.TextureLoader();
 const texture = (src, repeat) => {
   const t = load.load(asset(src));
   t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 4;
+  t.anisotropy = 8;
   if (repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...repeat); }
   return t;
 };
@@ -213,10 +214,10 @@ const startGate = gate('assets/banner_start.png', '#c8102e'), endGate = gate('as
 
 /* ---------- aircraft ---------- */
 const guard = [], jets = [], BEHIND = 170;                     // every country's aircraft; those not in the race wait out of sight behind the camera
-let flameMat, arms;
+let flameMat, arms, shade;
 async function loadJets() {
   fetch(asset('assets/show.json')).then(r => r.json()).then(d => { show = d; }).catch(() => {});
-  const [model, weapons] = await Promise.all(['f35', 'arms'].map(async n => (await fetch(asset(`assets/${n}.json`))).json()));
+  const [model, weapons, low] = await Promise.all(['f35', 'arms', 'f35_low'].map(async n => (await fetch(asset(`assets/${n}.json`))).json()));
   arms = new Arms(scene, weapons, sparks, at => rocket(at.x));
   const build = part => {
     const g = new THREE.BufferGeometry();
@@ -224,7 +225,16 @@ async function loadJets() {
     g.setIndex(part.index);
     return g;
   };
-  const skin = build(model.paint), parts = build(model.parts);
+  const skin = build(model.paint), parts = build(model.parts), outline = build(low);
+  // a light mesh is drawn for the shadow and for nothing else
+  outline.setDrawRange(0, 0);
+  const dark = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
+  shade = (m = new THREE.Mesh(outline, dark)) => {              // a copy of an aircraft needs its two hooks again
+    m.castShadow = true;
+    m.onBeforeShadow = () => outline.setDrawRange(0, Infinity);
+    m.onAfterShadow = () => outline.setDrawRange(0, 0);
+    return m;
+  };
   const partMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .22, metalness: .55, side: THREE.DoubleSide });
   const { mat, own, geos } = flames(src => load.load(asset(src)));
   flameMat = mat;
@@ -236,22 +246,21 @@ async function loadJets() {
     const root = new THREE.Group(), fire = new THREE.Group();
     const body = new THREE.Mesh(skin, new THREE.MeshPhysicalMaterial({ map, roughness: .42, clearcoat: 1, clearcoatRoughness: .07, side: THREE.DoubleSide }));
     const rest = new THREE.Mesh(parts, partMat);
-    body.castShadow = rest.castShadow = true;
     const hues = [...new Set(c.colors)].filter(x => x !== '#ffffff' && x !== '#15110f'), blaze = own(burning(hues[0]), hues[1] ? burning(hues[1]) : new THREE.Color(1, 1, 1));   // black cannot burn; white follows a single colour
     fire.add(...geos.map(geo => new THREE.Mesh(geo, blaze)), new THREE.Mesh(throat, hot));
     const trails = [-5.2, 5.2].map(x => { const t = new THREE.Mesh(trailGeo, wake); t.position.set(x, 0, 3); return t; });
     const load = new THREE.Mesh(arms.loads[3], arms.mat);
-    load.castShadow = true;
-    root.add(body, rest, fire, load, ...trails);
+    root.add(body, rest, fire, load, shade(), ...trails);
     root.scale.setScalar(.92);
     root.visible = false;
     scene.add(root);
-    const j = { light: festive(c.colors), root, fire, blaze, trails, load, pairs: 3, firedAt: -9, move: null, size: 1, ringAt: 0, cheered: false, moved: false, seat: new THREE.Vector3(), map, x: null, vx: 0, asked: 0, ready: false, z: BEHIND, vz: 0, boost: 0, roll: 0, seed: i * 1.7, sx: 0, sy: 0 };
+    const j = { light: festive(c.colors), root, fire, blaze, trails, load, pairs: 3, firedAt: -9, sum: 0, gave: false, popAt: -9, burstAt: -9, move: null, size: 1, ringAt: 0, cheered: false, moved: false, seat: new THREE.Vector3(), map, x: null, vx: 0, asked: 0, ready: false, z: BEHIND, vz: 0, boost: 0, roll: 0, seed: i * 1.7, sx: 0, sy: 0 };
     jets.push(j);
   });
   for (const side of [-1, 1]) {                      // the two small aircraft that join a leader who holds on
     const g = jets[0].root.clone();
     g.remove(...g.children.slice(4));                    // body, parts, flame and missiles; no ribbons
+    g.add(shade());
     g.userData = { side };
     scene.add(g);
     guard.push(g);
@@ -265,15 +274,16 @@ function onRace(kind, d) {
     if (!j || !race.active.includes(d.country)) return;
     j.boost = Math.min(3, j.boost + (gift ? .9 : .3) + Math.log10(1 + d.points) * .5);
     if (gift) applause(d.country);
-    if (gift && d.points >= POWER) j.armed = Math.min(3, (j.armed || 0) + (d.points >= POWER * 50 ? 3 : d.points >= POWER * 10 ? 2 : 1));      // 10 coins one pair, 100 two, 500 all
+    const coins = gift ? d.points / race.settings.coin : 0;
+    if (coins >= 10) j.armed = Math.min(3, (j.armed || 0) + (coins >= 500 ? 3 : coins >= 100 ? 2 : 1));      // pairs of missiles
     j.cheered = true;
-    if (d.type !== 'tap' || pops < 14) pop(j, '+' + num(d.points), gift);
+    j.sum += d.points; j.gave ||= gift;                              // shown together a moment later: a storm of support must not slow the phone
     if (gift) {
       say(d.country, d.name, 'يدعم ' + COUNTRIES[d.country].name);
       // every gift sets off a firework in the flag's colours above its aircraft
       const p = j.root.position, c = j.light[Math.floor(Math.random() * j.light.length)];
-      if (race.phase !== 'podium') fireworks.burst(v3.set(p.x, p.y + 4, p.z - 21), Math.min(16, 7 + Math.log10(1 + d.points) * 2.6), c, d.points >= 300 ? 1 : 0, 1.3);
-      if (d.points >= 1000) shout(d.country, d.name, d.points);
+      if (race.phase !== 'podium' && (clock > j.burstAt + .35 || coins >= 50)) { j.burstAt = clock; fireworks.burst(v3.set(p.x, p.y + 4, p.z - 21), Math.min(16, 7 + Math.log10(1 + d.points) * 2.6), c, coins >= 15 ? 1 : 0, 1.3); }
+      if (coins >= 50) shout(d.country, d.name, d.points);
       beep(520, .1); beep(780, .16, .1);
     } else beep(300 + d.country * 22, .05, 0, .04);
   } else if (kind === 'join') say(d.country, d.name, 'يشجع ' + COUNTRIES[d.country].name);
@@ -289,7 +299,7 @@ function onRace(kind, d) {
 
 let pops = 0;
 function pop(j, text, gift) {
-  if (pops > 40) return;
+  if (pops > 24) return;
   pops++;
   const p = el('div', { className: 'pop big' + (gift ? ' bonus' : ''), textContent: text });
   p.style.left = j.sx + (Math.random() - .5) * 26 + 'px';
@@ -297,11 +307,19 @@ function pop(j, text, gift) {
   $('pops').append(p);
   setTimeout(() => { p.remove(); pops--; }, 1500);
 }
+let line = null;
 function say(country, name, text) {
+  const key = country + name + text;
+  if (line?.key === key && line.p.isConnected) {                              // a streak of gifts is one line that stays
+    clearTimeout(line.timer);
+    const p = line.p;
+    line.timer = setTimeout(() => p.remove(), 5000);
+    return;
+  }
   const p = el('p', {}, ...(country >= 0 ? [flag(country)] : []), el('bdi', { textContent: name }), el('span', { textContent: text }));
   $('feed').append(p);
   while ($('feed').children.length > 3) $('feed').firstChild.remove();
-  setTimeout(() => p.remove(), 5000);
+  line = { key, p, timer: setTimeout(() => p.remove(), 5000) };
 }
 let shoutTimer, lastLead = -9, lastFull = -9;
 function shout(country, name, points) { showBanner(el('bdi', { textContent: name }), ' يطلق ' + COUNTRIES[country].name, flag(country), el('bdi', { dir: 'ltr', textContent: '+' + num(points) })); }
@@ -352,7 +370,7 @@ function podium() {
   jets.forEach(j => { j.tip = null; });
   for (const w of wings) scene.remove(w);
   const j = jets[winner];
-  wings = CALM ? [] : [0, 1, 2, 3].map(() => { const w = j.root.clone(); w.userData = { fire: w.children[j.root.children.indexOf(j.fire)] }; w.children.slice(-j.trails.length).forEach(t => { t.visible = false; }); w.visible = false; scene.add(w); return w; });
+  wings = CALM ? [] : [0, 1, 2, 3].map(() => { const w = j.root.clone(); shade(w.children[4]); w.userData = { fire: w.children[j.root.children.indexOf(j.fire)] }; w.children.slice(-j.trails.length).forEach(t => { t.visible = false; }); w.visible = false; scene.add(w); return w; });
   wonAt = clock;
   [523, 659, 784, 1047].forEach((hz, k) => beep(hz, k === 3 ? .9 : .25, k * .16, .16));
 }
@@ -457,7 +475,8 @@ function flyBy(vol, x = 0) {                        // an aircraft tearing past,
   s.start();
 }
 function beep(hz, len, delay = 0, vol = .12) {
-  if (audio?.state !== 'running' || !$('sound').checked) return;   // a silenced phone must not save them up
+  if (audio?.state !== 'running' || !$('sound').checked || (!delay && clock < beep.next)) return;   // a silenced phone must not save them up
+  if (!delay) beep.next = clock + .08;
   const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + delay;
   o.frequency.value = hz; o.type = 'triangle';
   g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + len);
@@ -465,25 +484,19 @@ function beep(hz, len, delay = 0, vol = .12) {
   o.start(t); o.stop(t + len);
 }
 
+beep.next = 0;
+
 const songs = new Songs(asset);
 
 /* ---------- frame loop ---------- */
 let W = 0, H = 0, clock = 0, lastTick = 0;
-let sharp = 2, spent = 0, drawn = 0, tried = null, settled = false;
-function keepSmooth(dt) {                        // a slow phone gets fewer pixels rather than a stuttering race
-  spent += dt; drawn++;
-  if (spent < 4) return;
-  const rate = drawn / spent, full = Math.min(sharp, devicePixelRatio || 1);
-  if (tried && rate < tried.rate * 1.12) { sharp = tried.sharp; tried = null; settled = true; W = 0; }        // no gain (a phone saving power draws 30 a second whatever we do): back to sharp
-  else if (!settled && rate < 50 && full > 1) { tried = { rate, sharp: full }; sharp = Math.max(1, full - .4); W = 0; }
-  else tried = null;
-  spent = drawn = 0;
-}
+const iPhone = /iPhone|iPad|iPod/.test(navigator.userAgent) || /Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1;
+const SHARP = 2.5;                                 // the picture stays this sharp on every phone, always: the host wants the shine, so nothing here lowers it
 function fit() {
   const s = $('stage'), w = s.clientWidth, h = s.clientHeight;
   if (w === W && h === H) return;
   W = w; H = h;
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, sharp));
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, SHARP));
   renderer.setSize(W, H, false);
   camera.aspect = W / H;
   // taller phones see more sky and sand, never fewer aircraft
@@ -537,6 +550,7 @@ function unpack(j) {
   });
 }
 // Whoever leads the race shows off: a grand figure on taking the lead or when supported, another every few seconds. All keyed in Blender.
+const BACK = 24;                                    // where aircraft without support fly: above the part of the picture TikTok covers with comments
 const BIG = 1.4;                                    // the leader is drawn this much larger, and its neighbours make room
 const GRAND = ['loop', 'climb', 'barrel'], EASY = ['wave', 'roll', 'barrel', 'double', 'loop', 'climb'];
 let due = 0, grand = false, figures = 0, taken = false, shot = null, again = 0, thunder = 0;
@@ -638,7 +652,6 @@ function escort(dt, first, over) {
   }
 }
 // A gift of real strength fires a pair of missiles that race away into the distance, never at another aircraft; seven seconds later the aircraft is loaded again.
-const POWER = 200;                                  // points of one gift: 10 coins
 function launch(j) {
   if (!arms || CALM || !j.pairs || !j.root.visible || j.move || clock < j.firedAt + .7) return false;
   arms.fire(j.root, j.pairs);
@@ -706,7 +719,6 @@ function even(real) {
 
 function frame(real) {
   const dt = even(real);
-  keepSmooth(Math.min(.1, real));
   fit();
   clock += dt;
   for (let s = Math.min(1, real); s > 0; s -= .1) race.tick(Math.min(.1, s));   // a slow phone skips pictures, not seconds
@@ -737,6 +749,17 @@ function frame(real) {
     // its place on the course is its points: it goes forward with support, stays there, and the order on screen is the ranking
     const place = order.indexOf(i), slot = race.active.indexOf(i);
     if (slot < 0) {
+      if (j.flew && j.root.visible && !won && j.z < BEHIND) {              // it withdraws: banks away to its side and falls behind the camera
+        const p = j.root.position, side = p.x < 0 ? -1 : 1;
+        j.move = j.tip = null; j.armed = 0;
+        j.vz = Math.max(0, j.vz) + 85 * dt; j.z += j.vz * dt;
+        p.set(p.x + side * (6 + j.vz * .22) * dt, p.y - 3 * dt, j.z);
+        j.roll += (-side * .7 - j.roll) * Math.min(1, dt * 3);
+        j.root.rotation.set(0, 0, CALM ? 0 : j.roll);
+        j.blaze.uniforms.on.value = 0;
+        burn(j, j.root, j.fire, false, dt, run);
+        return;
+      }
       if (j.flew) { j.flew = j.root.visible = false; j.map.dispose(); }      // its picture leaves the graphics memory
       j.x = null; j.z = BEHIND; j.vz = 0; j.tip = j.move = null; j.size = 1;
       return;
@@ -749,12 +772,13 @@ function frame(real) {
     if (j.x === null) { j.x = lane; j.vx = 0; }
     j.vx += ((lane - j.x) * 5 - j.vx * 4.2) * dt;
     j.x += j.vx * dt;
-    let goal = race.phase === 'wait' || race.phase === 'lobby' ? 0 : (50 - (racing || race.phase === 'podium' ? (50 - FRONT) * far[place] : 0)) * CLOSER;
+    let goal = race.phase === 'wait' || race.phase === 'lobby' ? 0 : (BACK - (racing || race.phase === 'podium' ? (BACK - FRONT) * far[place] : 0)) * CLOSER;
     if (race.phase === 'finish' && place === 0) goal = Math.max(goal - 6 * CLOSER, FRONT * CLOSER);
     j.vz += ((goal - j.z) * 6.8 - j.vz * 5.2) * dt;                    // straight there: neither past it nor back
     j.z += j.vz * dt;
     ringed(j);
     reload(j);
+    if (j.sum && clock > j.popAt + .4) { pop(j, '+' + num(j.sum), j.gave); j.sum = 0; j.gave = false; j.popAt = clock; }
     if (j.armed && race.phase === 'race' && j.z < 70) { if (!(shot ? shot.j === j && shot.near < .55 && shot.t < 2 : place === 0 && !j.move && inView(j)) && launch(j)) j.armed--; else if (j.move && j.move.t > j.move.secs - .1) j.move = null; }
     const high = (slot % 2) * 4 + grown * 4;                          // a higher one looks further ahead: drawn that much back
     j.boost *= Math.exp(-dt * 1.1);
@@ -945,7 +969,7 @@ $('teams').append(...ALL.map(c => {
 }));
 $('apply').addEventListener('click', () => {
   store.set('starters', [...picked]);
-  race.starters = [...picked].map(id => COUNTRIES.findIndex(c => c.id === id));
+  race.choose([...picked].map(id => COUNTRIES.findIndex(c => c.id === id)));
   if (race.phase === 'wait' || race.phase === 'lobby') { const p = race.phase; race.start(); if (p === 'lobby') race.stop(); }   // else from the next race
   count();
 });
@@ -1027,7 +1051,6 @@ $('clean').addEventListener('click', () => {
 // A stream must not end because the phone dimmed its screen. The first request has to come from a touch, so every touch asks, whatever the game is doing.
 // An iPhone also plays a black, silent film out of sight: it holds the screen where the request is refused, and sound past the silent switch.
 let lock, asking = false, film, heard = 0, stuck = 0;
-const iPhone = /iPhone|iPad|iPod/.test(navigator.userAgent) || /Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1;
 const holds = () => lock && !lock.released, plays = () => film && !film.paused;
 const awake = () => {
   if (document.hidden) return;
@@ -1096,6 +1119,7 @@ function status({ state, user, message }) {
     $('bots').checked = bots = false;
     $('feed').replaceChildren();
     if (rehearsed) { rehearsed = false; race.forget(); }
+    race.recall(store.get('viewers', []));         // whoever named a country in an earlier broadcast need not do it again
   }
   view();
 }
@@ -1118,6 +1142,12 @@ $('leave').addEventListener('click', () => {
 });
 const local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
 const live = ev => { learn(ev); race.handle(ev); };
+let kept = '';
+setInterval(() => {                                // the viewers' countries stay in this device, the latest 3000
+  if (!connected) return;
+  const now = race.choices().slice(-3000), text = JSON.stringify(now);
+  if (text !== kept) { kept = text; store.set('viewers', now); }
+}, 5000);
 const euler = new EulerLink(live, status);
 function direct() {
   const user = $('user').value.trim().replace(/^.*tiktok\.com\//, '').replace(/^@/, '').replace(/[/?].*$/, ''), key = $('key').value.trim();

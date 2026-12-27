@@ -78,7 +78,7 @@ export function lineup(ids) {
   return list.length >= 2 ? list : lineup(DEFAULT_LINEUP);
 }
 
-export const DEFAULTS = { raceSeconds: 120, comment: 5, likesPerPoint: 10, coin: 20, autoNext: true, launch: 'support' };   // launch: what sends a waiting race off: 'support' (any) or 'off' (does not wait)
+export const DEFAULTS = { raceSeconds: 120, comment: 3, likesPerPoint: 1, coin: 10, autoNext: true, launch: 'support' };   // launch: what sends a waiting race off: 'support' (any) or 'off' (does not wait)
 export const LAUNCH = 3; // seconds from the support that starts a race to the start
 export const COUNTDOWN = 6, FINISH = 4, PODIUM = 8;
 export const SHOW = 20, SALUTE = 4.5; // seconds: the winner's display, then a salute to the best supporter of each of the first three countries
@@ -124,6 +124,8 @@ export class Race {
     this.reached = Array(n).fill(0);  // when each total was reached, to break ties
     this.bank = Array(n).fill(0);     // support that arrives between races counts in the next one
     this.banked = Array(n).fill(0);   // when it arrived
+    this.seen = Array(n).fill(0);     // when each country was last named or supported
+    this.mark = this.before = -1;     // where the clock of `seen` stood when this race and the one before it began
     this.length = this.settings.raceSeconds;
     this.wins = Array(n).fill(0);
     this.viewers = new Map();         // key -> { country, pending, likes, lastComment }
@@ -148,7 +150,7 @@ export class Race {
   handle(ev, now = Date.now()) {
     const v = this.viewer(ev.user);
     if (ev.type === 'comment') {
-      const c = findCountry(ev.text, this.list);
+      const named = findCountry(ev.text, this.list), c = named < 0 ? v.country : named;      // naming a country once is enough: from then on every comment cheers for it
       if (c < 0) return;
       const joined = v.country !== c;
       v.country = c;
@@ -208,24 +210,54 @@ export class Race {
     this.nextFans = new Map();
     this.viewers.clear();
     this.called = null;
+    this.seen.fill(0);
+    this.active = this.starters.slice();
     if (this.phase !== 'lobby') this.start();
   }
 
   /** Brings a country's aircraft into the race on now or about to start; false when there is no place left. */
   enlist(country, name) {
+    this.seen[country] = ++this.stamp;
     if (this.active.includes(country)) return true;
-    if (!['wait', 'countdown', 'race'].includes(this.phase) || this.active.length >= MAX) return false;
+    if (!['wait', 'countdown', 'race'].includes(this.phase)) return false;
+    if (this.active.length >= MAX) {      // a full course: a country without supporters withdraws. In the first half of a race those of the last race still have time to come back
+      const since = this.phase === 'race' && this.left > this.length / 2 ? this.before : this.mark;
+      const idle = this.active.filter(i => (!this.seen[i] || this.seen[i] <= since) && !this.points[i] && !this.bank[i]).sort((a, b) => this.seen[a] - this.seen[b])[0];
+      if (idle === undefined) return false;
+      this.active.splice(this.active.indexOf(idle), 1);
+      this.notify('leave', { country: idle });
+    }
     this.active.push(country);
     this.notify('enter', { country, name });
     return true;
   }
 
-  /** Who is on the course when a race is set up: the starters, and every country supported since the last one. */
+  /** Who is on the course when a race is set up: the starters, everyone who flew in the last one, and every country supported since. */
   seat() {
     const held = this.bank.map((_, i) => i).filter(i => this.bank[i] > 0).sort((a, b) => this.banked[a] - this.banked[b]);
-    const all = [...new Set([...this.starters, ...held])];
-    while (all.length > MAX && all.some(i => !this.bank[i])) all.splice(all.findLastIndex(i => !this.bank[i]), 1);   // support goes before an idle starter
+    const all = [...new Set([...this.starters, ...this.active, ...held])];
+    const least = (a, b) => this.points[a] - this.points[b] || this.seen[a] - this.seen[b] || all.indexOf(b) - all.indexOf(a);
+    while (all.length > MAX) {            // support that waits goes before an idle country, and the least supported in the last race makes room first
+      const [out] = all.filter(i => !this.bank[i]).sort(least);
+      if (out === undefined) break;
+      all.splice(all.indexOf(out), 1);
+    }
     this.active = all.slice(0, MAX);
+  }
+
+  /** The host picks other starters: countries that viewers brought in stay. */
+  choose(starters) {
+    this.starters = starters;
+    this.active = this.active.filter(i => this.seen[i] > 0);
+  }
+
+  /** Every viewer's country as [viewer, country id], to be kept on the device, and back again. */
+  choices() { return [...this.viewers].filter(([, v]) => v.country >= 0).map(([key, v]) => [key, this.list[v.country].id]); }
+  recall(choices) {
+    for (const [key, id] of choices) {
+      const c = this.list.findIndex(x => x.id === id), v = c >= 0 && this.viewer(key);
+      if (v && v.country < 0) v.country = c;
+    }
   }
 
   add(country, pts, ev) {
@@ -276,10 +308,10 @@ export class Race {
 
   /** The aircraft line up; the first support sends them off, also support that came during the last show. `now` does not wait for it. */
   start(now = false) {
+    this.seat();                          // looks at the points of the race before
     this.points.fill(0);
     this.reached.fill(0);
     this.result = null;
-    this.seat();
     if (this.settings.launch === 'off') this.enter('countdown', COUNTDOWN);
     else if (now || this.called) this.launch();
     else this.enter('wait', 0);
@@ -311,6 +343,8 @@ export class Race {
       this.fans = new Map([...this.nextFans].filter(([, f]) => flies[f.country]));
       this.nextFans = new Map([...this.nextFans].filter(([, f]) => !flies[f.country]));
       this.leader = -1;
+      this.before = this.mark;
+      this.mark = this.stamp;
       const [next] = this.nextFans.values();
       this.called = next ? { country: next.country, name: next.name } : null;
       this.enter('race', this.length);
