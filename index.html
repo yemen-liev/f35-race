@@ -132,6 +132,8 @@ body.clean aside{display:none}
 @container (max-height:600px){#gear{min-height:0;font-size:11px;padding:3px 9px 0}}
 body.clean #gear{opacity:0}body.clean #gear:hover,body.clean #gear:focus-visible{opacity:1}
 @media(prefers-reduced-motion:reduce){.pop{animation-duration:.01s;animation-delay:1.2s}.crown,.card,.hero,#count .gold{animation:none}}
+  #ready { white-space: pre-line; }
+  #film { position: fixed; left: 0; bottom: 0; width: 2px; height: 2px; opacity: .01; pointer-events: none; }
 </style>
 </head>
 <body>
@@ -161,6 +163,7 @@ body.clean #gear{opacity:0}body.clean #gear:hover,body.clean #gear:focus-visible
   <h2>الربط ببث تيك توك</h2>
   <div id="link">
     <p id="status">غير متصل</p>
+    <p id="ready">✗ المس الشاشة مرة ليعمل الصوت وتبقى الشاشة شغالة</p>
     <form id="join"><label for="user">اسم حسابك في تيك توك<input id="user" dir="ltr" autocomplete="off" spellcheck="false" placeholder="username"></label>
     <label for="key" id="keyRow" hidden>مفتاح Euler Stream<input id="key" type="password" dir="ltr" autocomplete="off" spellcheck="false"></label>
     <p id="keyHelp" hidden>احصل على مفتاح مجاني من <a href="https://www.eulerstream.com" target="_blank" rel="noopener">eulerstream.com</a>. يُحفظ في جهازك فقط. اتصل قبل مشاركة الشاشة حتى لا يظهر شيء من هذه اللوحة.</p>

@@ -390,9 +390,8 @@ function wake() {
   if (audio) { motors(); return; }
   try {
     audio = new (window.AudioContext ?? window.webkitAudioContext)();
-    // the silent switch of an iPhone mutes a page's sounds unless it says it is playing media; an older one needs a player running
+    // the silent switch of an iPhone mutes a page's sounds unless it says it is playing media; the player in awake() says it on an older one
     if (navigator.audioSession) navigator.audioSession.type = 'playback';
-    else if (/iPhone|iPad|iPod/.test(navigator.userAgent)) { const quiet = new Audio(asset('assets/quiet.mp3')); quiet.loop = true; quiet.play().catch(() => {}); }
     hum = audio.createGain();
     hum.gain.value = 0;
     engines = audio.createDynamicsCompressor();     // several going by at once stay below the song
@@ -1025,14 +1024,44 @@ $('clean').addEventListener('click', () => {
   $('panel').classList.remove('open');
   document.documentElement.requestFullscreen?.().catch(() => {});
 });
-// a stream must not end because the phone dimmed its screen
-let lock, asking = false;
+// A stream must not end because the phone dimmed its screen. The first request has to come from a touch, so every touch asks, whatever the game is doing.
+// An iPhone also plays a black, silent film out of sight: it holds the screen where the request is refused, and sound past the silent switch.
+let lock, asking = false, film, heard = 0, stuck = 0;
+const iPhone = /iPhone|iPad|iPod/.test(navigator.userAgent) || /Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1;
+const holds = () => lock && !lock.released, plays = () => film && !film.paused;
 const awake = () => {
-  if (audio && audio.state !== 'running' && !document.hidden) audio.resume().catch(() => {});   // iPhone pauses sound when apps switch
-  if (document.hidden || race.phase === 'lobby' || asking || (lock && !lock.released) || !navigator.wakeLock) return;
+  if (document.hidden) return;
+  if (audio && audio.state !== 'running') audio.resume().catch(() => {});   // iPhone pauses sound when apps switch
+  if (iPhone || !navigator.wakeLock) {
+    if (!film) {
+      film = el('video', { id: 'film', src: asset('assets/awake.mp4'), playsInline: true });
+      film.setAttribute('playsinline', '');
+      film.addEventListener('timeupdate', () => { if (film.currentTime > 18) film.currentTime = 0; });      // `loop` would let the screen sleep
+      film.addEventListener('ended', () => { film.currentTime = 0; film.play().catch(() => {}); });
+      document.body.append(film);
+    }
+    if (film.paused) film.play().catch(() => {});
+  }
+  tellReady();
+  if (asking || holds() || !navigator.wakeLock) return;
   asking = true;
-  navigator.wakeLock.request('screen').then(l => { lock = l; }, () => {}).then(() => { asking = false; });
+  navigator.wakeLock.request('screen').then(l => { lock = l; }, () => {}).then(() => { asking = false; tellReady(); });
 };
+// what the host needs to know before going live
+function tellReady() {
+  $('ready').textContent = `${holds() || plays() ? '✓ الشاشة لن تنام' : '✗ الشاشة قد تنام: المس الشاشة مرة'}\n${!$('sound').checked ? '✗ الصوت مقفل من الإعدادات' : audio?.state === 'running' ? '✓ الصوت يعمل' : '✗ الصوت متوقف: المس الشاشة مرة'}`;
+}
+// starting a broadcast or a call can take the sound or the screen away without a word
+setInterval(() => {
+  if (document.hidden) return;
+  if (audio?.state === 'running') {
+    stuck = audio.currentTime === heard ? stuck + 1 : 0;
+    heard = audio.currentTime;
+    if (stuck === 2) { stuck = 0; audio.suspend().then(() => audio.resume()).catch(() => {}); }
+  }
+  if (audio || film || lock) awake();
+  tellReady();
+}, 2500);
 document.addEventListener('visibilitychange', awake);
 $('reset').addEventListener('click', () => { race.wins.fill(0); wins = {}; keepWins(); tally(); });
 addEventListener('keydown', e => {
