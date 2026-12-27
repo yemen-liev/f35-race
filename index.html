@@ -25,7 +25,7 @@ body{margin:0;background:var(--sand);color:var(--ink);font:700 16px/1.5 Tajawal,
 #stage>*:not(#view){position:absolute}
 .big{font-family:Lalezar,Tajawal,sans-serif;font-weight:400;line-height:1.05}
 #pops{inset:0;direction:ltr;pointer-events:none}
-.top{top:9.5cqh;inset-inline:4cqw;display:grid;gap:1.4cqw;text-align:center;color:#fff;pointer-events:none}
+.top{top:max(1.6cqh,env(safe-area-inset-top) + .6cqh);inset-inline:4cqw;display:grid;gap:1.4cqw;text-align:center;color:#fff;pointer-events:none}
 /* boards rendered in Blender: enamel in a brass frame, stretched from their middle */
 #feed p,#banner,.crown h1,.card{border-style:solid;border-color:transparent;border-image:var(--board) 54 fill/var(--rim)/0 stretch;border-width:calc(var(--rim)*.5)}
 .gold{display:block;width:auto}
@@ -53,7 +53,7 @@ img.gift{width:5cqw;height:5cqw;object-fit:contain}
 .pop{position:absolute;white-space:nowrap;color:#fff;font-size:3cqw;-webkit-text-stroke:.6cqw var(--ink);paint-order:stroke fill;animation:rise 1.5s ease-out forwards;pointer-events:none}
 .pop.bonus{font-size:3.8cqw}
 @keyframes rise{from{transform:translate(-50%,0)}70%{opacity:1}to{transform:translate(-50%,-11cqw);opacity:0}}
-#feed{inset-inline-start:3cqw;bottom:22cqh;display:grid;gap:1cqw;justify-items:start;pointer-events:none}
+#feed{inset-inline-start:3cqw;bottom:11cqh;display:grid;gap:1cqw;justify-items:start;pointer-events:none}
 #feed p{--board:var(--cream-board);--rim:1.5cqw;margin:0;color:var(--ink);padding:.2cqw .8cqw 0;font-size:2.6cqw;display:flex;gap:1.4cqw;align-items:center;max-width:62cqw}
 #feed span{flex:none}
 #feed bdi{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -64,7 +64,7 @@ img.gift{width:5cqw;height:5cqw;object-fit:contain}
 #count{inset:0;display:grid;place-items:center;pointer-events:none;filter:drop-shadow(0 2cqw 2cqw #1a0c04a0)}
 #count .gold{height:36cqw;animation:stamp .9s cubic-bezier(.2,1.6,.4,1) both}
 @keyframes stamp{from{transform:scale(2.4);opacity:0}30%{opacity:1}}
-#banner{--board:var(--red-board);--rim:2.6cqw;inset-inline:0;margin:auto;width:fit-content;max-width:94cqw;box-sizing:border-box;white-space:nowrap;top:9.2cqh;color:#ffe2a6;text-align:center;font-size:4.4cqw;padding:.7cqw 2cqw .1cqw;pointer-events:none;filter:drop-shadow(0 1.4cqw 1.4cqw #1a0c0480)}
+#banner{--board:var(--red-board);--rim:2.6cqw;inset-inline:0;margin:auto;width:fit-content;max-width:94cqw;box-sizing:border-box;white-space:nowrap;top:max(1.3cqh,env(safe-area-inset-top) + .3cqh);color:#ffe2a6;text-align:center;font-size:4.4cqw;padding:.7cqw 2cqw .1cqw;pointer-events:none;filter:drop-shadow(0 1.4cqw 1.4cqw #1a0c0480)}
 #banner img{height:4.4cqw;vertical-align:-.7cqw;margin-inline:1.2cqw}
 /* the win: name above, the whole aircraft in the clear middle, results below */
 #podium{inset:0;pointer-events:none;text-align:center}
@@ -92,10 +92,10 @@ img.gift{width:5cqw;height:5cqw;object-fit:contain}
 #keyHelp a{display:inline-block;padding:12px 4px;margin:-12px -4px}
 .won .top,.won #banner{display:none}
 @keyframes drop{from{transform:translateY(-60cqh)}}
-#demo{inset-inline-start:3cqw;top:2.5cqh;background:#fff;color:var(--ink);font-size:2.9cqw;padding:.8cqw 2cqw .3cqw;border-radius:1cqw}
+#demo{inset-inline-start:3cqw;bottom:max(3cqh,env(safe-area-inset-bottom));background:#fff;color:var(--ink);font-size:2.9cqw;padding:.8cqw 2cqw .3cqw;border-radius:1cqw}
 button{font:inherit;color:inherit;cursor:pointer;border:0}
 :focus-visible{outline:3px solid var(--red);outline-offset:2px}
-#gear{top:2.2cqh;inset-inline-end:3cqw;background:var(--paper);border-radius:22px;min-height:44px;padding:4px 16px 0;font-size:15px}
+#gear{bottom:max(2.2cqh,env(safe-area-inset-bottom));inset-inline-end:3cqw;background:var(--paper);border-radius:22px;min-height:44px;padding:4px 16px 0;font-size:15px}
 #wait{inset:0;display:grid;place-items:center;background:var(--sand);font-size:5cqw;text-align:center;padding:6cqw}
 /* host panel */
 aside{width:340px;height:100%;overflow-y:auto;background:var(--paper);padding:20px 20px 32px}
@@ -193,6 +193,9 @@ body.clean #gear{opacity:0}body.clean #gear:hover,body.clean #gear:focus-visible
   <label class="row" for="coin">نقاط كل عملة هدية<input id="coin" type="number" min="1" max="1000"></label>
   <label class="check" for="autoNext"><input type="checkbox" id="autoNext">سباق جديد تلقائياً</label>
   <label class="check" for="sound"><input type="checkbox" id="sound" checked>الصوت</label>
+  <label class="check" for="engine"><input type="checkbox" id="engine" checked>صوت محركات الطائرات</label>
+  <button id="soundTry" type="button">جرّب الصوت</button>
+  <p id="soundNote" role="status"></p>
   <h2>أغاني الدول</h2>
   <label class="check" for="songs"><input type="checkbox" id="songs" checked>أغنية الدولة المتقدمة</label>
   <p>لتضع أغنيتك، اختر الدولة ثم ملف الصوت. تُحفظ 45 ثانية في جهازك فقط.</p>

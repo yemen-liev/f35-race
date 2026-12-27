@@ -17,3 +17,4 @@
 - الأعلام: flag-icons (رخصة MIT، النص في `assets/flag-icons.LICENSE.txt`).
 - مصدر كل نشيد ورخصته في `assets/songs.json`.
 - الرسم ثلاثي الأبعاد: three.js (رخصة MIT).
+- صوت المحرك (`assets/engine.mp3` و`assets/pass.mp3`) من [تسجيل حقيقي لإقلاع F-35](https://commons.wikimedia.org/wiki/File:F-16_and_F-35_Aircraft_Conduct_Takeoffs_in_CENTCOM_AOR_(1031974).webm) لسلاح الجو الأمريكي، وهو ملكية عامة.

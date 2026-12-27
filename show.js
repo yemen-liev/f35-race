@@ -4,6 +4,13 @@ import * as THREE from './assets/three.module.min.js';
 const premultiplied = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor };
 const raw = t => { t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; return t; };
 
+/** A flag's colour as fire: as deep as on the flag, only a little brighter, and crimson stays red instead of turning pink. */
+export function burning(hex) {
+  const c = new THREE.Color(hex), h = c.getHSL({}, THREE.SRGBColorSpace);
+  if (h.s > .15) c.setHSL(h.h > .9 ? Math.max(h.h, .982) : h.h, Math.max(h.s, .9), Math.min(.52, Math.max(h.l + .06, .36)), THREE.SRGBColorSpace);
+  const [r, g, b] = c.convertLinearToSRGB().toArray();
+  return new THREE.Color().setRGB(r, g, b, THREE.LinearSRGBColorSpace);
+}
 /** Flag colours as light: black cannot glow, so it burns gold; dark colours are lifted. */
 export function glowing(hex) {
   const c = new THREE.Color(hex), h = c.getHSL({}, THREE.SRGBColorSpace);
@@ -107,14 +114,23 @@ export class Sparks {
 /** The burning jet: two crossed pictures playing the eight-frame flame. */
 export function flames(load) {
   const mat = new THREE.ShaderMaterial({
-    ...premultiplied, side: THREE.DoubleSide, uniforms: { map: { value: raw(load('assets/fx_flame.webp')) }, t: { value: 0 } },
-    vertexShader: 'varying vec2 p; void main(){ p=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-    fragmentShader: `uniform sampler2D map; uniform float t; varying vec2 p;
-      vec4 cell(float k){ vec4 c=texture2D(map,vec2((mod(k,8.)+clamp(p.x,.02,.98))/8.,p.y)); return vec4(c.rgb*c.a,c.a); }
-      void main(){ float k=floor(t); gl_FragColor=mix(cell(k),cell(k+1.),t-k)*vec4(1.1,1.1,1.1,.92)*smoothstep(.02,.22,p.y); }`,
+    ...premultiplied, side: THREE.DoubleSide, uniforms: { map: { value: raw(load('assets/fx_flame.webp')) }, t: { value: 0 }, on: { value: 0 }, near: { value: new THREE.Color() }, far: { value: new THREE.Color() }, wide: { value: 1 } },
+    // two crossed pictures; one seen edge-on would only be a line, so it fades
+    vertexShader: `uniform float wide; varying vec2 p; varying float seen; void main(){ p=uv; vec4 m=modelViewMatrix*vec4(position.xy*wide,position.z,1.);
+      seen=smoothstep(.02,.24,abs(dot(normalize(normalMatrix*normal),normalize(m.xyz)))); gl_Position=projectionMatrix*m; }`,
+    fragmentShader: `uniform sampler2D map; uniform float t,on,wide; uniform vec3 near,far; varying vec2 p; varying float seen;
+      // it leaves the nozzle exactly as wide as the nozzle, and only opens out behind the tail
+      vec4 cell(float k){ float x=.5+(p.x-.5)*mix(wide/.56,1.,smoothstep(0.,.4,1.-p.y)); vec4 c=texture2D(map,vec2((mod(k,8.)+clamp(x,.02,.98))/8.,p.y)); return vec4(c.rgb*c.a,c.a); }
+      void main(){ float k=floor(t); vec4 c=mix(cell(k),cell(k+1.),t-k);
+        // the leader burns in its flag's colours: white hot at the nozzle, then one colour, then the other
+        float heat=c.g/max(c.a,.01), back=1.-p.y; vec3 flag=mix(near,far,smoothstep(.42,.62,back))*(.7+.5*heat);
+        flag=mix(flag,vec3(1.),smoothstep(.7,1.,heat)*smoothstep(.4,.05,back)); c.rgb=mix(c.rgb,flag*min(1.,c.a*1.25),on);
+        gl_FragColor=c*vec4(1.1,1.1,1.1,.92)*smoothstep(.02,.22,p.y)*seen; }`,
   });
+  // one aircraft's own flame: the picture and its clock are shared, the colours are its own
+  const own = (near, far) => { const m = mat.clone(); m.uniforms = { map: mat.uniforms.map, t: mat.uniforms.t, on: { value: 0 }, near: { value: near }, far: { value: far }, wide: { value: 1 } }; return m; };
   const flat = new THREE.PlaneGeometry(2.9, 8.4).rotateX(-Math.PI / 2).translate(0, 0, 11.2);
-  return { mat, geos: [flat, flat.clone().rotateZ(Math.PI / 2)] };
+  return { mat, own, geos: [flat, flat.clone().rotateZ(Math.PI / 2)] };
 }
 
 /** Reads a path keyed in Blender: points or turns at a fixed frame rate. */
@@ -191,4 +207,176 @@ export function shape(sparks, name, at, radius, colors, camera) {
       sparks.emit(at.x, at.y, at.z, e[0] * u + e[4] * w, e[1] * u + e[5] * w + 6, e[2] * u + e[6] * w, 1.7 + Math.random() * .5, radius * .17, colors[i % colors.length]);
     }
   });
+}
+
+const SECS = .85, REACH = 6.5;                                   // from nose to tail
+/** Rings an aircraft flies through when it is pushed ahead: each opens small at the nose, grows to the aircraft's own size and ends at the tail. */
+export class Rings {
+  constructor(scene, most = 32) {
+    const band = new THREE.RingGeometry(.62, 1, 56);
+    const made = body => {
+      const m = new THREE.Mesh(band, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide,
+        uniforms: { k: { value: 0 } },
+        vertexShader: 'varying vec2 p; void main(){ p=uv*2.-1.; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+        fragmentShader: `uniform float k; varying vec2 p;
+          float h(vec2 q){ return fract(sin(dot(q,vec2(127.1,311.7)))*43758.5453); }
+          float n(vec2 q){ vec2 i=floor(q),f=fract(q); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
+          void main(){ float r=length(p),a; vec2 d=p/r; ${body} gl_FragColor=vec4(1.,1.,1.,a); }` }));
+      m.frustumCulled = m.visible = false;
+      scene.add(m);
+      return { m, u: m.material.uniforms, on: false };
+    };
+    // k runs from 0 at the nose to 1 at the tail; the edge is sharp outside and soft inside
+    const air = 'float w=.27; a=smoothstep(1.-w,.95,r)*smoothstep(1.,.95,r)*(.8+.2*n(d*5.+k*3.))*smoothstep(0.,.07,k)*smoothstep(1.,.86,k);';
+    this.air = Array.from({ length: most }, () => made(air));
+  }
+
+  /** Three rings, one after the other. Returns how long they last. */
+  burst(root) {
+    for (let i = 0; i < 3; i++) Object.assign(this.air.find(x => !x.on) ?? this.air[0], { on: true, root, t: -i * .2 });
+    return SECS + .6;
+  }
+
+  tick(dt, seen) {
+    for (const w of this.air) {
+      if (!w.on) continue;
+      const k = (w.t += dt) / SECS, { position, quaternion, scale } = w.root;
+      w.on = k < 1 && w.root.visible && seen;
+      w.m.visible = w.on && k > 0;
+      if (!w.m.visible) continue;
+      w.u.k.value = k;
+      // threaded on the aircraft, whichever way it points: 8.6 ahead of its middle to 8 behind
+      const g = Math.min(1, k / .6), open = g * g * (3 - 2 * g);
+      w.m.scale.setScalar((.5 + (REACH - .5) * open) * scale.x);
+      w.m.quaternion.copy(quaternion);
+      w.m.position.set(0, .1, -8.6 + 16.6 * k).multiplyScalar(scale.x).applyQuaternion(quaternion).add(position);
+    }
+  }
+}
+
+/**
+ * The armament: six missiles under the wings, fired in pairs. Each drops from the wing, lights its motor and
+ * races straight ahead until it is lost in the distance; never at another aircraft.
+ * `loads[n]` is what an aircraft carries with n pairs left; the three share their corners and only draw fewer triangles.
+ */
+export class Arms {
+  constructor(scene, model, sparks, lit) {
+    Object.assign(this, { sparks, lit, stations: model.stations, smoke: new Smoke(scene) });
+    const geo = (parts, count) => {
+      const g = new THREE.BufferGeometry(), out = { position: [], normal: [], color: [] }, index = [];
+      for (const [m, x, y, z] of parts) {
+        const base = out.position.length / 3;
+        for (let i = 0; i < m.position.length; i += 3) out.position.push(m.position[i] + x, m.position[i + 1] + y, m.position[i + 2] + z);
+        for (const k of ['normal', 'color']) for (const v of m[k]) out[k].push(v);
+        for (const i of m.index) index.push(i + base);
+      }
+      for (const k in out) g.setAttribute(k, new THREE.Float32BufferAttribute(out[k], 3));
+      g.setIndex(index);
+      return g;
+    };
+    const { missile, pylon, stations } = model, both = m => stations.flatMap(([x, y, ahead]) => [[m, x, y, -ahead], [m, -x, y, -ahead]]);
+    const full = geo([...both(pylon).slice(2), ...both(missile).reverse()]);        // the pair fired first is drawn last
+    this.mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .38, metalness: .1, side: THREE.DoubleSide });
+    this.loads = [0, 1, 2, 3].map(n => {
+      const g = new THREE.BufferGeometry();
+      for (const k in full.attributes) g.setAttribute(k, full.attributes[k]);
+      g.setIndex(full.index);
+      g.setDrawRange(0, 4 * pylon.index.length + 2 * n * missile.index.length);
+      return g;
+    });
+    const one = geo([[missile, 0, 0, 0]]), plume = (r, long, color, opacity) => new THREE.Mesh(new THREE.ConeGeometry(r, long, 12, 1, true).rotateX(Math.PI / 2).translate(0, 0, 4.6 + long / 2),
+      new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending }));
+    const core = plume(.2, 3, '#fff3d0', 1), glow = plume(.42, 6, '#ff8a2a', .55);
+    this.shots = Array.from({ length: 8 }, () => {
+      const m = new THREE.Mesh(one, this.mat), fire = new THREE.Group();
+      fire.add(core.clone(), glow.clone());
+      m.add(fire);
+      m.castShadow = true; m.visible = false;
+      scene.add(m);
+      return { m, fire, on: false };
+    });
+    this.flare = new THREE.Color('#ffb04a');
+  }
+
+  /** Fires the next pair of an aircraft that has `pairs` left, one side just after the other. */
+  fire(root, pairs) {
+    const [x, y, ahead] = this.stations[3 - pairs], big = root.scale.x, first = Math.random() < .5 ? 1 : -1;
+    [first, -first].forEach((side, k) => {
+      const s = this.shots.find(w => !w.on);
+      if (!s) return;
+      s.m.position.set(x * side, y, -ahead).multiplyScalar(big).applyQuaternion(root.quaternion).add(root.position);
+      s.m.quaternion.copy(root.quaternion); s.m.scale.setScalar(big);
+      Object.assign(s, { on: true, side, t: 0, wait: .26 + .3 * k, vx: side * 1.4, vy: -4.5, vz: 1.5, roll: 0, burning: false });      // pushed off the rail; the second hangs under the wing a moment longer
+      s.m.visible = true; s.fire.visible = false;
+    });
+  }
+
+  tick(dt, wind) {
+    this.smoke.tick(dt, wind);
+    for (const s of this.shots) {
+      if (!s.on) continue;
+      const p = s.m.position, big = s.m.scale.x;
+      s.t += dt;
+      if (s.t < s.wait) {                                                   // it falls clear, nose a touch down
+        const k = Math.min(1, s.t / .26);
+        s.vy = -4.5 * k * (1 - .75 * Math.max(0, s.t - .26) / .3);
+        p.x += s.vx * dt; p.y += s.vy * dt; p.z += s.vz * dt * k;
+        s.m.rotation.set(-.05 * k, 0, 0);
+        continue;
+      }
+      const burn = s.t - s.wait, from = p.z;
+      if (!s.burning) { s.burning = s.fire.visible = true; s.vz = 0; this.lit(p); for (let i = 0; i < 10; i++) this.smoke.puff(p.x, p.y, p.z + (5 + i * .7) * big, (Math.random() - .5) * 5, (Math.random() - .5) * 4, 10 + i * 2.5, .8, 1.3); }
+      s.vz += (60 + 130 * Math.min(1, burn * 1.6)) * dt;                    // the motor takes hold, then it is gone
+      p.z -= s.vz * dt;
+      p.x += s.vx * dt; s.vx *= Math.exp(-dt * 1.2);
+      p.y += (Math.min(1, burn * 2) * 7 - 1.2) * dt;
+      s.roll += dt * 2.4 * s.side;
+      s.m.rotation.set(.05 * Math.min(1, burn * 3) + .012 * Math.sin(burn * 26) * Math.exp(-burn * 3), -s.vx * .012, s.roll);
+      s.fire.scale.set(1, 1, Math.min(1, burn * 7) * (.85 + .3 * Math.random()));
+      const tail = 4.9 * big, steps = Math.min(16, Math.max(1, Math.ceil((from - p.z) / 1.3)));
+      for (let i = 0; i < steps; i++) this.smoke.puff(p.x, p.y, p.z + (from - p.z) * (i + Math.random()) / steps + tail, (Math.random() - .5) * 1.1, (Math.random() - .5) * 1.1, 5, 1.7, 1.25);
+      this.sparks.emit(p.x, p.y, p.z + tail, 0, 0, -s.vz, .07, 5 * big, this.flare, 0);
+      if (p.z < -420 || burn > 3) s.on = s.m.visible = false;
+    }
+  }
+}
+
+/** White rocket smoke: puffs that open out and thin away while the air carries them back past the aircraft. */
+class Smoke {
+  constructor(scene, size = 700) {
+    this.size = size; this.next = this.now = this.carried = 0; this.px = 1;
+    const g = new THREE.BufferGeometry(), at = (name, n) => { const a = new THREE.BufferAttribute(new Float32Array(size * n).fill(n === 4 ? -99 : 0), n); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(name, a); return a; };
+    this.pos = at('position', 3); this.vel = at('vel', 3); this.how = at('how', 4);
+    this.mat = new THREE.ShaderMaterial({
+      ...premultiplied, uniforms: { now: { value: 0 }, carried: { value: 0 }, px: { value: 1 } },
+      // how: when it was born, how long it lasts, how large it gets, where the air was then
+      vertexShader: `attribute vec3 vel; attribute vec4 how; uniform float now,carried,px; varying float k,seed,clear;
+        void main(){ float a=now-how.x; k=a/how.y; seed=fract(how.x*37.+position.x*3.1); if(k<0.||k>=1.){ gl_Position=vec4(2.,2.,2.,1.); gl_PointSize=0.; return; }
+          vec3 p=position+vel*(1.-exp(-a*2.2))/2.2; p.z+=carried-how.w; p.y+=a*.8;
+          vec4 m=viewMatrix*vec4(p,1.); clear=smoothstep(6.,34.,-m.z); gl_Position=projectionMatrix*m; gl_PointSize=how.z*(.55+3.*sqrt(k))*px*projectionMatrix[1][1]/max(1.,-m.z); }`,
+      fragmentShader: `varying float k,seed,clear; void main(){ vec2 q=gl_PointCoord*2.-1.; float r=length(q); if(r>=1.) discard;
+          float n=.5+.5*sin(q.x*5.+seed*40.)*sin(q.y*6.-seed*23.); float a=smoothstep(1.,.15,r+.25*n*(1.-r))*(1.-k)*(1.-k)*.62*clear*smoothstep(0.,.02,k);
+          vec3 c=mix(vec3(.74,.7,.69),vec3(1.,.985,.95),clamp(.62-q.y*.4+q.x*-.2,0.,1.)); c=mix(vec3(1.,.72,.38),c,smoothstep(0.,.09,k));
+          gl_FragColor=vec4(c*a,a); }`,
+    });
+    const m = new THREE.Points(g, this.mat);
+    m.frustumCulled = false; m.renderOrder = 3;
+    scene.add(m);
+    this.mesh = m;
+  }
+
+  puff(x, y, z, vx, vy, vz, life, big) {
+    const i = this.next++ % this.size;
+    this.pos.setXYZ(i, x, y, z); this.vel.setXYZ(i, vx, vy, vz); this.how.setXYZW(i, this.now, life * (.75 + Math.random() * .5), big * (.8 + Math.random() * .4), this.carried);
+    this.last = this.now; this.dirty = true;
+  }
+
+  tick(dt, wind) {
+    const u = this.mat.uniforms;
+    this.now += dt; this.carried += wind * dt;
+    this.mesh.visible = this.now - (this.last ?? -99) < 2.5;
+    if (!this.mesh.visible && this.now) { this.now = this.carried = 0; this.last = -99; this.how.array.fill(-99); this.dirty = true; }      // the clock starts again, so it stays exact all evening
+    u.now.value = this.now; u.carried.value = this.carried; u.px.value = this.px;
+    if (this.dirty) { this.pos.needsUpdate = this.vel.needsUpdate = this.how.needsUpdate = true; this.dirty = false; }
+  }
 }

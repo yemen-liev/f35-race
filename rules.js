@@ -326,3 +326,20 @@ export class Race {
     else this.stop();
   }
 }
+
+/** The points that bring an aircraft to the front, just below the flags. Beyond them it stays there and the others fall behind it. */
+export const TOP = 5000;
+
+/**
+ * How far ahead each aircraft flies, from 0 (the starting row) to 1 (the front), given the points in order of rank.
+ * Its own points carry it forward and keep it there; whoever is ranked higher is always a clear step ahead,
+ * a longer one when the support is far apart.
+ */
+export function ahead(points) {
+  const n = points.filter(p => p > 0).length, step = Math.min(.18, .85 / Math.max(1, n)), at = points.map(() => 0);
+  for (let i = n - 1; i >= 0; i--) {
+    const own = (Math.log1p(points[i] / 20) / Math.log1p(TOP / 20)) ** .6;      // 1 coin .29, 10 .61, 70 .85
+    at[i] = i === n - 1 ? own : Math.max(own, at[i + 1] + step * (.5 + .5 * (1 - points[i + 1] / points[i])));
+  }
+  return at[0] > 1 ? at.map(a => a / at[0]) : at;
+}
