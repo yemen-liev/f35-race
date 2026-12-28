@@ -4,7 +4,8 @@ import { EulerLink, raw, counted, recount } from './euler.js';
 import { streaks, resume } from './events.js';
 import { Trails, Arms, Drones, Fireworks, Rings, Sparks, burning, flames, follow, glowing } from './show.js';
 import { Songs } from './songs.js';
-import { LAST, LAUNCH, PODIUM, need, step, levelOf, ahead, COUNTRIES as ALL, SALUTE, DEFAULTS, MAX, Race, GIFTS, sameGift, findCountry, bare, lineup } from './rules.js';
+import { keepAll } from './store.js';
+import { LAST, LAUNCH, PODIUM, need, step, levelOf, ahead, COUNTRIES as ALL, SALUTE, DEFAULTS, MAX, Race, GIFTS, sameGift, findCountry, bare, lineup, normalize } from './rules.js';
 
 const $ = id => document.getElementById(id);
 const store = {
@@ -17,8 +18,12 @@ const num = n => Math.round(n).toLocaleString('en-US');
 const short = n => n < 1e4 ? num(n) : n < 1e6 ? Math.floor(n / 100) / 10 + 'K' : Math.floor(n / 1e4) / 100 + 'M';      // never more than there is
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 const asset = path => globalThis.ASSETS?.[path] ?? path;   // the one-file build carries its assets inside
-const icon = c => el('img', { src: asset(`assets/flag_${c.id}.png`), alt: '' });
+const icon = c => el('img', { loading: 'lazy', src: asset(`assets/flag_${c.id}.png`), alt: '' });
 const flag = i => icon(COUNTRIES[i]);
+/** Finds countries as the host types: any part of a name, Arabic or English. */
+const seek = text => { const t = normalize(text.trim()); return c => !t || c.words.some(w => normalize(w).includes(t)); };
+// The ones viewers are most likely to know: the invitation and the pretend audience call on these.
+const KNOWN = COUNTRIES.map((c, i) => i < 22 || ['somalia', 'mauritania', 'iran', 'pakistan', 'india', 'indonesia', 'malaysia', 'usa', 'uk', 'russia', 'china', 'southkorea', 'brazil', 'argentina', 'spain', 'italy', 'portugal', 'netherlands', 'sweden', 'canada', 'mexico', 'australia', 'nigeria', 'senegal', 'ethiopia'].includes(c.id) ? i : -1).filter(i => i >= 0);
 // golden words and digits modelled in Blender
 const gold = (name, alt) => el('img', { className: 'gold', src: asset(`assets/gold_${name}.webp`), alt });
 const digits = text => { const s = el('span', { className: 'digits', role: 'img', ariaLabel: text }, ...[...text].map(c => gold(c === ',' ? 'dcomma' : 'd' + c, ''))); return s; };
@@ -44,9 +49,10 @@ navigator.storage?.persist?.().catch(() => {});     // levels stay from one broa
 // Gifts: the list, any other one-coin gift seen on a stream, and which one belongs to each country.
 const seen = [].concat(store.get('seenGifts', []) ?? []).filter(g => g?.id && g.name), pics = store.get('giftPics', {}), ownGifts = store.get('gifts2', {});
 const allGifts = () => [...GIFTS, ...seen];
-COUNTRIES.forEach((c, i) => { race.gifts[i] = allGifts().find(g => g.id === ownGifts[c.id]) ?? race.gifts[i]; });
+COUNTRIES.forEach((c, i) => { if (ownGifts[c.id] === null) race.gifts[i] = undefined; else race.gifts[i] = allGifts().find(g => g.id === ownGifts[c.id]) ?? race.gifts[i]; });
 race.gifts.forEach((g, i) => { if (g && race.gifts.findIndex(o => o?.id === g.id) < i) race.gifts[i] = allGifts().find(o => !race.gifts.some(h => h?.id === o.id)) ?? g; });      // no two countries share a gift
 const giftIcon = g => {
+  if (!g) return el('i', { className: 'gift', hidden: true });      // a country without a gift of its own: its name brings it in
   const sign = () => el('i', { className: 'gift', textContent: g.icon ?? '🎁' }), pic = g.img ? asset(g.img) : pics[g.id];
   if (!pic) return sign();
   const im = el('img', { className: 'gift', src: pic, alt: g.name });
@@ -260,7 +266,9 @@ function gate(src, color) {
 const startGate = gate('assets/banner_start.png', '#c8102e'), endGate = gate('assets/banner_finish.png', '#f7f2e8');
 
 /* ---------- aircraft ---------- */
-const guard = [], jets = [], BEHIND = 170;                     // every country's aircraft; those not in the race wait out of sight behind the camera
+const guard = [], jets = [], BEHIND = 170;                     // an aircraft for each country that has flown; those not in the race wait out of sight behind the camera
+let makeJet;
+const jetOf = i => jets[i] ??= makeJet(COUNTRIES[i]);          // the world is large: a country's aircraft is made the first time it flies
 let flameMat, arms, shade, dyed;
 async function loadJets() {
   fetch(asset('assets/show.json')).then(r => r.json()).then(d => { show = d; }).catch(() => {});
@@ -297,8 +305,8 @@ async function loadJets() {
   const wake = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: .22, depthWrite: false, side: THREE.DoubleSide });
   const throat = new THREE.CircleGeometry(.47, 20).translate(0, 0, 7.02), hot = new THREE.MeshBasicMaterial({ color: '#fff1d6' });       // the glow inside the nozzle
   const trailGeo = new THREE.BoxGeometry(.16, .05, 26).translate(0, 0, 13);
-  COUNTRIES.forEach((c, i) => {
-    const map = texture(`assets/paint_${c.id}.png`);
+  makeJet = c => {
+    const map = texture(`assets/paint_${c.id}.webp`);
     const root = new THREE.Group(), fire = new THREE.Group();
     const body = new THREE.Mesh(skin, new THREE.MeshPhysicalMaterial({ map, normalMap: relief, roughnessMap: surface, roughness: 1, clearcoat: .45, clearcoatRoughness: .16, side: THREE.DoubleSide }));
     body.material.onBeforeCompile = worn;
@@ -312,11 +320,14 @@ async function loadJets() {
     root.scale.setScalar(.92);
     root.visible = false;
     scene.add(root);
-    const j = { paint: body.material, own: [blaze.uniforms.near.value, blaze.uniforms.far.value], inks: inks(c.colors), mates: null, light: festive(c.colors), root, fire, blaze, trails, load, pairs: arms.full, firedAt: -9, sum: 0, gave: false, popAt: -9, burstAt: -9, move: null, size: 1, ringAt: 0, cheered: false, moved: false, seat: new THREE.Vector3(), map, x: null, vx: 0, asked: 0, ready: false, z: BEHIND, vz: 0, boost: 0, roll: 0, seed: i * 1.7, sx: 0, sy: 0 };
-    jets.push(j);
-  });
+    const j = { paint: body.material, own: [blaze.uniforms.near.value, blaze.uniforms.far.value], inks: inks(c.colors), mates: null, light: festive(c.colors), root, fire, blaze, trails, load, pairs: arms.full, firedAt: -9, sum: 0, gave: false, popAt: -9, burstAt: -9, move: null, size: 1, ringAt: 0, cheered: false, moved: false, seat: new THREE.Vector3(), map, x: null, vx: 0, asked: 0, ready: false, z: BEHIND, vz: 0, boost: 0, roll: 0, seed: COUNTRIES.indexOf(c) * 1.7, sx: 0, sy: 0 };
+    j.name = gold(c.id, '');                         // its name for the winner's show, fetched early
+    songs.ready.then(() => { if (navigator.serviceWorker?.controller && songs.list[c.id] && !songs.own[c.id]) fetch(asset(`assets/song_${c.id}.mp3`)).then(r => r.arrayBuffer()).catch(() => {}); });      // and its anthem, which is then kept
+    return j;
+  };
+  race.active.forEach(jetOf);
   for (const side of [-1, 1]) {                      // the two small aircraft that join a leader who holds on
-    const g = jets[0].root.clone();
+    const g = jetOf(race.active[0]).root.clone();
     g.remove(...g.children.slice(4));                    // body, parts, flame and missiles; no ribbons
     g.add(shade());
     g.userData = { side };
@@ -435,8 +446,8 @@ function perks(dt, run, order, won, act) {
 function onRace(kind, d) {
   if (kind === 'cheer') where?.push(d);
   if (kind === 'cheer') {
-    const j = jets[d.country], gift = d.type === 'gift';
-    if (!j || !race.active.includes(d.country)) return;
+    if (!makeJet || !race.active.includes(d.country)) return;
+    const j = jetOf(d.country), gift = d.type === 'gift';
     j.boost = Math.min(3, j.boost + (gift ? .9 : .3) + Math.log10(1 + d.points) * .5);
     if (gift) applause(d.country);
     const coins = gift ? d.points / race.settings.coin : 0;
@@ -453,9 +464,9 @@ function onRace(kind, d) {
       if (race.phase !== 'podium' && (clock > j.burstAt + .35 || coins >= 50)) { j.burstAt = clock; fireworks.burst(v3.set(p.x, p.y + 4, p.z - 21), Math.min(16, 7 + Math.log10(1 + d.points) * 2.6), c, coins >= 15 ? 'chrysanthemum' : 'peony', GOLD, GOLD, .45); }
       if (coins >= 50) shout(d.country, d.name, d.points);
       beep(520, .1); beep(780, .16, .1);
-    } else beep(300 + d.country * 22, .05, 0, .04);
+    } else beep(300 + d.country % 22 * 22, .05, 0, .04);
   }
-  else if (kind === 'enter') { showBanner(flag(d.country), COUNTRIES[d.country].name + ' تدخل السباق'); beep(440, .14); beep(660, .14, .12); beep(880, .3, .24); if (jets[d.country]) jets[d.country].boost = 3; }
+  else if (kind === 'enter') { showBanner(flag(d.country), COUNTRIES[d.country].name + ' تدخل السباق'); beep(440, .14); beep(660, .14, .12); beep(880, .3, .24); if (makeJet) jetOf(d.country).boost = 3; }
   else if (kind === 'full') { if (clock - lastFull > 4) { lastFull = clock; announce(d.country, 'تدخل السباق القادم'); } }
   else if (kind === 'choose') { if (clock - lastAsk > 6) { lastAsk = clock; showBanner(el('bdi', { textContent: d.name }), ' اكتب اسم بلدك'); } }      // support with no country yet waits for one
   else if (kind === 'lead') {
@@ -757,7 +768,7 @@ function cut(p) {                                   // a new shot starts from th
   if (hard) {
     fireworks.clear(); dyed.clear(); night = 0;
     const row = p === 'wait' || p === 'lobby' ? 0 : BACK * CLOSER;
-    for (const j of jets) { if (j.flew) j.z = row; j.x = j.puffs = j.flank = null; j.vz = j.nearer = j.off = j.sum = 0; j.size = 1; j.move = j.tip = null; j.mates?.forEach(m => { m.visible = false; }); }
+    for (const j of Object.values(jets)) { if (j.flew) j.z = row; j.x = j.puffs = j.flank = null; j.vz = j.nearer = j.off = j.sum = 0; j.size = 1; j.move = j.tip = null; j.mates?.forEach(m => { m.visible = false; }); }
   }
   if (p !== 'podium' && p !== 'countdown' && p !== 'race' && p !== 'lobby' && p !== 'wait') return;
   eye.copy(camera.position); look.copy(aim);
@@ -1007,6 +1018,7 @@ function frame(real) {
   showOff(race.phase === 'race' && top > 0 ? order[0] : -1);
   const first = racing && top > 0 ? order[0] : -1, throne = race.active.indexOf(first);
   if (won) home ??= jets[race.result.winner].root.position.clone(); else pose = null;
+  race.active.forEach(jetOf);
   jets.forEach((j, i) => {
     // its place on the course is its points: it goes forward with support, stays there, and the order on screen is the ranking
     const place = order.indexOf(i), slot = race.active.indexOf(i);
@@ -1224,17 +1236,23 @@ $('icons').checked = store.get('icons', true); showGifts();
 $('icons').addEventListener('change', () => { store.set('icons', $('icons').checked); showGifts(); });
 for (const id of ['songs', 'sound', 'engine', 'taps']) { $(id).checked = store.get(id, true); $(id).addEventListener('change', e => store.set(id, e.target.checked)); }
 const songOf = $('songOf');
-songOf.append(...COUNTRIES.map(c => el('option', { value: c.id, textContent: c.name })));
+const songList = () => {
+  const was = songOf.value, list = COUNTRIES.filter(seek($('songSeek').value));
+  songOf.replaceChildren(...list.map(c => el('option', { value: c.id, textContent: c.name })));
+  if (list.some(c => c.id === was)) songOf.value = was;
+};
+songList();
+$('songSeek').addEventListener('input', () => { songList(); songNote(); });
 function songNote(text) {
   const id = songOf.value, own = songs.own[id];
-  $('songNote').textContent = text ?? (own ? `أغنيتك: ${own.name}` : songs.list[id] ? 'النشيد الوطني (موسيقى)' : 'لا توجد أغنية لهذه الدولة بعد');
+  $('songNote').textContent = !id ? 'ما فيه دولة بهذا الاسم.' : text ?? (own ? `أغنيتك: ${own.name}` : songs.list[id] ? 'النشيد الوطني (موسيقى)' : 'لا توجد أغنية لهذه الدولة بعد');
   $('songDrop').hidden = !own;
 }
 songOf.addEventListener('change', () => songNote());
 songs.ready.then(() => songNote());
 $('songFile').addEventListener('change', async e => {
   const [file] = e.target.files, id = songOf.value;
-  if (!file) return;
+  if (!file || !id) return;
   wake();
   songNote('جاري الحفظ…');
   try { await songs.keep(id, file, +$('songFrom').value, audio, done => songNote(`جاري أخذ الصوت من الملف… ${done}%. خل اللعبة مفتوحة.`)) ? songNote() : songNote(`أغنيتك: ${file.name}. تعمل حتى تغلق اللعبة، لأن المتصفح لا يسمح بالحفظ.`); }
@@ -1249,7 +1267,7 @@ const count = () => {
   $('picked').textContent = `${picked.size} من ${MAX}`;
   $('apply').disabled = picked.size < 2 || (picked.size === race.starters.length && race.starters.every(i => picked.has(COUNTRIES[i].id)));
 };
-$('teams').append(...ALL.map(c => {
+const chips = ALL.map(c => {
   const b = el('button', { type: 'button', ariaPressed: String(picked.has(c.id)) }, icon(c), c.name);
   b.addEventListener('click', () => {
     if (!picked.delete(c.id) && picked.size < MAX) picked.add(c.id);
@@ -1257,7 +1275,9 @@ $('teams').append(...ALL.map(c => {
     count();
   });
   return b;
-}));
+});
+$('teams').append(...chips);
+$('teamSeek').addEventListener('input', e => { const fits = seek(e.target.value); ALL.forEach((c, i) => { chips[i].hidden = !fits(c); }); $('teams').scrollTop = 0; });
 $('apply').addEventListener('click', () => {
   store.set('starters', [...picked]);
   race.choose([...picked].map(id => COUNTRIES.findIndex(c => c.id === id)));
@@ -1270,7 +1290,7 @@ count();
 const found = g => !!(g.img || pics[g.id] || seen.includes(g));      // known to be on offer to this audience
 let invited = '';
 function invite() {
-  const out = COUNTRIES.map((_, i) => i).filter(i => !race.active.includes(i)), k = Math.floor(Math.max(0, clock) / 4) * 3;
+  const out = KNOWN.filter(i => !race.active.includes(i)), k = Math.floor(Math.max(0, clock) / 4) * 3;
   const three = [...new Set([0, 1, 2].map(n => out[(k + n) % out.length]))].filter(i => i >= 0), key = three.join();
   if (key === invited) return;
   invited = key;
@@ -1279,20 +1299,26 @@ function invite() {
 // The host's choice of gifts; two countries never share one, so taking a gift hands the old one over.
 function giftsChanged() {
   COUNTRIES.forEach((c, i) => totals[i].parentNode.querySelector('.gift').replaceWith(giftIcon(race.gifts[i])));
-  invited = '';
-  $('gifts').replaceChildren(...COUNTRIES.map((c, i) => {
-    const pick = el('select', { ariaLabel: 'هدية ' + c.name }, ...[['موجودة في تيك توك عندك', true], ['غير مؤكدة', false]].map(([label, sure]) => el('optgroup', { label },
+  giftRows();
+}
+function giftRows() {                              // those that have a gift; any other country once it is looked for
+  if (!$('giftBox').open) return;
+  const text = $('giftSeek').value, fits = seek(text);
+  $('gifts').replaceChildren(...COUNTRIES.map((c, i) => [c, i]).filter(([c, i]) => fits(c) && (text.trim() || race.gifts[i])).slice(0, 40).map(([c, i]) => {
+    const pick = el('select', { ariaLabel: 'هدية ' + c.name }, el('option', { value: '', textContent: 'بدون هدية (الاسم يكفي)', selected: !race.gifts[i] }), ...[['موجودة في تيك توك عندك', true], ['غير مؤكدة', false]].map(([label, sure]) => el('optgroup', { label },
       ...allGifts().filter(g => found(g) === sure).map(g => el('option', { value: g.id, selected: g === race.gifts[i], textContent: `${g.icon ?? '🎁'} ${g.ar}${g.ar === g.name ? '' : ' · ' + g.name}` })))));
     pick.addEventListener('change', () => {
-      const g = allGifts().find(x => x.id === pick.value), other = race.gifts.indexOf(g);
+      const g = allGifts().find(x => x.id === pick.value), other = g ? race.gifts.indexOf(g) : -1;
       if (other >= 0) race.gifts[other] = race.gifts[i];
       race.gifts[i] = g;
-      store.set('gifts2', Object.fromEntries(COUNTRIES.map((x, k) => [x.id, race.gifts[k].id])));
+      store.set('gifts2', Object.fromEntries(COUNTRIES.map((x, k) => [x.id, race.gifts[k]?.id ?? null])));
       giftsChanged();
     });
     return el('label', { className: 'row' }, el('span', {}, icon(c), c.name), pick);
   }));
 }
+$('giftBox').addEventListener('toggle', giftRows);
+$('giftSeek').addEventListener('input', giftRows);
 
 const signs = [];                                 // each country's level, on top of its flag: the points stand alone below it, so neither is taken for the other
 let signed = -1;
@@ -1320,6 +1346,7 @@ $('guest').addEventListener('submit', e => {
   const c = findCountry(text, COUNTRIES);
   if (c < 0) { $('guestNote').textContent = 'لم أجد هذه الدولة في اللعبة.'; return; }
   if (what === 'comment' && !bare(text, COUNTRIES[c])) { $('guestNote').textContent = 'هذا التعليق ما ينحسب. ينحسب اسم الدولة إذا انكتب لحاله.'; return; }
+  if (what === 'own' && !race.gifts[c]) { $('guestNote').textContent = 'هذه الدولة ما لها هدية خاصة. تدخل بكتابة اسمها.'; return; }
   rehearse();
   $('guestNote').textContent = '';
   if (what === 'own') take({ type: 'gift', user, name, coins: 1, id: race.gifts[c].id });      // no name written: the gift alone says which country, and brings it in
@@ -1433,7 +1460,7 @@ setInterval(() => {
   rehearse();
   // most back a country already flying, now and then one brings a new aircraft
   const r = Math.random(), fresh = race.active.length < MAX && Math.random() < .04, k = Math.floor(Math.random() * 4);
-  const country = fresh ? Math.floor(Math.random() * COUNTRIES.length) : race.active[Math.floor(Math.random() * race.active.length)];
+  const country = fresh ? (Math.random() < .6 ? KNOWN[Math.floor(Math.random() * KNOWN.length)] : Math.floor(Math.random() * COUNTRIES.length)) : race.active[Math.floor(Math.random() * race.active.length)];
   const v = { user: `bot${country}-${k}`, name: 'مشاهد ' + (country * 4 + k + 1), country };
   take({ ...v, type: 'comment', text: COUNTRIES[v.country].name });
   if (r < .45) take({ ...v, type: 'like', count: 5 + Math.floor(Math.random() * 40) });
@@ -1536,9 +1563,15 @@ else { $('keyRow').hidden = $('keyHelp').hidden = false; $('key').value = store.
 /* ---------- start ---------- */
 let ready;   // pictures first shown at the start and the win, fetched early so a weak network cannot spoil them
 tally(); view();
-loadJets().then(() => {
+// The whole game is fetched the first time it is opened and kept on the phone. On a slow network the host may go in and let the rest follow.
+let slow;
+const saving = keepAll(share => {
+  slow ??= setTimeout(() => { $('skip').hidden = false; }, 12000);
+  $('keep').hidden = false; $('kept').value = share; $('keptNote').textContent = Math.floor(share * 100) + '%';
+}, new Promise(go => $('skip').addEventListener('click', go))).then(() => { clearTimeout(slow); $('keep').hidden = true; });
+saving.then(loadJets).then(() => {
   $('wait').hidden = true;
-  ready = [...['count1', 'count2', 'count3', 'nobody', 'dcomma', ...[...'0123456789'].map(d => 'd' + d), ...COUNTRIES.map(c => c.id)].map(n => `gold_${n}`), 'ui_trophy', 'ui_rank0', 'ui_rank1', 'ui_rank2', 'ui_rank3', 'ui_rank4', 'ui_medal1', 'ui_medal2', 'ui_medal3'].map(n => el('img', { src: asset(`assets/${n}.webp`) }));
+  ready = [...['count1', 'count2', 'count3', 'nobody', 'dcomma', ...[...'0123456789'].map(d => 'd' + d)].map(n => `gold_${n}`), 'ui_trophy', 'ui_rank0', 'ui_rank1', 'ui_rank2', 'ui_rank3', 'ui_rank4', 'ui_medal1', 'ui_medal2', 'ui_medal3'].map(n => el('img', { src: asset(`assets/${n}.webp`) }));
   if (restore()) { /* on from where it was */ } else if (settings.launch === 'off') phase('lobby'); else race.start();   // lined up and waiting for the first support
   let last = performance.now();
   const loop = now => { requestAnimationFrame(loop); const s = (now - last) / 1000; last = now; frame(s); };

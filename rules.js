@@ -1,6 +1,8 @@
 // Race rules with no drawing in them: who supports whom, points, and rounds.
 
-export const COUNTRIES = [
+import { WORLD } from './world.js';
+
+const FIRST = [                                                // the ones the game began with; the rest of the world follows them
   { id: 'yemen', name: 'اليمن', words: ['اليمن', 'يمن', 'يمني', 'yemen'], flag: '🇾🇪', colors: ['#ce1126', '#ffffff', '#15110f'] },
   { id: 'uae', name: 'الإمارات', words: ['الامارات', 'امارات', 'اماراتي', 'uae', 'emirates'], flag: '🇦🇪', colors: ['#00732f', '#ffffff', '#d8000f'] },
   { id: 'kuwait', name: 'الكويت', words: ['الكويت', 'كويت', 'كويتي', 'kuwait'], flag: '🇰🇼', colors: ['#007a3d', '#ffffff', '#ce1126'] },
@@ -24,6 +26,7 @@ export const COUNTRIES = [
   { id: 'sudan', name: 'السودان', words: ['السودان', 'سودان', 'سوداني', 'sudan'], flag: '🇸🇩', colors: ['#d21034', '#ffffff', '#007229'] },
   { id: 'lebanon', name: 'لبنان', words: ['لبنان', 'لبناني', 'lebanon', 'liban'], flag: '🇱🇧', colors: ['#ed1c24', '#00a651', '#ffffff'] },
 ];
+export const COUNTRIES = [...FIRST, ...WORLD];
 // One-coin gifts, one for each country: sending it is the same as writing the country's name.
 // TikTok shows a gift's name in the viewer's language, so its number decides, then its name. Those with a
 // picture were seen in the host's own gift list (December 2026); the rest may not be offered in every region.
@@ -102,7 +105,11 @@ export function normalize(text) {
     .replace(/(.)\1{2,}/gu, '$1'); // يمننننن -> يمن
 }
 
-const WORDS = new Map(COUNTRIES.flatMap(c => c.words.map(w => [normalize(w), c])));
+// A name may be of several words: "South Africa", "The United Kingdom" (which is not "The Kingdom"). The longest one that fits is the one meant.
+const WORDS = new Map(), FLAGS = new Map(COUNTRIES.map(c => [c.flag, c]));
+const TITLES = [['jordan', 'المملكة الأردنية الهاشمية'], ['morocco', 'المملكة المغربية'], ['uae', 'united arab emirates'], ['saudi', 'saudi arabia']];
+for (const c of COUNTRIES) for (const w of [...c.words, ...TITLES.filter(t => t[0] === c.id).map(t => t[1])]) WORDS.set(normalize(w).split(/[^\p{L}]+/u).join(' '), c);
+const LONGEST = Math.max(...[...WORDS.keys()].map(w => w.split(' ').length));
 
 // "for Yemen", "and Yemen", "O Yemen" in one word, and its people: "Yemenis", "the Saudis"
 function spelled(word) {
@@ -115,30 +122,39 @@ function spelled(word) {
   for (const w of roots) {
     const bare = w.replace(/^ال/, ''), people = bare.replace(/(?<=ي)(ه|ين|ون|ات)$/, '');
     const hit = WORDS.get(w) ?? (bare.length > 3 ? WORDS.get(bare) : undefined) ?? (people !== bare && people.length > 3 ? WORDS.get(people) : undefined);
-    if (hit) return hit;
+    if (hit && (w === word && bare === w || hit !== SHORT)) return hit;
   }
 }
+const SHORT = COUNTRIES.find(c => c.id === 'mali');            // "Mali" with a letter before it is some other word: "my money", "Kamali"
 
-/** Index in `list` of the country a comment names, or -1. */
-export function findCountry(text, list) {
-  const raw = String(text);
-  let best = -1, at = Infinity;
-  list.forEach((c, i) => { const p = raw.indexOf(c.flag); if (p >= 0 && p < at) { at = p; best = i; } });
-  if (best >= 0) return best;
-  const clean = normalize(raw.replace(/عمّان/g, 'الاردن'));      // Amman, not Oman
-  for (const word of clean.split(/[^\p{L}]+/u)) {
-    const hit = spelled(word);
-    if (hit && list.includes(hit)) return list.indexOf(hit);
+const TITLE = new Set(['المملكه', 'مملكه', 'دوله', 'جمهوريه', 'الجمهوريه', 'سلطنه', 'العربيه', 'المتحده', 'الشعبيه', 'الاتحاديه', 'الاسلاميه', 'الديمقراطيه', 'arabia', 'arab', 'united', 'the', 'of', 'kingdom', 'republic', 'state']);      // parts of a full name
+/** What a comment says, in order: a country for each name or flag in it, null for any other word. Parts of a full name say nothing. */
+function read(text) {
+  const raw = String(text).replace(/عمّان/g, 'الاردن').replace(/\u{1F3F4}[\u{E0061}-\u{E007F}]+/gu, '🇬🇧');      // Amman, not Oman; and the flags of England, Scotland and Wales
+  const said = [];
+  for (const part of raw.match(/\p{RI}{2}|\p{RI}|\P{RI}+/gu) ?? []) {
+    if (/\p{RI}/u.test(part)) { said.push(FLAGS.get(part) ?? null); continue; }
+    const words = normalize(part).split(/[^\p{L}]+/u).filter(Boolean);
+    for (let i = 0; i < words.length;) {
+      let hit, n = Math.min(LONGEST, words.length - i);
+      for (; n > 1 && !hit; n--) { const name = words.slice(i, i + n).join(' '); hit = WORDS.get(name) ?? WORDS.get(name.replace(/^(و|يا |يا)/, '')); if (hit) break; }
+      hit ??= spelled(words[i]);
+      if (hit) said.push(hit); else if (!TITLE.has(words[i])) said.push(null);
+      i += Math.max(1, n);
+    }
   }
+  return said;
+}
+
+/** Index in `list` of the country a comment names, or -1. A flag comes before any word. */
+export function findCountry(text, list) {
+  for (const f of String(text).match(/\p{RI}{2}/gu) ?? []) { const i = list.indexOf(FLAGS.get(f)); if (i >= 0) return i; }
+  for (const c of read(text)) { const i = c ? list.indexOf(c) : -1; if (i >= 0) return i; }
   return -1;
 }
 
 /** True when a comment is nothing but that country: its name, its flag or both, with no other word. */
-const TITLE = new Set(['المملكه', 'مملكه', 'دوله', 'جمهوريه', 'الجمهوريه', 'سلطنه', 'العربيه', 'المتحده', 'arabia', 'arab', 'united', 'the', 'of', 'kingdom', 'republic', 'state']);      // parts of a full name
-export const bare = (text, country) => {
-  const rest = String(text).replaceAll(country.flag, '');
-  return !/\p{RI}/u.test(rest) && normalize(rest).split(/[^\p{L}]+/u).every(w => !w || TITLE.has(w) || spelled(w) === country);
-};
+export const bare = (text, country) => { const said = read(text); return said.length > 0 && said.every(c => c === country); };
 
 export class Race {
   /** `starters`: the countries (as indexes in `list`) on the course when a race begins. */
