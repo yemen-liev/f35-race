@@ -2,8 +2,13 @@
 // Field names differ between versions of tiktok-live-connector, so both are read:
 // 2.6 sends content / count / gift, earlier ones comment / likeCount / giftDetails.
 
-const combos = new Map(); // running gift streaks: key -> how many were already counted, and when
-const STREAK = 15000;      // ms of silence after which the same key is a new streak
+const combos = new Map(); // running gift streaks: key -> how many were already counted, when, and whether it was closed
+const STREAK = 15000;      // ms of silence after which the same key is a new streak, where TikTok gave the streak no number
+const prices = new Map();  // gift -> [coins, name, streaks]: a message may come without its gift's details
+const people = new Map();  // every sign of a viewer -> the one the game knows them by: one message carries a number, another only a name
+
+const trim = (map, most) => { if (map.size > most) map.delete(map.keys().next().value); };
+const number = x => { const s = String(x ?? ''); return s === '0' ? '' : s; };
 
 // the gift's own picture, only from TikTok's picture servers
 function picture(data, g) {
@@ -13,7 +18,12 @@ function picture(data, g) {
 
 function who(data) {
   const u = data.user ?? {};
-  const user = String(u.id || u.userId || u.displayId || u.uniqueId || '');
+  const signs = [number(u.id) || number(u.userId), u.displayId || u.uniqueId || ''].map(String), keys = [signs[0], signs[1] && '@' + signs[1]].filter(Boolean);
+  const [id] = signs, alias = people.get('@' + signs[1]);
+  const rec = (id ? people.get(id) ?? (alias && (!alias.id || alias.id === id) ? alias : null) : alias) ?? { user: signs.find(Boolean) ?? '', id: '' };
+  if (id) rec.id = id;
+  const user = rec.user;
+  for (const k of keys) { people.delete(k); people.set(k, rec); trim(people, 20000); }
   // a name of nothing but invisible characters would be saluted as an empty line
   const shown = [u.nickname, u.displayId, u.uniqueId].map(n => String(n ?? '').replace(/[\p{Cf}\p{Zl}\p{Zp}\u3164\u115f\u1160\uffa0]/gu, '').replace(/\s+/g, ' ').trim()).find(Boolean) ?? 'مشاهد';
   return user ? { user, name: [...shown].slice(0, 24).join('') } : null;
@@ -31,17 +41,27 @@ export function fromLike(data) {
 
 /** A streak repeats with a growing count, so only the new gifts in it are passed on. */
 export function fromGift(data) {
-  const w = who(data), g = data.gift ?? data.giftDetails;
-  if (!w || !g) return null;
-  const coins = Number(g.diamondCount ?? 0);
-  let count = Math.max(1, Number(data.repeatCount ?? 1));
-  if ((g.type ?? g.giftType) === 1) {
-    const key = [w.user, data.giftId, data.groupId].join('|');
-    const was = combos.get(key), at = Date.now(), seen = was && at - was.at < STREAK ? was.n : 0;
+  const w = who(data), g = data.gift ?? data.giftDetails ?? {}, id = number(data.giftId) || number(g.id) || number(g.giftId);
+  if (!w || !(id || g.name || g.giftName)) return null;
+  const known = prices.get(id), coins = Number(g.diamondCount) || known?.[0] || 1, name = String(g.name || g.giftName || known?.[1] || 'هدية');       // a gift is never worth nothing
+  const group = number(data.groupId), kind = g.type ?? g.giftType ?? known?.[2], streaks = kind === undefined ? !!group : Number(kind) === 1;
+  if (id && Number(g.diamondCount) > 0) { prices.set(id, [coins, name, streaks ? 1 : 0]); trim(prices, 1000); }
+  let count = Math.max(1, Number(data.repeatCount) || 1);
+  if (streaks) {
+    // TikTok numbers most streaks. Without a number, a count that starts again, or one after the closing message, is a new streak
+    const key = [w.user, id || name, group].join('|'), was = combos.get(key), at = Date.now(), end = data.repeatEnd === true || Number(data.repeatEnd) > 0;
+    if (end && was && !was.end && !(Number(data.repeatCount) > 0)) count = was.n;
+    const gap = was ? at - was.at : 0;
+    const same = was && (group || (was.end ? gap < STREAK && (end ? count === was.n : count > 1 && count <= was.n)
+      : gap < 90000 && (count > was.n || (count === was.n && (end || gap < STREAK)) || (count > 1 && gap < STREAK)))), seen = same ? was.n : 0;
     combos.delete(key);
-    combos.set(key, { n: Math.max(seen, count), at });
-    if (combos.size > 2000) combos.delete(combos.keys().next().value);
+    combos.set(key, { n: Math.max(seen, count), at, end: end || !!(same && was.end) });
+    trim(combos, 5000);
     count -= seen;
   }
-  return count > 0 && coins > 0 && Number.isFinite(coins * count) ? { type: 'gift', ...w, coins: coins * count, gift: String(g.name || g.giftName || 'هدية'), id: String(data.giftId || g.id || g.giftId || ''), price: coins, pic: picture(data, g) } : null;
+  return count > 0 && Number.isFinite(coins * count) ? { type: 'gift', ...w, coins: coins * count, gift: name, id, price: coins, pic: picture(data, g) } : null;
 }
+
+/** The streaks still running, to be kept with the race: after the page was closed they go on from where they were. */
+export const streaks = () => [...combos].filter(([, c]) => Date.now() - c.at < 90000);
+export const resume = list => { for (const [k, c] of list ?? []) if (!combos.has(k)) combos.set(k, c); };

@@ -398,6 +398,7 @@ export class Arms {
  * softens as it ages, and hangs in the air while the flight goes on. `open` starts one, `feed` moves its head every frame;
  * one that is not fed is finished and fades where it lies.
  */
+const LEAN = .3;
 export class Trails {
   constructor(scene, most = 56, points = 64) {
     Object.assign(this, { most, points, live: [], now: 0, dt: 1 / 60 });
@@ -427,7 +428,8 @@ export class Trails {
   /** Nothing of the last scene is left in the air. */
   clear() { for (const t of this.live) t.closed = true; this.live.length = 0; this.mesh.visible = false; }
 
-  /** `life` seconds in the air, `wide` its half width when new, `soft` how far behind the nozzle it is fully there, `slip` how much of the wind carries it. Null when all are in use. */
+  /** On a band: `wind`, a speed, has the air draw it back from its aircraft in a smooth line, `reach` is where it has thinned out to nothing.
+   * `life` seconds in the air, `wide` its half width when new, `soft` how far behind the nozzle it is fully there, `slip` how much of the wind carries it. Null when all are in use. */
   open(ink, life, wide, soft = 8, slip = 1) {
     if (this.live.length >= this.most) return null;
     const t = { ink, life, wide, soft, slip, pts: [], spare: [], total: 0, speed: 60, fed: true, closed: false };
@@ -435,9 +437,9 @@ export class Trails {
     return t;
   }
 
-  /** The head is now at `at`. `side`: where this colour's own line lies beside the nozzle; it opens out to there behind the aircraft. */
-  feed(t, at, side) {
-    const p = t.pts, n = p.length, put = q => { q.x = at.x; q.y = at.y; q.z = at.z; q.sx = side?.x ?? 0; q.sy = side?.y ?? 0; q.sz = side?.z ?? 0; q.born = this.now; q.life = t.life; return q; };
+  /** The head is now at `at`. */
+  feed(t, at) {
+    const p = t.pts, n = p.length, put = q => { q.x = at.x; q.y = at.y; q.z = at.z; q.born = this.now; q.life = t.life; return q; };
     t.fed = true;
     if (!n) { p.push(put({ s: 0 }), put({ s: 0 })); return; }
     const head = p[n - 1], last = p[n - 2], d = Math.hypot(at.x - head.x, at.y - head.y, at.z - head.z), far = Math.hypot(at.x - last.x, at.y - last.y, at.z - last.z);
@@ -454,15 +456,16 @@ export class Trails {
       const t = this.live[w], p = t.pts;
       if (!t.fed) t.closed = true;
       t.fed = false;
-      for (const q of p) { q.z += moved * t.slip; q.y += .7 * dt; }
+      for (const q of p) if (q.born < this.now - dt) { q.z += moved * t.slip; q.y += .7 * dt; }       // what has only just left is still at the nozzle
       while (p.length > 2 && (this.now - p[1].born > p[1].life || p.length > P)) t.spare.push(p.shift());
       if (p.length < 2 || t.closed && this.now - p[p.length - 1].born > p[p.length - 1].life) { this.live.splice(w, 1); t.closed = true; }
     }
     for (const t of this.live) {
       const p = t.pts, n = p.length, full = n >= P - 1, base = slot++ * P * 2;
-      for (let i = 0; i < n; i++) {                          // each colour opens out from the nozzle to its own line
-        const q = p[i], f = 1 - Math.exp(-(t.total - q.s) / (t.fan ?? t.soft));
-        A[i * 3] = q.x + q.sx * f; A[i * 3 + 1] = q.y + q.sy * f; A[i * 3 + 2] = q.z + q.sz * f;
+      for (let i = 0; i < n; i++) {
+        const q = p[i];
+        A[i * 3] = q.x; A[i * 3 + 1] = q.y; A[i * 3 + 2] = q.z;
+        if (t.wind) { const h = p[n - 1]; A[i * 3] += (h.x - q.x) * LEAN; A[i * 3 + 1] += (h.y - q.y) * LEAN; A[i * 3 + 2] += (h.z + (h.born - q.born) * t.wind - q.z) * LEAN; }      // it bends with the aircraft, and the wind smooths the bend
       }
       let nx = 0, ny = 1, nz = 0;
       for (let i = 0; i < P; i++) {
@@ -470,8 +473,8 @@ export class Trails {
         const tx = A[b] - A[a], ty = A[b + 1] - A[a + 1], tz = A[b + 2] - A[a + 2], vx = eye.x - A[c], vy = eye.y - A[c + 1], vz = eye.z - A[c + 2];
         let x = ty * vz - tz * vy, y = tz * vx - tx * vz, z = tx * vy - ty * vx; const l = Math.hypot(x, y, z);
         if (l > 1e-4) { x /= l; y /= l; z /= l; if (x * nx + y * ny + z * nz < 0 && i) { x = -x; y = -y; z = -z; } nx = x; ny = y; nz = z; }
-        const k = Math.min(1, (this.now - q.born) / q.life), back = t.total - q.s, wide = t.wide * (.42 + 1.55 * Math.sqrt(k));
-        const come = Math.min(1, back / t.soft), there = come * come * (3 - 2 * come) * (1 - k) ** 1.3 * (full ? Math.min(1, j / 4) : 1) * Math.min(1, q.s / (t.soft * 7)) ** 2 * (i < n ? 1 : 0);      // and where it was begun it is thin air too, never a cut edge
+        const k = Math.min(1, (this.now - q.born) / q.life), back = t.total - q.s, wide = t.wide * (t.wind ? .5 + .45 * k : t.wind === 0 ? .5 + .6 * k : .42 + 1.55 * Math.sqrt(k));
+        const come = Math.min(1, back / t.soft), there = come * come * (3 - 2 * come) * (1 - k) ** (t.wind ? .8 : 1.3) * (full ? Math.min(1, j / 4) : 1) * Math.min(1, q.s / (t.soft * 7)) ** 2 * (i < n ? 1 : 0) * (t.reach < 1e6 ? 1 - Math.min(1, Math.max(0, back / t.reach - .55) / .45) : 1);      // and where it was begun it is thin air too, never a cut edge
         for (let e = 0; e < 2; e++) {
           const o = base + i * 2 + e, u = e ? 1 : -1;
           pos[o * 3] = A[c] + nx * wide * u; pos[o * 3 + 1] = A[c + 1] + ny * wide * u; pos[o * 3 + 2] = A[c + 2] + nz * wide * u;

@@ -91,7 +91,6 @@ export const LAUNCH = 3; // seconds from the support that starts a race to the s
 export const COUNTDOWN = 6, FINISH = 4, PODIUM = 8;
 export const SHOW = 20, SALUTE = 4.5; // seconds: the winner's display, then a salute to its best supporter; the second and the third are only named on the results
 const PLACES = 3;
-const COMMENT_GAP = 3000; // ms between two scoring comments from one viewer
 const SWITCH_GAP = 30000; // ms before one viewer may change country again
 
 // One spelling for the many ways people type Arabic.
@@ -134,9 +133,12 @@ export function findCountry(text, list) {
   return -1;
 }
 
-/** True when a comment is nothing but that country: its flag, or its name with at most a word of cheering. */
-const CHEER = new Set(['يلا', 'يا', 'مع', 'انا', 'كلنا', 'احنا', 'دعم', 'ادعم', 'فوز', 'صوتي', 'اختار', 'go', 'yalla', 'vamos', 'team']);
-const plain = (text, country) => String(text).includes(country.flag) || normalize(text).split(/[^\p{L}]+/u).filter(w => w && !CHEER.has(w)).length <= 1;
+/** True when a comment is nothing but that country: its name, its flag or both, with no other word. */
+const TITLE = new Set(['المملكه', 'مملكه', 'دوله', 'جمهوريه', 'الجمهوريه', 'سلطنه', 'العربيه', 'المتحده', 'arabia', 'arab', 'united', 'the', 'of', 'kingdom', 'republic', 'state']);      // parts of a full name
+export const bare = (text, country) => {
+  const rest = String(text).replaceAll(country.flag, '');
+  return !/\p{RI}/u.test(rest) && normalize(rest).split(/[^\p{L}]+/u).every(w => !w || TITLE.has(w) || spelled(w) === country);
+};
 
 export class Race {
   /** `starters`: the countries (as indexes in `list`) on the course when a race begins. */
@@ -146,18 +148,19 @@ export class Race {
     this.gifts = list.map(c => GIFTS.find(g => g.id === DEFAULT_GIFTS[c.id]));   // each country's own gift
     this.active = starters.slice();   // who flies in this race, in order of arrival
     this.settings = { ...DEFAULTS, ...settings };
-    this.notify = notify;
+    this.notify = (...a) => { try { notify(...a); } catch (e) { console.error(e); } };      // whatever goes wrong on the screen, the count goes on
     const n = list.length;
     this.points = Array(n).fill(0);
     this.reached = Array(n).fill(0);  // when each total was reached, to break ties
     this.bank = Array(n).fill(0);     // support that arrives between races counts in the next one
     this.banked = Array(n).fill(0);   // when it arrived
     this.seen = Array(n).fill(0);     // when each country was last named or supported
+    this.missed = Array(n).fill(0);   // races each country has waited for a place
     this.mark = this.before = -1;     // where the clock of `seen` stood when this race and the one before it began
     this.length = this.settings.raceSeconds;
     this.wins = Array(n).fill(0);
     this.setXp(Array(n).fill(0));
-    this.viewers = new Map();         // key -> { country, pending, likes, lastComment }
+    this.viewers = new Map();         // key -> { country, pending, likes }
     this.phase = 'lobby';
     this.left = 0;
     this.stamp = 0;
@@ -171,7 +174,8 @@ export class Race {
 
   viewer(key) {
     let v = this.viewers.get(key);
-    if (!v) this.viewers.set(key, v = { country: -1, pending: 0, likes: 0, lastComment: -Infinity, moved: -Infinity });
+    if (v) this.viewers.delete(key), this.viewers.set(key, v);       // the latest active come last: they are the ones kept on the device
+    else this.viewers.set(key, v = { country: -1, pending: 0, likes: 0, moved: -Infinity, from: -1, gave: false });
     return v;
   }
 
@@ -179,45 +183,48 @@ export class Race {
   handle(ev, now = Date.now()) {
     const v = this.viewer(ev.user);
     if (ev.type === 'comment') {
-      // naming a country once is enough: from then on every comment cheers for it. To change country a viewer writes the new one's name
-      // or flag by itself, and not again for half a minute: a word in passing ("after maghrib", "sorry") moves nobody
-      let named = findCountry(ev.text, this.list);
-      if (v.country >= 0 && named >= 0 && named !== v.country && (now - v.moved < SWITCH_GAP || !plain(ev.text, this.list[named]))) named = -1;
-      const c = named < 0 ? v.country : named;
-      if (c < 0) return;
+      // Only the name of a country, written by itself, counts: any other comment does nothing. The first one gives its writer their country, and all
+      // their likes and gifts go to it. Until their first gift they may correct it, not again for half a minute, or straight back; after that no comment moves them
+      const c = findCountry(ev.text, this.list);
+      if (c < 0 || !bare(ev.text, this.list[c])) return;
+      if (v.country >= 0 && c !== v.country && (v.gave || now - v.moved < SWITCH_GAP && c !== v.from)) return;
       const joined = v.country !== c;
-      if (joined && v.country >= 0) v.moved = now;
+      if (joined && v.country >= 0) { v.from = v.country; v.moved = now; }
       v.country = c;
       this.enlist(c, ev.name);
       if (joined) this.notify('join', { country: c, name: ev.name });
-      if (now - v.lastComment >= COMMENT_GAP) {
-        v.lastComment = now;
-        this.add(c, this.settings.comment, ev);
-      }
+      this.add(c, this.settings.comment, ev);
       if (v.pending) {                // gifts sent before choosing a country
-        this.add(c, v.pending, { ...ev, type: 'gift' });
+        const held = v.pending;
         v.pending = 0;
+        this.add(c, held, { ...ev, type: 'gift' });
+        v.gave = true;
       }
       this.likes(v, ev);              // and likes
     } else if (ev.type === 'like') {
       v.likes += ev.count;
       this.likes(v, ev);
     } else if (ev.type === 'gift') {
-      const pts = Math.round(ev.coins * this.settings.coin), c = v.country < 0 ? this.giftOf(ev) : -1;
+      const pts = Math.round(ev.coins * this.settings.coin), c = this.giftOf(ev);
       if (pts <= 0) return;
-      if (c >= 0) {                   // a first gift that belongs to a country chooses it; from then on every gift goes there, until another name is written
+      if (c >= 0 && v.country >= 0 && c !== v.country) {       // a country's gift goes to that country and to no other; its sender's own country, and every other gift of theirs, stays as it was
+        this.add(c, pts, ev);
+        return;
+      }
+      if (c >= 0 && v.country < 0) {  // whoever has no country yet is with the one whose gift they send
         v.country = c;
         this.enlist(c, ev.name);
         this.notify('join', { country: c, name: ev.name });
-        this.add(c, v.pending, ev);
+        const held = v.pending;
         v.pending = 0;
+        this.add(c, held, ev);
         this.likes(v, ev);
       }
       if (v.country < 0) {
         v.pending += pts;
         v.name = ev.name;
         this.notify('choose', { name: ev.name });
-      } else this.add(v.country, pts, ev);
+      } else { v.gave = true; this.add(v.country, pts, ev); }
     }
   }
 
@@ -243,6 +250,7 @@ export class Race {
     this.viewers.clear();
     this.called = null;
     this.seen.fill(0);
+    this.missed.fill(0);
     this.active = this.starters.slice();
     if (this.phase !== 'lobby') this.start();
   }
@@ -260,8 +268,22 @@ export class Race {
       this.notify('leave', { country: idle });
     }
     this.active.push(country);
+    this.missed[country] = 0;
+    if (this.phase === 'race' && this.bank[country]) {       // what waited for a place flies along with it
+      this.points[country] += this.bank[country];
+      this.bank[country] = 0;
+      this.reached[country] = ++this.stamp;
+      for (const [k, f] of this.nextFans) if (f.country === country) { this.fans.set(k, { ...f, points: f.points + (this.fans.get(k)?.points ?? 0) }); this.nextFans.delete(k); }
+      this.recalled();
+    }
     this.notify('enter', { country, name });
     return true;
+  }
+
+  /** Whose support sends the next race off, from what is waiting for it. */
+  recalled() {
+    const [next] = this.nextFans.values(), c = this.bank.findIndex(b => b > 0);
+    this.called = next ? { country: next.country, name: next.name } : c >= 0 ? { country: c, name: '' } : null;
   }
 
   /** Who is on the course when a race is set up: the starters, everyone who flew in the last one, and every country supported since. */
@@ -276,6 +298,7 @@ export class Race {
       if (out === undefined) break;
       all.splice(all.indexOf(out), 1);
     }
+    if (all.length > MAX) all.sort((a, b) => this.missed[b] - this.missed[a] || this.bank[b] - this.bank[a]);      // all of them have support waiting: whoever was left out goes first
     this.active = all.slice(0, MAX);
   }
 
@@ -285,19 +308,42 @@ export class Race {
     this.chosen = true;                   // the old starters nobody supports leave when the next race is set up, not in the middle of this one
   }
 
-  /** Every viewer's country as [viewer, country id], to be kept on the device, and back again. */
-  choices() { return [...this.viewers].filter(([, v]) => v.country >= 0).map(([key, v]) => [key, this.list[v.country].id]); }
-  recall(choices) {
-    for (const [key, id] of choices) {
-      const c = this.list.findIndex(x => x.id === id), v = c >= 0 && this.viewer(key);
-      if (v && v.country < 0) v.country = c;
+  /** Every viewer's country as [viewer, country id, gave, waiting points, name, likes], to be kept on the device, and back again. `same`: in the same broadcast. */
+  choices() { return [...this.viewers].filter(([, v]) => v.country >= 0 || v.pending || v.likes).map(([key, v]) => [key, this.list[v.country]?.id ?? '', +v.gave, v.pending, v.pending ? v.name : '', v.likes]); }
+  recall(choices, same = false) {
+    for (const [key, id, gave, pending, name, likes] of choices) {
+      const c = this.list.findIndex(x => x.id === id), known = this.viewers.has(key);
+      if (c < 0 && !same) continue;
+      const v = this.viewer(key);
+      if (same && !known) Object.assign(v, { gave: !!gave, pending: pending || 0, name, likes: likes || 0 });
+      if (c < 0 || v.country >= 0) continue;
+      v.country = c;
+      const held = v.pending;
+      v.pending = 0;
+      if (held) { v.gave = true; this.add(c, held, { type: 'gift', user: key, name: v.name }); }
     }
+  }
+
+  /** The race as it stands, for the device to keep, and back again after the page was closed. */
+  save() {
+    const { phase, left, length, active, points, reached, bank, banked, seen, missed, stamp, mark, before } = this;
+    return { ids: this.list.map(c => c.id).join(), phase, left, length, active, points, reached, bank, banked, seen, missed, stamp, mark, before, fans: [...this.fans], nextFans: [...this.nextFans] };
+  }
+  load(d) {
+    if (d?.ids !== this.list.map(c => c.id).join()) return false;
+    const { phase, left, ids, fans, nextFans, ...rest } = d;
+    Object.assign(this, rest, { fans: new Map(fans), nextFans: new Map(nextFans), leader: -1 });
+    this.recalled();
+    if (phase === 'race') { this.leader = Math.max(...this.points) > 0 ? this.ranking()[0] : -1; this.enter('race', left); }
+    else if (phase === 'lobby') this.enter('lobby', 0);
+    else this.start();                    // what waited is in the bank; a race that had ended has already been counted
+    return true;
   }
 
   add(country, pts, ev) {
     if (!(pts > 0)) return;
     const seated = this.enlist(country, ev.name), live = this.phase === 'race' && seated;
-    if (['wait', 'countdown', 'race'].includes(this.phase) && !seated) this.notify('full', { country, name: ev.name });   // no place left: it counts, and flies, in the next race
+    if (['wait', 'countdown', 'race'].includes(this.phase) && !seated) { this.missed[country] ||= 1; this.notify('full', { country, name: ev.name }); }   // no place left: it counts, and flies, in the next race
     if (live) {
       this.points[country] += pts;
       this.reached[country] = ++this.stamp;
@@ -365,7 +411,16 @@ export class Race {
     if (this.called) this.notify('launch', this.called);
   }
 
-  stop() { this.enter('lobby', 0); }
+  /** `keep`: what this race had counted is not thrown away, the next one begins with it. */
+  stop(keep = false) {
+    if (keep && this.phase === 'race') {
+      for (const i of this.active) if (this.points[i]) { this.bank[i] += this.points[i]; this.points[i] = 0; this.banked[i] = ++this.stamp; }
+      for (const [k, f] of this.fans) this.nextFans.set(k, { ...f, points: f.points + (this.nextFans.get(k)?.points ?? 0) });
+      this.fans = new Map();
+      this.recalled();
+    }
+    this.enter('lobby', 0);
+  }
 
   enter(phase, seconds) {
     this.phase = phase;
@@ -388,8 +443,8 @@ export class Race {
       this.leader = -1;
       this.before = this.mark;
       this.mark = this.stamp;
-      const [next] = this.nextFans.values();
-      this.called = next ? { country: next.country, name: next.name } : null;
+      this.missed = this.missed.map((m, i) => flies[i] || !this.bank[i] ? 0 : m + 1);
+      this.recalled();
       this.enter('race', this.length);
     } else if (this.phase === 'race') {
       const order = this.ranking();

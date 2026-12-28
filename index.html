@@ -81,7 +81,7 @@ img.gift{width:4.6cqw;height:4.6cqw;object-fit:contain}
 .pop{position:absolute;white-space:nowrap;color:#fff;font-size:3cqw;-webkit-text-stroke:.6cqw var(--ink);paint-order:stroke fill;animation:rise 1.5s ease-out forwards;pointer-events:none}
 .pop.bonus{font-size:3.8cqw}
 @keyframes rise{from{transform:translate(-50%,0)}70%{opacity:1}to{transform:translate(-50%,-11cqw);opacity:0}}
-/* the invitation, or a piece of news in its place */
+/* the invitation; a piece of news comes in the line below it, left of the column of flags */
 #slot{display:grid;place-items:center;height:7cqw}#slot>*{grid-area:1/1}
 /* one plain line while the aircraft wait for the first support */
 /* above the flags: TikTok's own comments cover the lower half of a stream */
@@ -89,8 +89,8 @@ img.gift{width:4.6cqw;height:4.6cqw;object-fit:contain}
 #count{inset:44cqw 0 auto;display:grid;place-items:center;pointer-events:none;filter:drop-shadow(0 2cqw 2cqw #1a0c04a0)}
 #count .gold{height:27cqw;animation:stamp .9s cubic-bezier(.2,1.6,.4,1) both}
 @keyframes stamp{from{transform:scale(2.4);opacity:0}30%{opacity:1}}
-#banner{--board:var(--red-board);--rim:2.6cqw;inset-inline:0;margin:auto;width:fit-content;max-width:94cqw;box-sizing:border-box;white-space:nowrap;top:23.6cqw;color:#ffe2a6;text-align:center;font-size:4.4cqw;padding:.7cqw 2cqw .1cqw;pointer-events:none;filter:drop-shadow(0 1.4cqw 1.4cqw #1a0c0480)}
-#banner img{height:4.4cqw;vertical-align:-.7cqw;margin-inline:1.2cqw}
+#banner{--board:var(--red-board);--rim:2.2cqw;left:6.5cqw;right:26cqw;margin:auto;width:fit-content;max-width:67.5cqw;box-sizing:border-box;white-space:nowrap;top:31.4cqw;color:#ffe2a6;text-align:center;font-size:3.8cqw;padding:.7cqw 2cqw .1cqw;pointer-events:none;filter:drop-shadow(0 1.4cqw 1.4cqw #1a0c0480)}
+#banner img{height:3.8cqw;vertical-align:-.6cqw;margin-inline:1cqw}
 /* the win: one small board on the left, clear of the aircraft; the results open inside it */
 #podium{inset:0;pointer-events:none;text-align:center}
 #podium>*{position:absolute}
@@ -114,13 +114,14 @@ img.gift{width:4.6cqw;height:4.6cqw;object-fit:contain}
 .card bdi{display:block;color:#ffd98a;font-size:2.2cqw;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right}.card bdi:empty{display:none}
 .card footer{font-size:2.2cqw;margin:.9cqw 0 0;color:#fff3dfb3}
 @keyframes fade{from{opacity:0}}
-#banner bdi{display:inline-block;max-width:34cqw;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom}
+#banner bdi{display:inline-block;max-width:20cqw;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom}
 #keyHelp a{display:inline-block;padding:12px 4px;margin:-12px -4px}
 .won .top,.won #pad,.won #banner{display:none}
 @keyframes drop{from{transform:translateY(-60cqh)}}
 #demo{inset-inline-start:3cqw;bottom:max(3cqh,env(safe-area-inset-bottom));background:#fff;color:var(--ink);font-size:2.9cqw;padding:.8cqw 2cqw .3cqw;border-radius:1cqw}
 button{font:inherit;color:inherit;cursor:pointer;border:0}
 :focus-visible{outline:3px solid var(--red);outline-offset:2px}
+#talkBar{inset-inline:4cqw;bottom:max(11cqh,calc(env(safe-area-inset-bottom) + 64px));display:grid;gap:2px;background:var(--paper);color:var(--ink);border-radius:18px;padding:8px 14px 10px;font-size:15px;z-index:3}#talkBar[hidden]{display:none}#talkBar label{display:grid;grid-template-columns:72px 1fr;align-items:center;gap:10px}#talkBar input{width:100%;min-width:0;height:34px;margin:0}#talkBar button{min-height:40px;padding:2px 16px 0;margin-top:4px}
 #gear{bottom:max(2.2cqh,env(safe-area-inset-bottom));inset-inline-end:3cqw;background:var(--paper);border-radius:22px;min-height:44px;padding:4px 16px 0;font-size:15px}
 #wait{inset:0;display:grid;place-items:center;background:var(--sand);font-size:5cqw;text-align:center;padding:6cqw}
 /* host panel */
@@ -129,6 +130,7 @@ aside h1{font-size:34px;margin:0 0 4px}
 aside h2{font-size:18px;margin:26px 0 8px;padding-top:16px;border-top:2px solid var(--line)}
 aside p{margin:0 0 10px;font-size:15px}
 label{display:grid;gap:4px;font-size:15px;margin-bottom:12px}
+#log{list-style:none;margin:0;padding:0;font-size:15px}#log li{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid #0002}#log span{min-width:0;overflow-wrap:anywhere}#log b{flex:none}
 label.row{grid-template-columns:minmax(0,1fr) 150px;align-items:center}
 label.check{grid-template-columns:24px 1fr;align-items:center;min-height:44px;margin:0}
 input,select{font:700 16px Tajawal,sans-serif;color:var(--ink);background:#fff;border:2px solid var(--line);border-radius:8px;min-height:44px;padding:4px 10px;width:100%}
@@ -177,6 +179,12 @@ body.clean #gear{opacity:0}body.clean #gear:hover,body.clean #gear:focus-visible
     <div id="count" class="big" hidden></div>
     <div id="banner" class="big" hidden></div>
     <section id="podium" hidden></section>
+    <div id="talkBar" hidden>
+      <label>الطائرات<input data-mix="fx" type="range" min="0" max="100"></label>
+      <label>الأغنية<input data-mix="song" type="range" min="0" max="100"></label>
+      <label>المعلّق<input data-mix="talk" type="range" min="0" max="100"></label>
+      <button id="talkStop" type="button">إيقاف التجربة</button>
+    </div>
     <div id="demo" hidden>تجربة: مشاهدون وهميون</div>
     <button id="gear" type="button">الإعدادات</button>
     <div id="wait" class="big"><span id="load">سباق الدول<br>جاري تجهيز الطائرات</span></div>
@@ -198,11 +206,11 @@ body.clean #gear{opacity:0}body.clean #gear:hover,body.clean #gear:focus-visible
   </div>
   <p id="nolink" hidden>هذه نسخة للتجربة، ولا يمكنها قراءة تعليقات البث. للبث الحقيقي افتح اللعبة من رابطها في Safari.</p>
   <h2>طائرات البداية <span id="picked"></span></h2>
-  <p>يبدأ أول سباق بهذه الطائرات. وأي مشاهد يكتب اسم دولته تدخل طائرتها وتبقى في السباقات التالية، حتى 10 طائرات. يكتبها مرة واحدة، وبعدها كل تعليقاته وإعجاباته وهداياه لدولته حتى يكتب دولة غيرها. وإذا اكتمل العدد وجاءت دولة جديدة، تنسحب الدولة التي ليس لها داعمون وتدخل الجديدة مكانها.</p>
+  <p>يبدأ أول سباق بهذه الطائرات. وأي مشاهد يكتب اسم دولته لحاله، بدون كلام معه، تدخل طائرتها وتبقى في السباقات التالية، حتى 10 طائرات. يكتبه مرة واحدة، وبعدها إعجاباته وهداياه لدولته. وكل مرة يكتب اسمها لحاله تنحسب نقاط، وأي كلام ثاني ما ينحسب. وإذا اكتمل العدد وجاءت دولة جديدة، تنسحب الدولة التي ليس لها داعمون وتدخل الجديدة مكانها.</p>
   <div id="teams"></div>
   <button id="apply" type="button" disabled>اعتمد طائرات البداية</button>
   <h2>هدايا الدول</h2>
-  <p>كل دولة لها هدية بعملة واحدة. من يرسلها تدخل طائرة دولته، وكل هداياه بعدها تروح لها حتى يكتب اسم دولة ثانية.</p>
+  <p>كل دولة لها هدية بعملة واحدة. من يرسلها تدخل طائرة الدولة، وما تروح إلا لها. وبقية هدايا الداعم تروح للدولة اللي كتب اسمها، وإذا ما كتب اسم، فأول هدية دولة يرسلها تثبّت دولته.</p>
   <p>تيك توك يعرض هدايا مختلفة حسب البلد. إذا ما لقيت هدية عندك، غيّرها من هنا. وأي هدية بعملة واحدة تصل في بثك تنضاف للقائمة.</p>
   <label class="check" for="icons"><input type="checkbox" id="icons" checked>إظهار صورة الهدية تحت علم الدولة</label>
   <details><summary>اختيار هدية كل دولة</summary><div id="gifts"></div></details>
@@ -214,10 +222,15 @@ body.clean #gear{opacity:0}body.clean #gear:hover,body.clean #gear:focus-visible
   <label class="check" for="bots"><input type="checkbox" id="bots">مشاهدون وهميون</label>
   <label class="check" for="taps"><input type="checkbox" id="taps" checked>التشجيع بلمس الأعلام</label>
   <p>تتوقف التجربة تلقائياً عند الاتصال بالبث، فلا يُحسب إلا تشجيع المشاهدين.</p>
+  <h2>سجل الهدايا</h2>
+  <p id="came" role="status">لم يصل شيء بعد.</p>
+  <details><summary>آخر الهدايا، ولأي دولة راحت</summary><ul id="log"></ul>
+    <p>إذا هدية ما انحسبت صح، انسخ سجل تيك توك وأرسله لمن يصلح اللعبة. ما فيه أسماء.</p>
+    <button id="rawCopy" type="button">نسخ سجل تيك توك</button><p id="rawNote" role="status"></p><textarea id="rawText" readonly hidden rows="4"></textarea></details>
   <h2>قواعد السباق</h2>
   <label class="row" for="raceSeconds">مدة السباق<select id="raceSeconds"><option value="60">دقيقة</option><option value="120">دقيقتان</option><option value="180">3 دقائق</option><option value="300">5 دقائق</option></select></label>
   <label class="row" for="launch">ينطلق السباق<select id="launch"><option value="support">عند أول دعم</option><option value="off">بدون انتظار</option></select></label>
-  <label class="row" for="comment">نقاط التعليق<input id="comment" type="number" min="0" max="1000"></label>
+  <label class="row" for="comment">نقاط كتابة اسم الدولة<input id="comment" type="number" min="0" max="1000"></label>
   <label class="row" for="likesPerPoint">إعجابات لكل نقطة<input id="likesPerPoint" type="number" min="1" max="1000"></label>
   <label class="row" for="coin">نقاط كل عملة هدية<input id="coin" type="number" min="1" max="1000"></label>
   <label class="check" for="autoNext"><input type="checkbox" id="autoNext">سباق جديد تلقائياً</label>
@@ -225,12 +238,17 @@ body.clean #gear{opacity:0}body.clean #gear:hover,body.clean #gear:focus-visible
   <label class="check" for="engine"><input type="checkbox" id="engine" checked>صوت محركات الطائرات</label>
   <button id="soundTry" type="button">جرّب الصوت</button>
   <p id="soundNote" role="status"></p>
+  <label class="row" for="mixFx">صوت الطائرات واللعبة<input id="mixFx" data-mix="fx" type="range" min="0" max="100"></label>
+  <label class="row" for="mixSong">صوت الأغنية<input id="mixSong" data-mix="song" type="range" min="0" max="100"></label>
+  <label class="row" for="mixTalk">صوت المعلّق في التجربة<input id="mixTalk" data-mix="talk" type="range" min="0" max="100"></label>
+  <p>إذا كان صوتك ما ينسمع في البث، نزّل الطائرات والأغنية. صوتك الحقيقي يجي من مايك الجوال عن طريق تيك توك، وشريط المعلّق للتجربة فقط.</p>
+  <button id="talkTry" type="button">جرّب صوت المعلّق مع اللعبة</button>
   <h2>أغاني الدول</h2>
   <label class="check" for="songs"><input type="checkbox" id="songs" checked>أغنية الدولة المتقدمة</label>
-  <p>لتضع أغنيتك، اختر الدولة ثم ملف الصوت. تُحفظ الأغنية كاملة (إلى 7 دقائق) في جهازك فقط، وتشتغل لآخرها ثم تعيد ما دامت الدولة في الصدارة.</p>
+  <p>لتضع أغنيتك، اختر الدولة ثم ملف الصوت أو الفيديو، ونأخذ من الفيديو صوته فقط. تُحفظ الأغنية كاملة (إلى 7 دقائق) في جهازك فقط، وتشتغل لآخرها ثم تعيد ما دامت الدولة في الصدارة.</p>
   <label class="row" for="songOf">الدولة<select id="songOf"></select></label>
   <label class="row" for="songFrom">تبدأ من الثانية<input id="songFrom" type="number" min="0" max="600" value="0"></label>
-  <label for="songFile">ملف الأغنية<input id="songFile" type="file" accept="audio/*,.mp3,.m4a,.wav"></label>
+  <label for="songFile">ملف الأغنية (صوت أو فيديو)<input id="songFile" type="file"></label>
   <p id="songNote" role="status"></p>
   <button id="songDrop" type="button" hidden>احذف أغنيتي</button>
   <p>الأغاني المسجّلة لها حقوق، وقد يكتم تيك توك البث بسببها. استخدم ما تملك حق بثه.</p>

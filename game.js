@@ -1,9 +1,10 @@
 // The picture, sound and controls. The rules live in rules.js.
 import * as THREE from './assets/three.module.min.js';
-import { EulerLink } from './euler.js';
+import { EulerLink, raw, counted, recount } from './euler.js';
+import { streaks, resume } from './events.js';
 import { Trails, Arms, Drones, Fireworks, Rings, Sparks, burning, flames, follow, glowing } from './show.js';
 import { Songs } from './songs.js';
-import { LAST, LAUNCH, PODIUM, need, step, levelOf, ahead, COUNTRIES as ALL, SALUTE, DEFAULTS, MAX, Race, GIFTS, sameGift, findCountry, lineup } from './rules.js';
+import { LAST, LAUNCH, PODIUM, need, step, levelOf, ahead, COUNTRIES as ALL, SALUTE, DEFAULTS, MAX, Race, GIFTS, sameGift, findCountry, bare, lineup } from './rules.js';
 
 const $ = id => document.getElementById(id);
 const store = {
@@ -13,7 +14,7 @@ const store = {
 const COUNTRIES = ALL, starters = () => lineup(store.get('starters') ?? location.hash.slice(1).split('-')).map(c => ALL.indexOf(c));
 const LANE = 9.2, SPEED = 185, CALM = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const num = n => Math.round(n).toLocaleString('en-US');
-const short = n => n < 1e4 ? num(n) : n.toLocaleString('en-US', { notation: 'compact', maximumFractionDigits: n < 1e6 ? 1 : 2 });
+const short = n => n < 1e4 ? num(n) : n < 1e6 ? Math.floor(n / 100) / 10 + 'K' : Math.floor(n / 1e4) / 100 + 'M';      // never more than there is
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 const asset = path => globalThis.ASSETS?.[path] ?? path;   // the one-file build carries its assets inside
 const icon = c => el('img', { src: asset(`assets/flag_${c.id}.png`), alt: '' });
@@ -66,7 +67,45 @@ const keepWins = () => { COUNTRIES.forEach((c, i) => { wins[c.id] = race.wins[i]
 const xpNow = () => Object.fromEntries(COUNTRIES.map((c, i) => [c.id, race.xp[i]]));
 // what a rehearsal wins or loses is taken back when a real stream begins, also after the game was closed in between
 function rehearse() { rehearsed = true; if (!store.get('real')) store.set('real', { wins: { ...wins }, xp: xpNow() }); }
+// a race with points of a real stream is never wiped by a touch: only a rehearsal the host agrees to ends it
+let aired = '';
+function mayRehearse() {
+  if (!aired) return true;
+  if (!confirm('نقاط البث ما زالت في السباق، والتجربة تمسحها. تبدأ التجربة؟')) return false;
+  aired = '';
+  store.set('race', null);
+  race.forget();
+  return true;
+}
 let connected = false, bots = false, rehearsed = false;
+
+/* What arrived and where it went, for the panel: the host can see that nothing is lost. */
+const came = { comment: 0, like: 0, gift: 0 }, log = [];
+let where = null;
+function take(ev) {
+  where = [];
+  race.handle(ev);
+  came[ev.type] += ev.type === 'like' ? ev.count : ev.type === 'gift' ? Math.max(1, Math.round(ev.coins / (ev.price || ev.coins || 1))) : where.some(d => d.type === 'comment') ? 1 : 0;
+  const to = where.filter(d => d.type === 'gift').at(-1);
+  if (to) for (const l of log) if (!l.to && l.ev.user === ev.user) l.to = { ...to, points: l.points };       // their country is known now: what waited has gone to it
+  if (ev.type === 'gift') { log.unshift({ ev, to, points: Math.round(ev.coins * race.settings.coin) }); log.length = Math.min(log.length, 40); }
+  where = null;
+  if ($('panel').classList.contains('open')) showCame();
+}
+let cameSoon = 0;
+function showCame() {
+  cameSoon ||= setTimeout(() => {
+    cameSoon = 0;
+    $('came').textContent = `وصل: ${came.gift.toLocaleString('en')} هدية، ${came.comment.toLocaleString('en')} تعليق باسم دولة، ${came.like.toLocaleString('en')} إعجاب`;
+    $('log').replaceChildren(...log.map(({ ev, to }) => {
+      const known = allGifts().find(g => sameGift(g, ev)), n = Math.round(ev.coins / (ev.price || ev.coins || 1));
+      const line = el('li'), left = el('span', { textContent: `${known?.ar ?? ev.gift ?? 'هدية'}${n > 1 ? ' ×' + n : ''} من ` });
+      left.append(el('bdi', { textContent: ev.name }));
+      line.append(left, el('b', { textContent: to ? `${COUNTRIES[to.country].name} +${to.points.toLocaleString('en')}${to.banked ? ' (السباق القادم)' : ''}` : 'تنتظر اسم دولته' }));
+      return line;
+    }));
+  }, 300);
+}
 
 /* ---------- 3D scene: the course scrolls, the jets hold formation ---------- */
 const renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: true, powerPreference: 'high-performance' });
@@ -226,7 +265,7 @@ let flameMat, arms, shade, dyed;
 async function loadJets() {
   fetch(asset('assets/show.json')).then(r => r.json()).then(d => { show = d; }).catch(() => {});
   const [model, weapons, low] = await Promise.all(['f35', 'arms', 'f35_low'].map(async n => (await fetch(asset(`assets/${n}.json`))).json()));
-  dyed = new Trails(scene, 72);
+  dyed = new Trails(scene, 120);
   arms = new Arms(scene, weapons, sparks, dyed, (at, what) => what === 'light' ? rocket(at.x) : clack(at.x));
   const build = part => {
     const g = new THREE.BufferGeometry();
@@ -302,23 +341,34 @@ function dress(j, n) {                             // puts on what its level has
   const [near, far] = n >= 3 ? ROYAL : j.own;
   j.blaze.uniforms.near.value = near; j.blaze.uniforms.far.value = far;
 }
-// Smoke like a display team's: one stripe for each colour, left hanging in the air it flew through.
+// Smoke like a display team's, in the flag's colours. It leaves by the two small wings beside the nozzle and streams back, straight while
+// the flight is straight and bending with every turn, and the flame between them stays clear; in the winner's show it hangs in the air it flew through, so a loop is drawn in the sky.
+const WIND = 62;                                   // how fast the air takes it back
 const LIFT = 4;                                    // how much higher the two fly
 function stripes(j, root, moved, life, show) {
   const n = j.inks.length, from = j.puffs ??= [];
-  for (let k = 0; k < n; k++) {
-    const x = (k / (n - 1) - .5) * 6.4, mate = j.mates?.[0].visible && !j.off && (k === 0 ? j.mates[0] : k === n - 1 && j.mates[1]), fly = mate || root;      // the outer colours come from the two at its side, if it has them
-    // every colour leaves by the nozzle and opens out to its own line behind the aircraft
-    const at = v3.set(0, -.15, 7.3).multiplyScalar(fly.scale.x).applyQuaternion(fly.quaternion).add(fly.position);
-    const side = !mate ? back.set(x, -.35, 0).multiplyScalar(fly.scale.x).applyQuaternion(fly.quaternion) : show ? null : back.set(0, -LIFT * root.scale.x, 0);      // theirs sinks below them, so it never lies on an aircraft
+  j.reach = [-1, 1].map((wing, w) => { const far = show ? 1e9 : clear(j, wing), was = j.reach?.[w] ?? far; return far < was ? Math.max(far, was - moved * 3) : Math.min(far, was + moved * .6); });      // in quickly, out slowly
+  for (let k = 0; k < n * 2; k++) {
+    const wing = k < n ? -1 : 1, c = wing < 0 ? k : 2 * n - 1 - k, s = root.scale.x;           // the whole flag on each side, mirrored
+    const at = v3.set(wing * mix(3.1, 1.6, c / (n - 1)), 0, 6.8).multiplyScalar(s).applyQuaternion(root.quaternion).add(root.position);
     let r = from[k];
     if (r) r.at.z += moved;
-    if (!r || r.fly !== fly || r.band.closed || r.at.distanceTo(at) > 40) r = from[k] = { fly, at: new THREE.Vector3(), band: dyed.open(j.inks[k], life, 1, 1) };
+    if (!r || r.show !== show || r.band.closed || r.at.distanceTo(at) > 40) r = from[k] = { show, at: new THREE.Vector3(), band: dyed.open(j.inks[c], life, 1, 1) };
     r.at.copy(at);
     if (!r.band) { from[k] = null; continue; }
-    Object.assign(r.band, { life, wide: .95 * root.scale.x, soft: 1.6 * fly.scale.x, fan: mate && !show ? 5 * root.scale.x : 4.5 * fly.scale.x });       // joined to the tail, and as large as the aircraft is drawn now
-    dyed.feed(r.band, at, side);
+    Object.assign(r.band, { life, wide: 1.9 / n * s, soft: .5 * s, wind: show ? 0 : WIND, reach: show ? 1e9 : j.reach[wing < 0 ? 0 : 1] });
+    dyed.feed(r.band, at);
   }
+}
+// How far back the smoke of one wing may go: not onto an aircraft that flies behind it.
+function clear(j, wing) {
+  let far = 60 * j.root.scale.x + 12;
+  for (const i of race.active) {
+    const o = jets[i], back = o.seat.z - j.seat.z, a = j.root.scale.x, b = o.root.scale.x;
+    if (o === j || !o.root.visible || back < 1 || Math.abs(o.seat.x - j.seat.x - wing * 2.35 * a) > 1.2 * a + 5.2 * b) continue;
+    far = Math.min(far, Math.max(3 * a, back - 7.4 * a - 8.5 * b));
+  }
+  return far;
 }
 // How far to each side they may fly: only in its own share of the way to the aircraft beside it, so no two pairs ever mix.
 function room(j) {
@@ -376,13 +426,14 @@ function perks(dt, run, order, won, act) {
     const show = won && flying;
     if (n >= 3) j.blaze.uniforms.on.value = 1;
     mates(j, dt, many.includes(i) && !CALM && !(show && (act.part === 'salute' || act.part === 'show' && act.t > 12.2)), show, CALM || n < 2 || won && act.part === 'results');
-    if (n >= 1 && !CALM && !(show && act.part === 'salute' && act.t < 1.5)) stripes(j, j.root, show ? run : 62 * dt, show ? 2.4 : .68, show); else j.puffs = null;
+    if (n >= 1 && !CALM && !(show && act.part === 'salute' && act.t < 1.5)) { const hang = show && i === race.result?.winner; stripes(j, j.root, show ? run : WIND * dt, hang ? 2.4 : .68, hang); } else j.puffs = null;
   });
   dyed?.tick(dt, won && flying ? run : 62 * dt, camera);
 }
 
 /* ---------- what the race tells the screen ---------- */
 function onRace(kind, d) {
+  if (kind === 'cheer') where?.push(d);
   if (kind === 'cheer') {
     const j = jets[d.country], gift = d.type === 'gift';
     if (!j || !race.active.includes(d.country)) return;
@@ -395,7 +446,7 @@ function onRace(kind, d) {
       if (pairs) { j.armed = Math.min(3, (j.armed || 0) + pairs); j.charge = 0; }
     }
     j.cheered = true;
-    j.sum += d.points; j.gave ||= gift;                              // shown together a moment later: a storm of support must not slow the phone
+    j.sum += d.points; j.gave ||= gift; j.late = d.banked;                              // shown together a moment later: a storm of support must not slow the phone
     if (gift) {
       // every gift sets off a firework in the flag's colours above its aircraft
       const p = j.root.position, c = j.light[Math.floor(Math.random() * j.light.length)];
@@ -411,7 +462,7 @@ function onRace(kind, d) {
     if (clock - lastLead > 5 && clock - lastShout > 2.6) { lastLead = clock; announce(d.country, 'في الصدارة'); }
   }
   else if (kind === 'launch') showBanner(flag(d.country), el('bdi', { textContent: d.name || COUNTRIES[d.country].name }), d.name ? ' أطلق السباق' : ' أطلقت السباق');
-  else if (kind === 'phase') phase(d.phase);
+  else if (kind === 'phase') { phase(d.phase); if (aired) keep(); }
 }
 
 let pops = 0;
@@ -542,7 +593,15 @@ function tally() {
 }
 
 /* ---------- sound ---------- */
-let audio, hum, engine, engines;
+let audio, out, hum, engine, engines;       // out: where every sound but the songs goes
+// Three controls of the host's: the aircraft and the rest of the game, the leader's song, and the commentator of the rehearsal.
+const MIX = { fx: 50, song: 75, talk: 70 }, mixer = {};
+const mixed = k => store.get('mix.' + k, MIX[k]), power = k => k === 'talk' ? (mixed(k) / MIX.talk) ** 2 * .85 : (mixed(k) / 100) ** 2;       // the voice at its middle setting is as loud as one at a microphone
+function setMix(k, v) {
+  store.set('mix.' + k, v);
+  document.querySelectorAll(`[data-mix=${k}]`).forEach(r => { r.value = v; });
+  mixer[k]?.gain.setTargetAtTime(power(k), audio.currentTime, .05);
+}
 function wake() {
   if (!$('sound').checked) return;
   if (audio) { motors(); return; }
@@ -550,13 +609,26 @@ function wake() {
     audio = new (window.AudioContext ?? window.webkitAudioContext)();
     // the silent switch of an iPhone mutes a page's sounds unless it says it is playing media; the player in awake() says it on an older one
     if (navigator.audioSession) navigator.audioSession.type = 'playback';
+    // The host talks over the game: all it plays has room cut out of it where a voice is understood
+    for (const k in MIX) { mixer[k] = audio.createGain(); mixer[k].gain.value = power(k); }
+    out = mixer.fx;
+    const speech = audio.createBiquadFilter(), body = audio.createBiquadFilter();
+    speech.type = body.type = 'peaking';
+    speech.frequency.value = 2400; speech.Q.value = .55; speech.gain.value = -9;
+    body.frequency.value = 480; body.Q.value = .8; body.gain.value = -4;
+    mixer.fx.connect(speech); mixer.song.connect(speech);
+    speech.connect(body).connect(audio.destination);
+    songs.out = mixer.song;
+    const top = audio.createDynamicsCompressor();     // turned up, the voice gets fuller and does not crackle
+    Object.entries({ threshold: -6, knee: 4, ratio: 12, attack: .002, release: .12 }).forEach(([k, v]) => { top[k].value = v; });
+    mixer.talk.connect(top).connect(audio.destination);
     hum = audio.createGain();
     hum.gain.value = 0;
     engines = audio.createDynamicsCompressor();     // several going by at once stay below the song
     Object.entries({ threshold: -16, knee: 6, ratio: 8, attack: .01, release: .3 }).forEach(([k, v]) => { engines[k].value = v; });
     const level = audio.createGain();
     level.gain.value = .6;                           // a browser's compressor also makes everything louder
-    engines.connect(level).connect(audio.destination);
+    engines.connect(level).connect(out);
     hum.connect(engines);
     motors();
   } catch { audio = null; }
@@ -591,26 +663,26 @@ function boom(vol) {                                 // a shell going off: a bur
   s.buffer = noise(); s.playbackRate.value = .5 + Math.random() * .4;
   f.type = 'lowpass'; f.frequency.value = 700 + Math.random() * 900;
   g.gain.value = vol * .55;
-  s.connect(f).connect(g).connect(audio.destination);
+  s.connect(f).connect(g).connect(out);
   s.start();
 }
 const noise = () => noise.made ??= (() => { const b = audio.createBuffer(1, audio.sampleRate, audio.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 5; return b; })();
 const hiss = () => hiss.made ??= (() => { const b = audio.createBuffer(1, audio.sampleRate * 2, audio.sampleRate), d = b.getChannelData(0); let low = 0; for (let i = 0; i < d.length; i++) { low += (Math.random() * 2 - 1 - low) * .35; d[i] = low * 1.6; } return b; })();      // two seconds of even, soft noise
 const loud = () => audio?.state === 'running' && $('sound').checked && $('engine').checked;
-const pan = x => { const p = audio.createStereoPanner(); p.pan.value = Math.max(-.6, Math.min(.6, x / 40)); p.connect(audio.destination); return p; };
+const pan = x => { const p = audio.createStereoPanner(); p.pan.value = Math.max(-.6, Math.min(.6, x / 40)); p.connect(out); return p; };
 function clack(x) {                                 // a missile let go: the latch, and the rail ringing
   if (!loud()) return;
-  const t = audio.currentTime, out = pan(x), s = audio.createBufferSource(), f = audio.createBiquadFilter(), g = audio.createGain(), o = audio.createOscillator(), og = audio.createGain();
+  const t = audio.currentTime, side = pan(x), s = audio.createBufferSource(), f = audio.createBiquadFilter(), g = audio.createGain(), o = audio.createOscillator(), og = audio.createGain();
   s.buffer = noise(); s.playbackRate.value = 2.4; f.type = 'bandpass'; f.frequency.value = 2100; f.Q.value = 2.5;
   g.gain.setValueAtTime(.3, t); g.gain.exponentialRampToValueAtTime(.001, t + .09);
-  s.connect(f).connect(g).connect(out); s.start(t); s.stop(t + .12);
+  s.connect(f).connect(g).connect(side); s.start(t); s.stop(t + .12);
   o.type = 'triangle'; o.frequency.setValueAtTime(190, t); o.frequency.exponentialRampToValueAtTime(70, t + .16);
   og.gain.setValueAtTime(.22, t); og.gain.exponentialRampToValueAtTime(.001, t + .2);
-  o.connect(og).connect(out); o.start(t); o.stop(t + .22);
+  o.connect(og).connect(side); o.start(t); o.stop(t + .22);
 }
 function rocket(x) {                                // a motor lighting: a crack, a deep thump, then a roar that tears away ahead and falls in pitch
   if (!loud()) return;
-  const t = audio.currentTime, out = pan(x), part = (buffer, rate, type, q) => { const s = audio.createBufferSource(), f = audio.createBiquadFilter(), g = audio.createGain(); s.buffer = buffer; s.playbackRate.setValueAtTime(rate, t); f.type = type; f.Q.value = q; s.connect(f).connect(g).connect(out); return { s, f, g }; };
+  const t = audio.currentTime, side = pan(x), part = (buffer, rate, type, q) => { const s = audio.createBufferSource(), f = audio.createBiquadFilter(), g = audio.createGain(); s.buffer = buffer; s.playbackRate.setValueAtTime(rate, t); f.type = type; f.Q.value = q; s.connect(f).connect(g).connect(side); return { s, f, g }; };
   const crack = part(noise(), 3, 'highpass', .7), roar = part(hiss(), 1.25, 'bandpass', .9), air = part(hiss(), 1.6, 'highpass', .5), thump = audio.createOscillator(), tg = audio.createGain();
   crack.f.frequency.value = 2600; crack.g.gain.setValueAtTime(.5, t); crack.g.gain.exponentialRampToValueAtTime(.001, t + .07);
   roar.f.frequency.setValueAtTime(2400, t); roar.f.frequency.exponentialRampToValueAtTime(900, t + .45); roar.f.frequency.exponentialRampToValueAtTime(210, t + 1.9);
@@ -619,7 +691,7 @@ function rocket(x) {                                // a motor lighting: a crack
   air.f.frequency.setValueAtTime(4200, t); air.g.gain.setValueAtTime(.001, t); air.g.gain.exponentialRampToValueAtTime(.2, t + .04); air.g.gain.exponentialRampToValueAtTime(.001, t + 1.1);
   thump.type = 'sine'; thump.frequency.setValueAtTime(130, t); thump.frequency.exponentialRampToValueAtTime(42, t + .5);
   tg.gain.setValueAtTime(.001, t); tg.gain.exponentialRampToValueAtTime(.7, t + .02); tg.gain.exponentialRampToValueAtTime(.001, t + .6);
-  thump.connect(tg).connect(out);
+  thump.connect(tg).connect(side);
   crack.s.start(t); crack.s.stop(t + .1); roar.s.start(t, Math.random() * .5); roar.s.stop(t + 1.98); air.s.start(t, Math.random() * .5); air.s.stop(t + 1.15); thump.start(t); thump.stop(t + .65);
 }
 function flyBy(vol, x = 0) {                        // an aircraft tearing past, heard from its side of the picture
@@ -637,7 +709,7 @@ function beep(hz, len, delay = 0, vol = .12) {
   const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + delay;
   o.frequency.value = hz; o.type = 'triangle';
   g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + len);
-  o.connect(g).connect(audio.destination);
+  o.connect(g).connect(out);
   o.start(t); o.stop(t + len);
 }
 
@@ -670,8 +742,8 @@ function frameCrew(dt) {
   const full = Math.max(0, Math.min(1, crew - 8)), wide = (1 + .12 * full) * FAR, edge = crew * LANE / 2 + 6;   // a full line-up needs room beside the route on the left
   CLOSER = Math.max(.62, Math.min(1, (crew + 3) / 13));
   EYE.set(-4 * full, 158 * CLOSER * wide, 128 * CLOSER * wide); LOOK.set(-4 * full, 0, 0);   // the front row stays below the boards
-  // how far ahead there is room: a leader's nose just below the flags, whatever the height of the screen
-  if (clock > measured || !H) { measured = clock + 1; under = H ? ($('slot').getBoundingClientRect().bottom - $('stage').getBoundingClientRect().top) / H : .16; }
+  // how far ahead there is room: a leader's nose just below the line of news, whatever the height of the screen
+  if (clock > measured || !H) { measured = clock + 1; under = H ? ($('slot').getBoundingClientRect().bottom - $('stage').getBoundingClientRect().top + W * .072) / H : .16; }
   const up = Math.atan((1 - 2 * (under + .02 - .055)) * Math.tan(camera.fov * Math.PI / 360)), nose = EYE.z - (EYE.y - 20) / Math.tan(Math.max(.3, Math.atan2(EYE.y, EYE.z) - up));
   FRONT = Math.max(-170, Math.min(-40, (nose + 7) / CLOSER));
   for (const m of posts) m.position.x = m.side * edge;
@@ -970,7 +1042,7 @@ function frame(real) {
     ringed(j);
     reload(j);
     if (won) { j.sum = 0; j.gave = false; }
-    if (j.sum && clock > j.popAt + (race.active.length > 6 ? .9 : .4)) { pop(j, '+' + short(j.sum), j.gave); j.sum = 0; j.gave = false; j.popAt = clock; }
+    if (j.sum && clock > j.popAt + (race.active.length > 6 ? .9 : .4)) { pop(j, (race.phase === 'finish' && j.late ? 'السباق القادم ' : '') + '\u2066+' + short(j.sum) + '\u2069', j.gave); j.sum = 0; j.gave = false; j.popAt = clock; }
     if (place) j.armed = j.charge = 0;                                 // it lost the lead: its missiles stay on the wing, and its count starts again
     if (j.armed && race.phase === 'race' && j.z < 70) { if (!(shot ? shot.j === j && shot.near < .55 && shot.t < 2 : place === 0 && !j.move && inView(j)) && launch(j)) j.armed--; else if (j.move && j.move.t > j.move.secs - .1) j.move = null; }
     const high = (slot % 2) * 4 + grown * 4;                          // a higher one looks further ahead: drawn that much back
@@ -1073,7 +1145,8 @@ function frame(real) {
     $('pad').style.setProperty('--n', race.active.length);
     $('pad').replaceChildren(...race.active.map(i => totals[i].parentNode));
   }
-  for (const i of race.active) { const t = short(race.points[i]); if (totals[i].textContent !== t) totals[i].textContent = t; }
+  const early = race.phase === 'wait' || race.phase === 'countdown';          // what waits for the start is seen at once
+  for (const i of race.active) { const t = short(early ? race.bank[i] : race.points[i]); if (totals[i].textContent !== t) totals[i].textContent = t; }
   order.forEach((i, at) => {                         // the column in order of rank
     const row = totals[i].parentNode;
     if (row.dataset.at !== String(at)) { row.dataset.at = at; row.style.setProperty('--at', at); }
@@ -1090,11 +1163,11 @@ function frame(real) {
     }
   }
   const running = race.phase === 'countdown' || race.phase === 'race' || race.phase === 'finish';
-  const room = race.phase === 'wait' || ((race.phase === 'countdown' || race.phase === 'race') && race.active.length < MAX);
-  $('call').style.visibility = room && $('banner').hidden ? '' : 'hidden';         // its place stays, so the flags never move; news uses it for a moment
-  $('ways').hidden = race.phase !== 'wait';
-  if ($('call').hidden === (running || room)) $('call').hidden = !(running || room);
-  if (room) invite();
+  $('call').hidden = !(running || race.phase === 'wait');             // it stays the whole race and leaves with the win; news has its own line below it
+  const waiting = race.phase === 'wait';
+  $('ways').hidden = !waiting;
+  $('ways').style.visibility = $('banner').hidden ? '' : 'hidden';
+  if (waiting) invite();
   hud();
   // whoever leads is heard: their song during the race, and the winner's until the next one
   const singer = !$('sound').checked || !$('songs').checked ? -1 : won ? star : racing && top > 0 ? order[0] : -1;
@@ -1163,9 +1236,9 @@ $('songFile').addEventListener('change', async e => {
   const [file] = e.target.files, id = songOf.value;
   if (!file) return;
   wake();
-  songNote('جاري الحفظ');
-  try { await songs.keep(id, file, +$('songFrom').value, audio ?? new OfflineAudioContext(1, 1, 24000)) ? songNote() : songNote(`أغنيتك: ${file.name}. تعمل حتى تغلق اللعبة، لأن المتصفح لا يسمح بالحفظ.`); }
-  catch { songNote('تعذّر فتح هذا الملف. اختر ملف صوت مثل MP3 أو M4A.'); }
+  songNote('جاري الحفظ…');
+  try { await songs.keep(id, file, +$('songFrom').value, audio, done => songNote(`جاري أخذ الصوت من الملف… ${done}%. خل اللعبة مفتوحة.`)) ? songNote() : songNote(`أغنيتك: ${file.name}. تعمل حتى تغلق اللعبة، لأن المتصفح لا يسمح بالحفظ.`); }
+  catch (e) { songNote(e?.message === 'silent' ? 'ما لقينا صوتاً تقدر اللعبة تقرأه في هذا الفيديو. جرّب فيديو ثاني، أو ملف صوت مثل MP3.' : 'تعذّر فتح هذا الملف. إذا كان الجوال نفسه يشغّله، أغلق اللعبة وافتحها وحاول مرة ثانية.'); }
   e.target.value = '';
 });
 $('songDrop').addEventListener('click', async () => { await songs.drop(songOf.value).catch(() => {}); songNote(); });
@@ -1230,7 +1303,7 @@ const totals = COUNTRIES.map((c, i) => {
 });
 giftsChanged();
 function tap(i) {
-  if (connected || !race.active.includes(i) || !$('taps').checked) return;                     // on air, only the audience moves the jets
+  if (connected || aired || !race.active.includes(i) || !$('taps').checked) return;                     // on air, only the audience moves the jets
   wake();
   rehearse();
   race.add(i, 5, { type: 'tap', name: '' });
@@ -1242,26 +1315,66 @@ function view() {
 $('guest').addEventListener('submit', e => {
   e.preventDefault();
   const user = 'guest', name = 'ضيف التجربة', text = $('guestText').value.trim(), what = e.submitter?.value ?? 'comment';
-  if (connected || !text) return;
+  if (connected || !text || !mayRehearse()) return;
   if (race.phase === 'lobby') race.start();
   const c = findCountry(text, COUNTRIES);
   if (c < 0) { $('guestNote').textContent = 'لم أجد هذه الدولة في اللعبة.'; return; }
+  if (what === 'comment' && !bare(text, COUNTRIES[c])) { $('guestNote').textContent = 'هذا التعليق ما ينحسب. ينحسب اسم الدولة إذا انكتب لحاله.'; return; }
   rehearse();
   $('guestNote').textContent = '';
-  if (what === 'own') race.handle({ type: 'gift', user: user + c, name, coins: 1, id: race.gifts[c].id });      // no name written: the gift alone brings the country in
-  else race.handle({ type: 'comment', user, name, text });
-  if (what === 'likes') race.handle({ type: 'like', user, name, count: 100 });
-  if (what === 'gift') race.handle({ type: 'gift', user, name, coins: 10 });
+  if (what === 'own') take({ type: 'gift', user, name, coins: 1, id: race.gifts[c].id });      // no name written: the gift alone says which country, and brings it in
+  else take({ type: 'comment', user, name, text: COUNTRIES[c].name });
+  if (what === 'likes') take({ type: 'like', user, name, count: 100 });
+  if (what === 'gift') take({ type: 'gift', user, name, coins: 10 });
   $('panel').classList.remove('open');
 });
-$('bots').addEventListener('change', e => { bots = e.target.checked; view(); });
-$('go').addEventListener('click', () => { wake(); $('panel').classList.remove('open'); if (race.phase === 'lobby' || race.phase === 'wait') race.start(true); else race.stop();
+$('bots').addEventListener('change', e => { bots = e.target.checked &&= !connected && mayRehearse(); view(); });
+$('go').addEventListener('click', () => { wake(); $('panel').classList.remove('open'); if (race.phase === 'lobby' || race.phase === 'wait') race.start(true); else race.stop(!!aired);
   awake();
 });
 $('sound').addEventListener('change', wake);
 $('soundTry').addEventListener('click', trySound);
+document.querySelectorAll('[data-mix]').forEach(r => { r.value = mixed(r.dataset.mix); r.addEventListener('input', () => setMix(r.dataset.mix, +r.value)); });
+/* A rehearsal of talking over the game: pretend viewers, the leader's song, and a recorded commentator in the host's place, over and over until it is stopped. */
+let talk = null;
+function hush() {
+  if (!talk) return;
+  try { talk.src?.stop(); } catch { /* not started yet */ }
+  clearTimeout(talk.timer);
+  if (talk.bots) $('bots').checked = bots = false;
+  talk = null;
+  $('talkBar').hidden = true;
+  view();
+}
+async function rehearseTalk() {
+  if (connected || talk) return;
+  if (!$('sound').checked) { $('soundNote').textContent = 'الصوت مقفل. فعّل «الصوت» أولاً.'; return; }
+  if (!mayRehearse()) return;
+  wake(); awake();
+  const mine = talk = { bots: !bots };
+  $('bots').checked = bots = true;
+  $('talkBar').hidden = false;
+  $('panel').classList.remove('open');
+  rehearse();
+  if (race.phase === 'lobby' || race.phase === 'wait') race.start(true);
+  view();
+  try {
+    const voice = rehearseTalk.voice ??= await audio.decodeAudioData(await (await fetch(asset('assets/talk.mp3'))).arrayBuffer());
+    const say = () => {
+      if (talk !== mine) return;
+      mine.src = audio.createBufferSource();
+      mine.src.buffer = voice;
+      mine.src.connect(mixer.talk);
+      mine.src.onended = () => { mine.timer = setTimeout(say, 2500); };
+      mine.src.start();
+    };
+    mine.timer = setTimeout(say, 2500);
+  } catch { hush(); $('soundNote').textContent = 'لم يصل صوت المعلّق. تأكد من الإنترنت ثم حاول مرة ثانية.'; }
+}
+$('talkTry').addEventListener('click', rehearseTalk);
+$('talkStop').addEventListener('click', hush);
 for (const t of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(t, () => { wake(); awake(); });   // a race started by a viewer has sound once the host has touched the screen
-$('gear').addEventListener('click', () => { document.body.classList.remove('clean'); $('panel').classList.toggle('open'); });
+$('gear').addEventListener('click', () => { document.body.classList.remove('clean'); if ($('panel').classList.toggle('open')) showCame(); });
 $('close').addEventListener('click', () => $('panel').classList.remove('open'));
 $('clean').addEventListener('click', () => {
   document.body.classList.add('clean');
@@ -1322,9 +1435,9 @@ setInterval(() => {
   const r = Math.random(), fresh = race.active.length < MAX && Math.random() < .04, k = Math.floor(Math.random() * 4);
   const country = fresh ? Math.floor(Math.random() * COUNTRIES.length) : race.active[Math.floor(Math.random() * race.active.length)];
   const v = { user: `bot${country}-${k}`, name: 'مشاهد ' + (country * 4 + k + 1), country };
-  race.handle({ ...v, type: 'comment', text: COUNTRIES[v.country].name });
-  if (r < .45) race.handle({ ...v, type: 'like', count: 5 + Math.floor(Math.random() * 40) });
-  else if (r < .58) race.handle({ ...v, type: 'gift', coins: [1, 1, 5, 10, 30, 100][Math.floor(Math.random() * 6)] });
+  take({ ...v, type: 'comment', text: COUNTRIES[v.country].name });
+  if (r < .45) take({ ...v, type: 'like', count: 5 + Math.floor(Math.random() * 40) });
+  else if (r < .58) take({ ...v, type: 'gift', coins: [1, 1, 5, 10, 30, 100][Math.floor(Math.random() * 6)] });
 }, 420);
 
 /* ---------- link to the stream: through server.js on a computer, directly on a phone ---------- */
@@ -1337,11 +1450,16 @@ function status({ state, user, message }) {
   const before = connected;
   connected = state === 'connected' || (connected && (state === 'retrying' || state === 'connecting'));
   if (connected && !before) { trial = 0; $('trial').value = '0';                      // on air: the pretend audience and its points go
+    hush();
     $('bots').checked = bots = false;
     if (rehearsed) { rehearsed = false; race.forget(); }
+    came.comment = came.like = came.gift = log.length = 0;
     const real = store.get('real');
     if (real) { setRecord(real.wins, real.xp ?? {}); store.set('real', null); keepWins(); tally(); }
-    race.recall(store.get('viewers', []));         // whoever named a country in an earlier broadcast need not do it again
+    const who = String(user || $('user').value || '?').toLowerCase();
+    if (aired && aired !== who) race.forget();     // another account: another audience
+    aired = who;
+    race.recall(store.get('viewers', []), recent(store.get('viewersAt', 0)));         // whoever named a country in an earlier broadcast need not do it again
   }
   view();
 }
@@ -1363,19 +1481,43 @@ $('leave').addEventListener('click', () => {
   status({ state: 'idle' });
 });
 const local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
-const live = ev => { learn(ev); race.handle(ev); };
+const live = ev => { take(ev); learn(ev); };
+const recent = at => Date.now() - at < 600e3;
 let kept = '';
-setInterval(() => {                                // the viewers' countries stay in this device, the latest 3000
-  if (!connected) return;
+function keep() {                                  // the race and its viewers' countries (the latest 3000) stay in this device: the phone may close the page at any moment
+  if (!aired) return;
   const now = race.choices().slice(-3000), text = JSON.stringify(now);
+  store.set('race', { at: Date.now(), who: aired, on: connected, race: race.save(), streaks: streaks(), counted: counted() });
+  store.set('viewersAt', Date.now());
   if (text !== kept) { kept = text; store.set('viewers', now); }
-}, 5000);
+}
+setInterval(() => { if (connected) keep(); }, 2000);
+addEventListener('pagehide', () => { if (connected) keep(); });
+document.addEventListener('visibilitychange', () => { if (connected && document.hidden) keep(); });
+/** The page was closed in the middle of a broadcast: the race goes on from where it was, and the link is opened again. */
+function restore() {
+  const d = store.get('race');
+  if (!d || !recent(d.at) || !race.load(d.race)) return false;
+  aired = d.who;
+  resume(d.streaks); recount(d.counted);
+  race.recall(store.get('viewers', []), true);
+  if (d.on && !local && $('key').value && $('user').value) direct();
+  return true;
+}
 let keptXp = JSON.stringify(xpNow());
 const keepLevels = () => { const t = JSON.stringify(xpNow()); if (t !== keptXp) { keptXp = t; keepWins(); } };
 setInterval(keepLevels, 3000);                     // the phone may close the game at any moment: no point is lost
 addEventListener('pagehide', keepLevels);
 document.addEventListener('visibilitychange', keepLevels);
 const euler = new EulerLink(live, status);
+addEventListener('online', () => euler.wake());
+document.addEventListener('visibilitychange', () => { if (!document.hidden) euler.wake(8000); });
+$('rawCopy').addEventListener('click', async () => {
+  const text = raw.join('\n');
+  if (!text) { $('rawNote').textContent = 'لم تصل هدايا من البث بعد.'; return; }
+  try { await navigator.clipboard.writeText(text); $('rawNote').textContent = 'انتسخ. الصقه في المحادثة.'; }
+  catch { $('rawText').hidden = false; $('rawText').value = text; $('rawText').select(); $('rawNote').textContent = 'انسخ النص من المربع.'; }
+});
 function direct() {
   const user = $('user').value.trim().replace(/^.*tiktok\.com\//, '').replace(/^@/, '').replace(/[/?].*$/, ''), key = $('key').value.trim();
   if (!/^[\w.]{2,30}$/.test(user)) return complain('اكتب اسم المستخدم بالإنجليزية كما يظهر في حسابك.');
@@ -1397,7 +1539,7 @@ tally(); view();
 loadJets().then(() => {
   $('wait').hidden = true;
   ready = [...['count1', 'count2', 'count3', 'nobody', 'dcomma', ...[...'0123456789'].map(d => 'd' + d), ...COUNTRIES.map(c => c.id)].map(n => `gold_${n}`), 'ui_trophy', 'ui_rank0', 'ui_rank1', 'ui_rank2', 'ui_rank3', 'ui_rank4', 'ui_medal1', 'ui_medal2', 'ui_medal3'].map(n => el('img', { src: asset(`assets/${n}.webp`) }));
-  if (settings.launch === 'off') phase('lobby'); else race.start();   // lined up and waiting for the first support
+  if (restore()) { /* on from where it was */ } else if (settings.launch === 'off') phase('lobby'); else race.start();   // lined up and waiting for the first support
   let last = performance.now();
   const loop = now => { requestAnimationFrame(loop); const s = (now - last) / 1000; last = now; frame(s); };
   requestAnimationFrame(loop);
