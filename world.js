@@ -60,7 +60,6 @@ export const WORLD = [
   { id: 'liechtenstein', name: 'ليختنشتاين', words: ['ليختنشتاين', 'liechtenstein'], flag: '🇱🇮', colors: ['#002b7f', '#cd1126', '#002b7f'] },
   { id: 'sanmarino', name: 'سان مارينو', words: ['سان مارينو', 'san marino'], flag: '🇸🇲', colors: ['#ffffff', '#19b6ef', '#ffffff'] },
   { id: 'vatican', name: 'الفاتيكان', words: ['الفاتيكان', 'فاتيكان', 'vatican', 'vatican city'], flag: '🇻🇦', colors: ['#fedf00', '#ffffff', '#fedf00'] },
-  { id: 'israel', name: 'إسرائيل', words: ['إسرائيل', 'اسرائيلي', 'israel'], flag: '🇮🇱', colors: ['#ffffff', '#0038b8', '#ffffff'] },
   { id: 'georgia', name: 'جورجيا', words: ['جورجيا', 'جورجي', 'georgia'], flag: '🇬🇪', colors: ['#ffffff', '#ff0000', '#ffffff'] },
   { id: 'armenia', name: 'أرمينيا', words: ['أرمينيا', 'ارميني', 'armenia'], flag: '🇦🇲', colors: ['#d90012', '#0033a0', '#f2a800'] },
   { id: 'azerbaijan', name: 'أذربيجان', words: ['أذربيجان', 'اذربيجاني', 'اذربيجان', 'azerbaijan'], flag: '🇦🇿', colors: ['#00b9e4', '#ed2939', '#3f9c35'] },
