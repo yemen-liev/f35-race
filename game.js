@@ -1403,6 +1403,12 @@ $('talkStop').addEventListener('click', hush);
 for (const t of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(t, () => { wake(); awake(); });   // a race started by a viewer has sound once the host has touched the screen
 $('gear').addEventListener('click', () => { document.body.classList.remove('clean'); if ($('panel').classList.toggle('open')) showCame(); });
 $('close').addEventListener('click', () => $('panel').classList.remove('open'));
+// The folders of the panel: opening one closes the last, and its top stays in view.
+for (const f of document.querySelectorAll('.fold')) f.addEventListener('toggle', () => {
+  if (!f.open) return;
+  document.querySelectorAll('.fold[open]').forEach(o => { if (o !== f) o.open = false; });
+  $('panel').scrollTop += f.getBoundingClientRect().top - $('panel').getBoundingClientRect().top - 12;
+});
 $('clean').addEventListener('click', () => {
   document.body.classList.add('clean');
   $('panel').classList.remove('open');
@@ -1558,7 +1564,7 @@ if (local) {
   es.onerror = () => complain(STOPPED);
   es.addEventListener('live', e => live(JSON.parse(e.data)));
 } else if (window.claude) { $('link').hidden = true; $('nolink').hidden = false; } // previews cannot open connections
-else { $('keyRow').hidden = $('keyHelp').hidden = false; $('key').value = store.get('key', ''); }
+else { $('keyRow').hidden = false; $('key').value = store.get('key', ''); $('keyHelp').hidden = !!$('key').value; }
 
 /* ---------- start ---------- */
 let ready;   // pictures first shown at the start and the win, fetched early so a weak network cannot spoil them

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>سباق الدول المباشر</title>
-<meta name="claude:search" content="Live air race game in Arabic for a TikTok LIVE stream. Up to ten F-35 jets painted as national flags, chosen from 22 countries, race over a desert course in 3D, and viewers push their country ahead with comments, likes and gifts. A phone-shaped screen shows the race, points, timer and winner, beside a control panel for the host. Also called a country battle or flag race.">
+<meta name="claude:search" content="Live air race game in Arabic for a TikTok LIVE stream. Up to ten F-35 jets painted as national flags, from any country of the world, race over a desert course in 3D, and viewers push their country ahead with comments, likes and gifts. A phone-shaped screen shows the race, points, timer and winner, beside a control panel for the host. Also called a country battle or flag race.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -127,14 +127,25 @@ button{font:inherit;color:inherit;cursor:pointer;border:0}
 #keep{display:grid;justify-items:center;gap:2.4cqw}#keep[hidden]{display:none}#keep progress{width:62cqw;height:2.6cqw;accent-color:var(--red)}#keep small{font-size:3.4cqw}#keep button{font-size:3.6cqw;margin:2cqw 0 0}
 /* host panel */
 aside{width:340px;height:100%;overflow-y:auto;background:var(--paper);padding:20px 20px 32px}
-aside h1{font-size:34px;margin:0 0 4px}
-aside h2{font-size:18px;margin:26px 0 8px;padding-top:16px;border-top:2px solid var(--line)}
+aside header{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+aside h1{font-size:30px;margin:0}
+#clean{background:var(--ink);color:#fff;font-size:18px;min-height:52px;margin:4px 0 18px}
+/* everything else is folded away, one open at a time */
+.fold{border:2px solid var(--line);border-radius:12px;background:#fffdf8;margin-bottom:8px;scroll-margin-top:12px}
+.fold summary{display:flex;align-items:center;gap:8px;min-height:50px;padding:5px 14px 0;font-size:17px;cursor:pointer;list-style:none}
+.fold summary::-webkit-details-marker{display:none}
+.fold summary::after{content:'';width:9px;height:9px;margin:-6px auto 0 0;margin-inline:auto 4px;border:solid var(--red);border-width:0 3px 3px 0;transform:rotate(45deg)}
+.fold[open] summary::after{transform:translateY(5px) rotate(225deg)}
+.fold[open] summary{border-bottom:2px solid var(--line)}
+.fold>div{padding:14px 14px 6px}
+#picked{font-size:14px;opacity:.7}
 aside p{margin:0 0 10px;font-size:15px}
 label{display:grid;gap:4px;font-size:15px;margin-bottom:12px}
 #log{list-style:none;margin:0;padding:0;font-size:15px}#log li{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid #0002}#log span{min-width:0;overflow-wrap:anywhere}#log b{flex:none}
 label.row{grid-template-columns:minmax(0,1fr) 150px;align-items:center}
 label.check{grid-template-columns:24px 1fr;align-items:center;min-height:44px;margin:0}
 input,select{font:700 16px Tajawal,sans-serif;color:var(--ink);background:#fff;border:2px solid var(--line);border-radius:8px;min-height:44px;padding:4px 10px;width:100%}
+input[type=range]{accent-color:var(--red)}
 input[type=checkbox]{width:22px;min-height:22px;accent-color:var(--red)}
 aside button{background:#f3dcb9;border-radius:8px;min-height:46px;padding:6px 16px 2px;width:100%;margin-bottom:8px}
 aside button.main{background:var(--red);color:#fff;font-size:19px}
@@ -151,7 +162,7 @@ button:disabled{opacity:.5;cursor:default}
 #tally{list-style:none;margin:0;padding:0;columns:2;font-size:15px}
 #tally li{display:flex;gap:8px;align-items:center;padding:3px 0;break-inside:avoid}
 #tally img{width:27px}#tally b{margin-inline-start:auto}
-#close{display:none}
+#close{display:none;width:auto;margin:0}
 /* a phone held upright: the picture is the whole screen */
 @media(max-width:760px) and (max-aspect-ratio:3/4){#stage{width:100vw;height:100dvh;aspect-ratio:auto}}
 @media(max-width:760px){body{grid-template-columns:minmax(0,1fr)}aside{position:fixed;inset:auto 0 0;width:auto;height:auto;max-height:78%;border-radius:18px 18px 0 0;box-shadow:0 -6px 0 #2a150933;z-index:5}aside:not(.open){display:none}#close{display:block}}
@@ -194,50 +205,43 @@ body.clean #gear{opacity:0}body.clean #gear:hover,body.clean #gear:focus-visible
   </div>
 </main>
 <aside id="panel" aria-label="لوحة المذيع">
-  <h1 class="big">لوحة المذيع</h1>
-  <button id="go" class="main" type="button">ابدأ السباق</button>
-  <button id="close" type="button">إغلاق اللوحة</button>
-  <h2>الربط ببث تيك توك</h2>
+  <header><h1 class="big">الإعدادات</h1><button id="close" type="button">إغلاق</button></header>
   <div id="link">
     <p id="status">غير متصل</p>
     <p id="ready">✗ المس الشاشة مرة ليعمل الصوت وتبقى الشاشة شغالة</p>
     <form id="join"><label for="user">اسم حسابك في تيك توك<input id="user" dir="ltr" autocomplete="off" spellcheck="false" placeholder="username"></label>
     <label for="key" id="keyRow" hidden>مفتاح Euler Stream<input id="key" type="password" dir="ltr" autocomplete="off" spellcheck="false"></label>
     <p id="keyHelp" hidden>احصل على مفتاح مجاني من <a href="https://www.eulerstream.com" target="_blank" rel="noopener">eulerstream.com</a>. يُحفظ في جهازك فقط. اتصل قبل مشاركة الشاشة حتى لا يظهر شيء من هذه اللوحة.</p>
-    <button id="connect">اتصل بالبث</button></form>
+    <button id="connect" class="main">اتصل بالبث</button></form>
     <button id="leave" type="button" hidden>قطع الاتصال</button>
   </div>
   <p id="nolink" hidden>هذه نسخة للتجربة، ولا يمكنها قراءة تعليقات البث. للبث الحقيقي افتح اللعبة من رابطها في Safari.</p>
-  <h2>طائرات البداية <span id="picked"></span></h2>
-  <p>يبدأ أول سباق بهذه الطائرات. وأي مشاهد يكتب اسم دولته لحاله، بدون كلام معه، تدخل طائرتها وتبقى في السباقات التالية، حتى 10 طائرات. يكتبه مرة واحدة، وبعدها إعجاباته وهداياه لدولته. وكل مرة يكتب اسمها لحاله تنحسب نقاط، وأي كلام ثاني ما ينحسب. وإذا اكتمل العدد وجاءت دولة جديدة، تنسحب الدولة التي ليس لها داعمون وتدخل الجديدة مكانها.</p>
-  <label for="teamSeek">كل دول العالم موجودة. ابحث عن دولة<input id="teamSeek" type="search" autocomplete="off" placeholder="البرازيل"></label>
-  <div id="teams"></div>
-  <button id="apply" type="button" disabled>اعتمد طائرات البداية</button>
-  <h2>هدايا الدول</h2>
-  <p>22 دولة لكل واحدة منها هدية بعملة واحدة، وبقية دول العالم تدخل بكتابة اسمها أو علمها. وتقدر تعطي أي دولة هدية من هنا. من يرسل هدية الدولة تدخل طائرة الدولة، وما تروح إلا لها. وبقية هدايا الداعم تروح للدولة اللي كتب اسمها، وإذا ما كتب اسم، فأول هدية دولة يرسلها تثبّت دولته.</p>
-  <p>تيك توك يعرض هدايا مختلفة حسب البلد. إذا ما لقيت هدية عندك، غيّرها من هنا. وأي هدية بعملة واحدة تصل في بثك تنضاف للقائمة.</p>
-  <label class="check" for="icons"><input type="checkbox" id="icons" checked>إظهار صورة الهدية تحت علم الدولة</label>
-  <details id="giftBox"><summary>اختيار هدية كل دولة</summary><label for="giftSeek">ابحث عن دولة<input id="giftSeek" type="search" autocomplete="off" placeholder="البرازيل"></label><div id="gifts"></div></details>
-
-  <h2>التجربة</h2>
-  <form id="guest"><label for="guestText">جرّب كأنك مشاهد. اكتب اسم دولة<input id="guestText" autocomplete="off" placeholder="مصر"></label>
-    <div class="trio"><button value="comment">تعليق</button><button value="likes">100 تكبيسة</button><button value="own">هدية الدولة</button><button value="gift">هدية 10 عملات</button></div>
-    <p id="guestNote" role="status"></p></form>
-  <label class="check" for="bots"><input type="checkbox" id="bots">مشاهدون وهميون</label>
-  <label class="check" for="taps"><input type="checkbox" id="taps" checked>التشجيع بلمس الأعلام</label>
-  <p>تتوقف التجربة تلقائياً عند الاتصال بالبث، فلا يُحسب إلا تشجيع المشاهدين.</p>
-  <h2>سجل الهدايا</h2>
-  <p id="came" role="status">لم يصل شيء بعد.</p>
-  <details><summary>آخر الهدايا، ولأي دولة راحت</summary><ul id="log"></ul>
-    <p>إذا هدية ما انحسبت صح، انسخ سجل تيك توك وأرسله لمن يصلح اللعبة. ما فيه أسماء.</p>
-    <button id="rawCopy" type="button">نسخ سجل تيك توك</button><p id="rawNote" role="status"></p><textarea id="rawText" readonly hidden rows="4"></textarea></details>
-  <h2>قواعد السباق</h2>
+  <button id="clean" type="button">شاشة كاملة للبث</button>
+  <div id="folds">
+  <details class="fold" name="fold"><summary>السباق</summary><div>
+  <button id="go" class="main" type="button">ابدأ السباق</button>
   <label class="row" for="raceSeconds">مدة السباق<select id="raceSeconds"><option value="60">دقيقة</option><option value="120">دقيقتان</option><option value="180">3 دقائق</option><option value="300">5 دقائق</option></select></label>
   <label class="row" for="launch">ينطلق السباق<select id="launch"><option value="support">عند أول دعم</option><option value="off">بدون انتظار</option></select></label>
   <label class="row" for="comment">نقاط كتابة اسم الدولة<input id="comment" type="number" min="0" max="1000"></label>
   <label class="row" for="likesPerPoint">إعجابات لكل نقطة<input id="likesPerPoint" type="number" min="1" max="1000"></label>
   <label class="row" for="coin">نقاط كل عملة هدية<input id="coin" type="number" min="1" max="1000"></label>
   <label class="check" for="autoNext"><input type="checkbox" id="autoNext">سباق جديد تلقائياً</label>
+  </div></details>
+  <details class="fold" name="fold"><summary>طائرات البداية <span id="picked"></span></summary><div>
+  <p>يبدأ أول سباق بهذه الطائرات. وأي مشاهد يكتب اسم دولته لحاله، بدون كلام معه، تدخل طائرتها وتبقى في السباقات التالية، حتى 10 طائرات. يكتبه مرة واحدة، وبعدها إعجاباته وهداياه لدولته. وكل مرة يكتب اسمها لحاله تنحسب نقاط، وأي كلام ثاني ما ينحسب. وإذا اكتمل العدد وجاءت دولة جديدة، تنسحب الدولة التي ليس لها داعمون وتدخل الجديدة مكانها.</p>
+  <label for="teamSeek">كل دول العالم موجودة. ابحث عن دولة<input id="teamSeek" type="search" autocomplete="off" placeholder="البرازيل"></label>
+  <div id="teams"></div>
+  <button id="apply" type="button" disabled>اعتمد طائرات البداية</button>
+  </div></details>
+  <details class="fold" name="fold"><summary>التجربة قبل البث</summary><div>
+  <form id="guest"><label for="guestText">جرّب كأنك مشاهد. اكتب اسم دولة<input id="guestText" autocomplete="off" placeholder="مصر"></label>
+    <div class="trio"><button value="comment">تعليق</button><button value="likes">100 تكبيسة</button><button value="own">هدية الدولة</button><button value="gift">هدية 10 عملات</button></div>
+    <p id="guestNote" role="status"></p></form>
+  <label class="check" for="bots"><input type="checkbox" id="bots">مشاهدون وهميون</label>
+  <label class="check" for="taps"><input type="checkbox" id="taps" checked>التشجيع بلمس الأعلام</label>
+  <p>تتوقف التجربة تلقائياً عند الاتصال بالبث، فلا يُحسب إلا تشجيع المشاهدين.</p>
+  </div></details>
+  <details class="fold" name="fold"><summary>الصوت</summary><div>
   <label class="check" for="sound"><input type="checkbox" id="sound" checked>الصوت</label>
   <label class="check" for="engine"><input type="checkbox" id="engine" checked>صوت محركات الطائرات</label>
   <button id="soundTry" type="button">جرّب الصوت</button>
@@ -247,7 +251,8 @@ body.clean #gear{opacity:0}body.clean #gear:hover,body.clean #gear:focus-visible
   <label class="row" for="mixTalk">صوت المعلّق في التجربة<input id="mixTalk" data-mix="talk" type="range" min="0" max="100"></label>
   <p>إذا كان صوتك ما ينسمع في البث، نزّل الطائرات والأغنية. صوتك الحقيقي يجي من مايك الجوال عن طريق تيك توك، وشريط المعلّق للتجربة فقط.</p>
   <button id="talkTry" type="button">جرّب صوت المعلّق مع اللعبة</button>
-  <h2>أغاني الدول</h2>
+  </div></details>
+  <details class="fold" name="fold"><summary>أغاني الدول</summary><div>
   <label class="check" for="songs"><input type="checkbox" id="songs" checked>أغنية الدولة المتقدمة</label>
   <p>لتضع أغنيتك، اختر الدولة ثم ملف الصوت أو الفيديو، ونأخذ من الفيديو صوته فقط. تُحفظ الأغنية كاملة (إلى 7 دقائق) في جهازك فقط، وتشتغل لآخرها ثم تعيد ما دامت الدولة في الصدارة.</p>
   <label for="songSeek">ابحث عن دولة<input id="songSeek" type="search" autocomplete="off" placeholder="البرازيل"></label>
@@ -257,14 +262,27 @@ body.clean #gear{opacity:0}body.clean #gear:hover,body.clean #gear:focus-visible
   <p id="songNote" role="status"></p>
   <button id="songDrop" type="button" hidden>احذف أغنيتي</button>
   <p>الأغاني المسجّلة لها حقوق، وقد يكتم تيك توك البث بسببها. استخدم ما تملك حق بثه.</p>
-  <h2>ليفل الدول وعدد مرات الفوز</h2>
+  </div></details>
+  <details class="fold" id="giftBox" name="fold"><summary>هدايا الدول</summary><div>
+  <p>22 دولة لكل واحدة منها هدية بعملة واحدة، وبقية دول العالم تدخل بكتابة اسمها أو علمها. وتقدر تعطي أي دولة هدية من هنا. من يرسل هدية الدولة تدخل طائرة الدولة، وما تروح إلا لها. وبقية هدايا الداعم تروح للدولة اللي كتب اسمها، وإذا ما كتب اسم، فأول هدية دولة يرسلها تثبّت دولته.</p>
+  <p>تيك توك يعرض هدايا مختلفة حسب البلد. إذا ما لقيت هدية عندك، غيّرها من هنا. وأي هدية بعملة واحدة تصل في بثك تنضاف للقائمة.</p>
+  <label class="check" for="icons"><input type="checkbox" id="icons" checked>إظهار صورة الهدية تحت علم الدولة</label>
+  <label for="giftSeek">ابحث عن دولة<input id="giftSeek" type="search" autocomplete="off" placeholder="البرازيل"></label><div id="gifts"></div>
+  </div></details>
+  <details class="fold" name="fold"><summary>سجل الهدايا</summary><div>
+  <p id="came" role="status">لم يصل شيء بعد.</p>
+  <ul id="log"></ul>
+    <p>إذا هدية ما انحسبت صح، انسخ سجل تيك توك وأرسله لمن يصلح اللعبة. ما فيه أسماء.</p>
+    <button id="rawCopy" type="button">نسخ سجل تيك توك</button><p id="rawNote" role="status"></p><textarea id="rawText" readonly hidden rows="4"></textarea>
+  </div></details>
+  <details class="fold" name="fold"><summary>ليفل الدول والفوز</summary><div>
   <p>نقاط أول ثلاث دول في كل سباق تُضاف إلى ليفلها، والزائد ينتقل معها إلى الليفل التالي. باقي الدول يبقى ليفلها كما هو ولا ينزل أبدًا. الليفل 1 يحتاج 200 نقطة، ثم 400، ثم 600، وكل ليفل أصعب من الذي قبله حتى ليفل 40. الليفل محفوظ من بث إلى بث، ولا يرجع من البداية إلا إذا ضغطت زر التصفير.</p>
   <ol id="tally"></ol>
   <label class="row" for="trial">شوف مميزات الليفل<select id="trial"><option value="0">بدون</option><option value="10">10: دخان بألوان العلم</option><option value="20">20: طائرتا حراسة</option><option value="30">30: لهب ملكي</option><option value="40">40: كل المميزات</option></select></label>
   <p>للتجربة قبل البث فقط: كل الطائرات تلبس الميزة، ولا يتغير الليفل المحفوظ. كل ليفل يحتفظ بمميزات الذي قبله.</p>
   <button id="reset" type="button">تصفير الفوز والليفل</button>
-  <h2>العرض</h2>
-  <button id="clean" type="button">شاشة كاملة للبث</button>
+  </div></details>
+  </div>
 </aside>
 <script type="module" src="game.js"></script>
 </body>
