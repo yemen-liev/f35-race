@@ -73,5 +73,195 @@
   "title": "النشيد الوطني",
   "by": "United States Navy Band (public domain recording)",
   "source": "https://commons.wikimedia.org/wiki/File:Humat_al-Hima.ogg"
+ },
+ "andorra": {
+  "title": "النشيد الوطني",
+  "by": "El Gran Carlemany (Enric Marfany Bons); notes: Gjs2, Public domain, via anthem-scores; played by f35/live/play_songs.py",
+  "source": "https://commons.wikimedia.org/wiki/File:El_Gran_Carlemany.mid"
+ },
+ "albania": {
+  "title": "النشيد الوطني",
+  "by": "Himni i Flamurit (Ciprian Porumbescu); notes: Wikipedia contributors (en.wikipedia.org, \"Himni i Flamurit\"), CC BY-SA 4.0, via anthem-scores; played by f35/live/play_songs.py",
+  "source": "https://en.wikipedia.org/w/index.php?title=Himni_i_Flamurit&oldid=1372109145"
+ },
+ "austria": {
+  "title": "النشيد الوطني",
+  "by": "Land der Berge, Land am Strome (Wolfgang Amadeus Mozart (attributed) / Johann Holzer); notes: Melody: W. A. Mozart (?); setting & sound file: Rabanus Flavus (Peter Gerloff), CC0, via anthem-scores; played by f35/live/play_songs.py",
+  "source": "https://commons.wikimedia.org/wiki/File:Land_der_Berge,_Land_am_Strome.mid"
+ },
+ "australia": {
+  "title": "النشيد الوطني",
+  "by": "Advance Australia Fair (Peter Dodds McCormick); notes: Brian Yap, Public domain, via anthem-scores; played by f35/live/play_songs.py",
+  "source": "https://commons.wikimedia.org/wiki/File:Advance_Australia_Fair.mid"
+ },
+ "belgium": {
+  "title": "النشيد الوطني",
+  "by": "La Brabançonne (François Van Campenhout); notes: Wikipedia contributors (it.wikipedia.org, \"La Brabançonne\"), CC BY-SA 4.0, via anthem-scores; played by f35/live/play_songs.py",
+  "source": "https://it.wikipedia.org/w/index.php?title=La_Braban%C3%A7onne&oldid=142781013"
+ },
+ "canada": {
+  "title": "النشيد الوطني",
+  "by": "O Canada (Calixa Lavallée); notes: unknown, Public domain, via anthem-scores; played by f35/live/play_songs.py",
+  "source": "https://commons.wikimedia.org/wiki/File:O_Canada.mid"
+ },
+ "switzerland": {
+  "title": "النشيد الوطني",
+  "by": "Schweizerpsalm (Alberich Zwyssig); notes: Melody: Alberich Zwyssig (1808-1854); setting & sound file: Rabanus Flavus (Peter Gerloff), Public domain, via anthem-scores; played by f35/live/play_songs.py",
+  "source": "https://commons.wikimedia.org/wiki/File:Trittst_im_Morgenrot_daher.mid"
+ },
+ "china": {
+  "title": "النشيد الوطني",
+  "by": "义勇军进行曲 (March of the Volunteers) (Nie Er); notes: Wikipedia contributors (en.wikipedia.org, \"March of the Volunteers\"), CC BY-SA 4.0, via anthem-scores; played by f35/live/play_songs.py",
+  "source": "https://en.wikipedia.org/w/index.php?title=March_of_the_Volunteers&oldid=1376614822"
+ },
+ "czechia": {
+  "title": "النشيد الوطني",
+  "by": "Kde domov můj (František Škroup); notes: František Škroup (hudba), Adolf Cmíral (úprava), Public domain, via anthem-scores; played by f35/live/play_songs.py",
+  "source": "https://commons.wikimedia.org/wiki/File:Kde_domov_m%C5%AFj.mid"
+ },
+ "germany": {
+  "title": "النشيد الوطني",
+  "by": "Das Lied der Deutschen (Joseph Haydn); notes: Wikipedia contributors (en.wikipedia.org, \"Deutschlandlied\"), CC BY-SA 4.0, via anthem-scores; played by f35/live/play_songs.py",
+  "source": "https://en.wikipedia.org/w/index.php?title=Deutschlandlied&oldid=1375806761"
+ },
+ "denmark": {
+  "title": "النشيد الوطني",
+  "by": "Der er et yndigt land (Hans Ernst Krøyer); notes: unknown, CC BY-SA 2.5, via anthem-scores; played by f35/live/play_songs.py",
+  "source": "https://commons.wikimedia.org/wiki/File:Der_er_et_yndigt_land.mid"
+ },
+ "spain": {
+  "title": "النشيد الوطني",
+  "by": "Marcha Real (traditional (Manuel de Espinosa)); notes: Wikipedia contributors (it.wikipedia.org, \"Marcha Real\"), CC BY-SA 4.0, via anthem-scores; played by f35/live/play_songs.py",
+  "source": "https://it.wikipedia.org/w/index.php?title=Marcha_Real&oldid=151372762"
+ },
+ "finland": {
+  "title": "النشيد الوطني",
+  "by": "Maamme / Vårt land (Fredrik Pacius); notes: Wikisource contributors (en.wikisource.org, \"Page:The songs of Ensign Stål.djvu/44\"), CC BY-SA 4.0, via anthem-scores; played by f35/live/play_songs.py",
+  "source": "https://en.wikisource.org/w/index.php?title=Page%3AThe_songs_of_Ensign_St%C3%A5l.djvu%2F44&oldid=16314830"
+ },
+ "uk": {
+  "title": "النشيد الوطني",
+  "by": "God Save the King (traditional); notes: Wikipedia contributors (it.wikipedia.org, \"Oben am jungen Rhein\"), CC BY-SA 4.0, via anthem-scores; played by f35/live/play_songs.py",
+  "source": "https://it.wikipedia.org/w/index.php?title=Oben_am_jungen_Rhein&oldid=152501636"
+ },
+ "greece": {
+  "title": "النشيد الوطني",
+  "by": "Ύμνος εις την Ελευθερίαν (Nikolaos Mantzaros); notes: Wikipedia contributors (it.wikipedia.org, \"Inno alla libertà\"), CC BY-SA 4.0, via anthem-scores; played by f35/live/play_songs.py",
+  "source": "https://it.wikipedia.org/w/index.php?title=Inno_alla_libert%C3%A0&oldid=150001454"
+ },
+ "croatia": {
+  "title": "النشيد الوطني",
+  "by": "Lijepa naša domovino (Josip Runjanin); notes: Melody: Josip Runjanin (1821–1878); setting & sound file: Rabanus Flavus (Peter Gerloff), CC0, via anthem-scores; played by f35/live/play_songs.py",
+  "source": "https://commons.wikimedia.org/wiki/File:Lijepa_na%C5%A1a_domovino.mid"
+ },
+ "hungary": {
+  "title": "النشيد الوطني",
+  "by": "Himnusz (Ferenc Erkel); notes: Wikipedia contributors (en.wikipedia.org, \"Himnusz\"), CC BY-SA 4.0, via anthem-scores; played by f35/live/play_songs.py",
+  "source": "https://en.wikipedia.org/w/index.php?title=Himnusz&oldid=1363973797"
+ },
+ "indonesia": {
+  "title": "النشيد الوطني",
+  "by": "Indonesia Raya (Wage Rudolf Supratman); notes: Wikipedia contributors (en.wikipedia.org, \"Indonesia Raya\"), CC BY-SA 4.0, via anthem-scores; played by f35/live/play_songs.py",
+  "source": "https://en.wikipedia.org/w/index.php?title=Indonesia_Raya&oldid=1372965011"
+ },
+ "india": {
+  "title": "النشيد الوطني",
+  "by": "Jana Gana Mana (Rabindranath Tagore (arrangement: Herbert Murrill)); notes: Wikisource contributors (bn.wikisource.org, \"পাতা:Score of Jana Gana Mana harmonized by Herbert Murrill.jpg\"), CC BY-SA 4.0, via anthem-scores; played by f35/live/play_songs.py",
+  "source": "https://bn.wikisource.org/w/index.php?title=%E0%A6%AA%E0%A6%BE%E0%A6%A4%E0%A6%BE%3AScore_of_Jana_Gana_Mana_harmonized_by_Herbert_Murrill.jpg&oldid=1852368"
+ },
+ "italy": {
+  "title": "النشيد الوطني",
+  "by": "Il Canto degli Italiani (Michele Novaro); notes: Wikipedia contributors (en.wikipedia.org, \"Canto degli italiani\"), CC BY-SA 4.0, via anthem-scores; played by f35/live/play_songs.py",
+  "source": "https://en.wikipedia.org/w/index.php?title=Canto_degli_italiani&oldid=1368805845"
+ },
+ "mexico": {
+  "title": "النشيد الوطني",
+  "by": "Himno Nacional Mexicano (Jaime Nunó); notes: Wikisource contributors (en.wikisource.org, \"Page:Face to Face With the Mexicans.djvu/525\"), CC BY-SA 4.0, via anthem-scores; played by f35/live/play_songs.py",
+  "source": "https://en.wikisource.org/w/index.php?title=Page%3AFace_to_Face_With_the_Mexicans.djvu%2F525&oldid=9575783"
+ },
+ "netherlands": {
+  "title": "النشيد الوطني",
+  "by": "Het Wilhelmus (traditional (melody before 1574)); notes: Wikipedia contributors (it.wikipedia.org, \"Het Wilhelmus\"), CC BY-SA 4.0, via anthem-scores; played by f35/live/play_songs.py",
+  "source": "https://it.wikipedia.org/w/index.php?title=Het_Wilhelmus&oldid=152507650"
+ },
+ "pakistan": {
+  "title": "النشيد الوطني",
+  "by": "Qaumi Taranah (Ahmed Ghulamali Chagla); notes: Wikipedia contributors (it.wikipedia.org, \"Inno nazionale (Pakistan)\"), CC BY-SA 4.0, via anthem-scores; played by f35/live/play_songs.py",
+  "source": "https://it.wikipedia.org/w/index.php?title=Inno_nazionale_(Pakistan)&oldid=149448227"
+ },
+ "poland": {
+  "title": "النشيد الوطني",
+  "by": "Mazurek Dąbrowskiego (traditional (mazurka)); notes: Wikipedia contributors (es.wikipedia.org, \"Himno nacional de Polonia\"), CC BY-SA 4.0, via anthem-scores; played by f35/live/play_songs.py",
+  "source": "https://es.wikipedia.org/w/index.php?title=Himno_nacional_de_Polonia&oldid=174068378"
+ },
+ "russia": {
+  "title": "النشيد الوطني",
+  "by": "Государственный гимн Российской Федерации (Alexander Alexandrov); notes: Alexander Alexandrov and Sergey Mikhalkov, Public domain, via anthem-scores; played by f35/live/play_songs.py",
+  "source": "https://commons.wikimedia.org/wiki/File:%D0%93%D0%B8%D0%BC%D0%BD_%D0%A0%D0%BE%D1%81%D1%81%D0%B8%D0%B81.mid"
+ },
+ "sweden": {
+  "title": "النشيد الوطني",
+  "by": "Du gamla, du fria (traditional (folk tune)); notes: Wikipedia contributors (en.wikipedia.org, \"Du gamla, du fria\"), CC BY-SA 4.0, via anthem-scores; played by f35/live/play_songs.py",
+  "source": "https://en.wikipedia.org/w/index.php?title=Du_gamla%2C_du_fria&oldid=1368661950"
+ },
+ "slovakia": {
+  "title": "النشيد الوطني",
+  "by": "Nad Tatrou sa blýska (traditional (folk tune “Kopala studienku”)); notes: Wikipedia contributors (sk.wikipedia.org, \"Nad Tatrou sa blýska\"), CC BY-SA 4.0, via anthem-scores; played by f35/live/play_songs.py",
+  "source": "https://sk.wikipedia.org/w/index.php?title=Nad_Tatrou_sa_bl%C3%BDska&oldid=8199127"
+ },
+ "sanmarino": {
+  "title": "النشيد الوطني",
+  "by": "Inno Nazionale della Repubblica di San Marino (Federico Consolo); notes: Wikipedia contributors (it.wikipedia.org, \"Inno nazionale della Repubblica di San Marino\"), CC BY-SA 4.0, via anthem-scores; played by f35/live/play_songs.py",
+  "source": "https://it.wikipedia.org/w/index.php?title=Inno_nazionale_della_Repubblica_di_San_Marino&oldid=151030814"
+ },
+ "ukraine": {
+  "title": "النشيد الوطني",
+  "by": "Ще не вмерла України і слава, і воля (Mykhailo Verbytsky); notes: unknown, Public domain, via anthem-scores; played by f35/live/play_songs.py",
+  "source": "https://commons.wikimedia.org/wiki/File:Anthem_of_Ukraine.mid"
+ },
+ "usa": {
+  "title": "النشيد الوطني",
+  "by": "The Star-Spangled Banner (John Stafford Smith); notes: Hyacinth, Public domain, via anthem-scores; played by f35/live/play_songs.py",
+  "source": "https://commons.wikimedia.org/wiki/File:2_Star_Spangled_Banner.mid"
+ },
+ "vatican": {
+  "title": "النشيد الوطني",
+  "by": "Inno e Marcia Pontificale (Charles Gounod); notes: Melody: Charles Gounod; setting & sound file: Rabanus Flavus (Peter Gerloff), CC0, via anthem-scores; played by f35/live/play_songs.py",
+  "source": "https://commons.wikimedia.org/wiki/File:Inno_pontificale.mid"
+ },
+ "southafrica": {
+  "title": "النشيد الوطني",
+  "by": "Nkosi Sikelel’ iAfrika (National Anthem of South Africa) (Enoch Sontonga); notes: Wikipedia contributors (it.wikipedia.org, \"Nkosi sikelel' iAfrika\"), CC BY-SA 4.0, via anthem-scores; played by f35/live/play_songs.py",
+  "source": "https://it.wikipedia.org/w/index.php?title=Nkosi_sikelel'_iAfrika&oldid=147321498"
+ },
+ "liechtenstein": {
+  "title": "النشيد الوطني",
+  "by": "God Save the King (traditional); notes: Wikipedia contributors (it.wikipedia.org, \"Oben am jungen Rhein\"), CC BY-SA 4.0, via anthem-scores; played by f35/live/play_songs.py",
+  "source": "https://it.wikipedia.org/w/index.php?title=Oben_am_jungen_Rhein&oldid=152501636"
+ },
+ "tanzania": {
+  "title": "النشيد الوطني",
+  "by": "Nkosi Sikelel’ iAfrika (National Anthem of South Africa) (Enoch Sontonga); notes: Wikipedia contributors (it.wikipedia.org, \"Nkosi sikelel' iAfrika\"), CC BY-SA 4.0, via anthem-scores; played by f35/live/play_songs.py",
+  "source": "https://it.wikipedia.org/w/index.php?title=Nkosi_sikelel'_iAfrika&oldid=147321498"
+ },
+ "zambia": {
+  "title": "النشيد الوطني",
+  "by": "Nkosi Sikelel’ iAfrika (National Anthem of South Africa) (Enoch Sontonga); notes: Wikipedia contributors (it.wikipedia.org, \"Nkosi sikelel' iAfrika\"), CC BY-SA 4.0, via anthem-scores; played by f35/live/play_songs.py",
+  "source": "https://it.wikipedia.org/w/index.php?title=Nkosi_sikelel'_iAfrika&oldid=147321498"
+ },
+ "cyprus": {
+  "title": "النشيد الوطني",
+  "by": "Ύμνος εις την Ελευθερίαν (Nikolaos Mantzaros); notes: Wikipedia contributors (it.wikipedia.org, \"Inno alla libertà\"), CC BY-SA 4.0, via anthem-scores; played by f35/live/play_songs.py",
+  "source": "https://it.wikipedia.org/w/index.php?title=Inno_alla_libert%C3%A0&oldid=150001454"
+ },
+ "estonia": {
+  "title": "النشيد الوطني",
+  "by": "Maamme / Vårt land (Fredrik Pacius); notes: Wikisource contributors (en.wikisource.org, \"Page:The songs of Ensign Stål.djvu/44\"), CC BY-SA 4.0, via anthem-scores; played by f35/live/play_songs.py",
+  "source": "https://en.wikisource.org/w/index.php?title=Page%3AThe_songs_of_Ensign_St%C3%A5l.djvu%2F44&oldid=16314830"
+ },
+ "common": {
+  "title": "موسيقى السباق",
+  "by": "written for this game (make_common.py)",
+  "source": ""
  }
 }

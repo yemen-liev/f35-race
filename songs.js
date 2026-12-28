@@ -135,7 +135,7 @@ export class Songs {
   /** Every frame: which country's song should be heard, and how loud. A lead has to last a moment before the song changes. */
   tick(audio, id, loud, dt, hold = 1.2) {
     if (!audio) return;
-    if (id && !this.has(id)) id = null;
+    if (id && !this.has(id)) id = this.has('common') ? 'common' : null;      // one music for all that have none of their own
     this.since = id === this.want ? this.since + dt : 0;
     this.want = id;
     if (id !== (this.now?.id ?? null) && this.since > (id ? hold : 0)) id ? this.play(id, audio) : this.stop(1.5);

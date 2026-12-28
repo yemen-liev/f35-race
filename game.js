@@ -1237,7 +1237,7 @@ $('icons').addEventListener('change', () => { store.set('icons', $('icons').chec
 for (const id of ['songs', 'sound', 'engine', 'taps']) { $(id).checked = store.get(id, true); $(id).addEventListener('change', e => store.set(id, e.target.checked)); }
 const songOf = $('songOf');
 const songList = () => {
-  const was = songOf.value, list = COUNTRIES.filter(seek($('songSeek').value));
+  const was = songOf.value, rest = { id: 'common', name: 'باقي الدول (موسيقى واحدة)' }, list = [...COUNTRIES.filter(seek($('songSeek').value)), ...($('songSeek').value.trim() ? [] : [rest])];
   songOf.replaceChildren(...list.map(c => el('option', { value: c.id, textContent: c.name })));
   if (list.some(c => c.id === was)) songOf.value = was;
 };
@@ -1245,7 +1245,7 @@ songList();
 $('songSeek').addEventListener('input', () => { songList(); songNote(); });
 function songNote(text) {
   const id = songOf.value, own = songs.own[id];
-  $('songNote').textContent = !id ? 'ما فيه دولة بهذا الاسم.' : text ?? (own ? `أغنيتك: ${own.name}` : songs.list[id] ? 'النشيد الوطني (موسيقى)' : 'لا توجد أغنية لهذه الدولة بعد');
+  $('songNote').textContent = !id ? 'ما فيه دولة بهذا الاسم.' : text ?? (own ? `أغنيتك: ${own.name}` : id === 'common' ? 'موسيقى السباق، لكل دولة ما لها نشيد' : songs.list[id] ? 'النشيد الوطني (موسيقى)' : 'ما لها نشيد بعد، فتشتغل لها موسيقى السباق');
   $('songDrop').hidden = !own;
 }
 songOf.addEventListener('change', () => songNote());
