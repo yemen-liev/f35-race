@@ -509,23 +509,23 @@ function pop(j, text, gift) {
   $('pops').append(p);
   setTimeout(() => { p.remove(); pops--; }, 1500);
 }
-// The best supporter of the first country, over its aircraft: the picture of their account in a crowned frame made in Blender, the name on its plate.
+// The best supporter of the first country, over its aircraft: the picture of their account in a golden frame made in Blender, a lion's head on top, the name on its plate.
 const faces = new Map(), WORTH = 30;               // viewer -> the address of the picture, kept for this evening only. WORTH: points it takes, one gift
 function meet(ev) { if (ev?.user && ev.face) { faces.delete(ev.user); faces.set(ev.user, ev.face); if (faces.size > 4000) faces.delete(faces.keys().next().value); } }
-const FACE = [10.5];                                // how wide the frame is, in hundredths of the picture: as small as a name on it can be
+const FACE = [18];                                  // how wide the frame is, in hundredths of the picture: small, but the lion and the name can be made out
 let looked = -9;
 function framed(f, i, place) {                     // `place`: 0 gold, 1 silver, 2 bronze
   const src = faces.get(f.user) ?? '', name = el('bdi', { textContent: f.name }), line = el('p', {}, name), art = (kind, className = kind) => el('img', { className, src: asset(`assets/face_${kind}${place + 1}.webp`), alt: '' });
-  const box = el('div', { className: 'face' }, art('glow'), el('div', { className: 'fire' }, art('fire', '')), el('span', { textContent: [...f.name][0] ?? '' }));
+  const box = el('div', { className: 'face' }, art('glow'), el('span', { textContent: [...f.name][0] ?? '' }));
   box.style.setProperty('--flag', COUNTRIES[i].colors[0]);
   if (src) { const im = el('img', { className: 'who', src, alt: '', referrerPolicy: 'no-referrer' }); im.addEventListener('error', () => im.remove()); box.append(im); }       // without its picture the first letter stands there
-  box.append(art('frame'), line);
+  box.append(art('frame'), art('shine'), art('ember'), line);
   box.style.setProperty('--s', FACE[place]);
   $('faces').append(box);
   // a long name is written smaller, down to what can still be read; then its last letters give way
-  const fits = k => { line.style.setProperty('--fit', k); return name.getBoundingClientRect().width / box.getBoundingClientRect().width <= .65; };
+  const fits = k => { line.style.setProperty('--fit', k); return name.getBoundingClientRect().width / box.getBoundingClientRect().width <= .44; };
   if (!fits(1)) for (const k of [.92, .84, .76, .7]) if (fits(k)) break;
-  for (let n = [...f.name].length - 1; n > 3 && name.getBoundingClientRect().width / box.getBoundingClientRect().width > .65; n--) name.textContent = [...f.name].slice(0, n).join('').trim() + '…';
+  for (let n = [...f.name].length - 1; n > 3 && name.getBoundingClientRect().width / box.getBoundingClientRect().width > .44; n--) name.textContent = [...f.name].slice(0, n).join('').trim() + '…';
   return box;
 }
 const over = (a, b) => Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]));
@@ -548,7 +548,7 @@ function patrons(dt) {
   if (!on) return;
   const boxes = [], ease = Math.min(1, dt * 4);
   for (const j of mine) {                          // always right above its nose; only where two frames would touch does the lower place rise or come down a little
-    const s = FACE[0] * W / 100, x = Math.max(W * .06 + s * .42, Math.min(W - s * .45, j.spot.x)), at = j.face.at ??= { s: s * .5, y: 0 };
+    const s = FACE[0] * W / 100, x = Math.max(W * .06 + s * .42, Math.min(W * .785 - s * .46, j.spot.x)), at = j.face.at ??= { s: s * .5, y: 0 };
     let up = 0, least = 1e9;
     for (const y of [0, -.2, .15, -.4]) {
       const t = j.spot.y + (y - 1) * s, box = [x - s * .42, t + s * .04, x + s * .42, t + s * .98];
@@ -557,10 +557,10 @@ function patrons(dt) {
     }
     j.lift = up; boxes.push(j.box);
     at.s += (s - at.s) * ease; at.y += (up - at.y) * ease;
-    const y = j.spot.y + (at.y - 1) * at.s;
+    const y = j.spot.y + (at.y - .925) * at.s;     // its picture is a little less high than wide
     // the camera sways a little: the aircraft follows it slowly, so the frame stays at the very top wherever it flies
-    if (!j.move && Math.abs(j.vz) < 6 && Math.abs(j.z - FRONT * CLOSER) < 12) nudge = Math.max(-14, Math.min(14, nudge + (y - foot) / W * 120 * Math.min(.05, dt)));
-    j.face.style.transform = `translate(${(x - at.s / 2).toFixed(1)}px,${Math.max(foot - W * .008, y).toFixed(1)}px) scale(${(at.s / (FACE[j.facePlace] * W / 100)).toFixed(3)})`;
+    if (!j.move && Math.abs(j.vz) < 6 && Math.abs(j.z - FRONT * CLOSER) < 12) nudge = Math.max(-14, Math.min(14, nudge + (y + at.s * .05 - foot) / W * 120 * Math.min(.05, dt)));
+    j.face.style.transform = `translate(${(x - at.s / 2).toFixed(1)}px,${Math.max(foot - at.s * .06, y).toFixed(1)}px) scale(${(at.s / (FACE[j.facePlace] * W / 100)).toFixed(3)})`;
     j.face.style.zIndex = 3 - j.facePlace;
   }
 }
@@ -580,7 +580,7 @@ function beside(dt) {
   if (b.hidden) return;
   if (!j) { if (board !== 0) { board = 0; b.style.transform = ''; } return; }
   if (!board) { b.style.transform = ''; board = { wide: b.offsetWidth, mid: b.offsetLeft + b.offsetWidth / 2, left: j.sx > (L + R) / 2 }; }
-  const from = board.left ? L : j.sx + W * .07, to = board.left ? j.sx - W * .07 : R, s = Math.min(1, Math.max(.55, (to - from) / board.wide));
+  const from = board.left ? L : j.sx + W * .1, to = board.left ? j.sx - W * .1 : R, s = Math.min(1, Math.max(.55, (to - from) / board.wide));
   const x = Math.max(L + board.wide * s / 2, Math.min(R - board.wide * s / 2, (from + to) / 2)) - board.mid;
   board.x = board.x === undefined ? x : mix(board.x, x, Math.min(1, dt * 6)); board.s = board.s === undefined ? s : mix(board.s, s, Math.min(1, dt * 6));
   b.style.transform = `translateX(${board.x.toFixed(1)}px) scale(${board.s.toFixed(3)})`;
@@ -849,7 +849,7 @@ function frameCrew(dt) {
   CLOSER = Math.max(.62, Math.min(1, (crew + 3) / 13));
   EYE.set(0, 158 * CLOSER, 128 * CLOSER); LOOK.set(0, 0, 0);
   // how far ahead there is room: a leader's nose just below the line of news, with its supporter's picture between them, whatever the height of the screen
-  if (clock > measured || !H) { measured = clock + 1; foot = H ? $('slot').getBoundingClientRect().top - $('stage').getBoundingClientRect().top : 0; under = H ? (foot + (race.phase === 'race' ? 0 : $('slot').offsetHeight) + W * (jets[lead]?.face ? FACE[0] / 100 : .012)) / H : .14; }
+  if (clock > measured || !H) { measured = clock + 1; foot = H ? $('slot').getBoundingClientRect().top - $('stage').getBoundingClientRect().top : 0; under = H ? (foot + (race.phase === 'race' ? 0 : $('slot').offsetHeight) + W * (jets[lead]?.face ? FACE[0] * .875 / 100 : .012)) / H : .14; }
   const up = Math.atan((1 - 2 * (under - .004 - .055)) * Math.tan(camera.fov * Math.PI / 360)), nose = EYE.z - (EYE.y - 20) / Math.tan(Math.max(.3, Math.atan2(EYE.y, EYE.z) - up));
   FRONT = Math.max(-170, Math.min(20, (nose + 11 - nudge) / CLOSER));
   for (const m of posts) m.position.x = m.side * edge;
