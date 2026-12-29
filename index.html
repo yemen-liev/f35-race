@@ -23,9 +23,15 @@ body{margin:0;background:var(--sand);color:var(--ink);font:700 16px/1.5 Tajawal,
 [hidden]{display:none!important}
 /* the broadcast picture: always 9:16, sized in cqw so it looks the same at any size */
 .wrap{display:grid;place-items:center;height:100%}
-#stage{position:relative;overflow:hidden;container-type:size;background:#8fb8d8;height:min(100dvh,177.78vw);aspect-ratio:9/16;max-width:100%;user-select:none;touch-action:manipulation}
+#frame{position:relative;overflow:hidden;container-type:size;height:min(100dvh,177.78vw);aspect-ratio:9/16;max-width:100%;user-select:none;touch-action:manipulation}
+#stage{position:absolute;inset:0;overflow:hidden;container-type:size;background:#8fb8d8}
+/* the room under the game: a film on the left, and on the right fireworks over the stars (under.js) */
+.split #stage{bottom:29%}
+#under{position:absolute;inset:71% 0 0;display:flex;flex-direction:row-reverse;direction:ltr;background:#2a1260}#under[hidden]{display:none}
+#under img,#under video{height:100%;object-fit:cover;display:block;min-width:0}#under img{width:62%}#under video{width:38%;background:#2a1260}
+#under .sky{position:absolute;right:0;top:0;width:62%;opacity:0}#under .sky.on{opacity:1}      /* fireworks: until they play, the picture under them stands */
 #view{position:absolute;inset:0;width:100%;height:100%;display:block}
-#stage>*:not(#view){position:absolute}
+#stage>*:not(#view),#gear{position:absolute}
 #veil{inset:0;background:#24121a;opacity:0;pointer-events:none}
 .big{font-family:Lalezar,Tajawal,sans-serif;font-weight:400;line-height:1.05}
 #pops{inset:0;direction:ltr;pointer-events:none}
@@ -47,6 +53,9 @@ img.gift{width:4.6cqw;height:4.6cqw;object-fit:contain}
 #pad img{display:block}
 #pad img:not(.gift){width:5.6cqw}#pad .gift{font-size:3.6cqw;filter:drop-shadow(0 .2cqw .4cqw #1a0c0499)}#pad img.gift{width:4.2cqw;height:4.2cqw}
 
+/* flags of silk in a light wind and gifts that sink and glow: small looping pictures made in Remotion (gift/src/Signs.tsx). Until one is here the still picture stands, and a gift without one does the same by itself */
+#pad img.moves:not(.gift){width:7.2cqw;margin:-.8cqw}#pad img.gift.moves{width:5.6cqw;height:5.6cqw;margin:-.7cqw;filter:none}#spot img.moves{width:8.4cqw;border:0;margin:-.8cqw}
+#pad .gift:not(.moves){animation:glow 1s ease-in-out infinite alternate}@keyframes glow{from{transform:scale(.72);filter:brightness(.88)}to{transform:scale(1.12);filter:brightness(1.3)}}
 .lv{font:700 2.3cqw/1.35 Tajawal,sans-serif;color:#2b1200;text-shadow:none;border-radius:1.4cqw;padding:.3cqw 1.1cqw 0;white-space:nowrap;background:linear-gradient(#f0b07c,#b86a35);box-shadow:0 .2cqw .5cqw #1a0c0499}
 .lv.silver{background:linear-gradient(#fff,#aeb8c4)}.lv.goldlv{background:linear-gradient(#ffeb94,#eaa612)}.lv.royal{color:#fff;background:linear-gradient(#c77bff,#6a1fc0)}.lv.legend{color:#ffd86b;background:linear-gradient(#4a3a12,#0d0a05);box-shadow:0 0 0 .3cqw #ffd86b}
 .lv.up{animation:up .5s 3}@keyframes up{50%{transform:scale(1.5)}}
@@ -80,22 +89,19 @@ img.gift{width:4.6cqw;height:4.6cqw;object-fit:contain}
 #feed img{width:4.8cqw;flex:none;border-radius:.4cqw}#feed span{flex:none}#feed bdi{color:#ffd977;max-width:26cqw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @keyframes credit{from{opacity:0;transform:translateX(-6cqw)}}
 /* the route to the finish line, on the left */
-#route{left:4.2cqw;top:calc(var(--top) + 28.5cqw);height:max(20cqh,72cqh - 28.5cqw - var(--top));width:1.1cqw;direction:ltr;border-radius:1cqw;border:.3cqw solid #1a0c04;background:linear-gradient(0deg,#f6c453 calc(var(--p)*100%),#fff9 0);box-sizing:content-box;pointer-events:none}
+#route{left:4.2cqw;top:calc(var(--top) + 28.5cqw);--long:max(20cqh,72cqh - 28.5cqw - var(--top));height:var(--long);width:1.1cqw;direction:ltr;border-radius:1cqw;border:.3cqw solid #1a0c04;background:linear-gradient(0deg,#f6c453 calc(var(--p)*100%),#fff9 0);box-sizing:content-box;pointer-events:none}
 #route::before{content:"";position:absolute;left:50%;bottom:calc(100% + 1.6cqw);width:5.25cqw;height:3.5cqw;transform:translateX(-50%);border:.3cqw solid #1a0c04;background:repeating-conic-gradient(#1a0c04 0 25%,#fff 0 50%) 0 0/1.75cqw 1.75cqw}
 #spot{position:absolute;left:50%;bottom:calc(var(--p)*100%);transform:translate(-50%,50%);display:grid;justify-items:center;color:#fff;font-size:3.4cqw;line-height:1.3;font-variant-numeric:tabular-nums;text-shadow:0 .3cqw 1cqw #1a0c04,0 0 .4cqw #1a0c04}
 #spot img{width:6.2cqw;box-sizing:border-box;border:.4cqw solid #f6c453;border-radius:.5cqw;display:block}
 #spot b{padding-top:.6cqw}
+/* the same once its looping pictures are here (gift/src/Route.tsx): a small runway, light streaming up it to the leader, the chequered flag in the wind */
+#route.alive{width:2.5cqw;border:0;background:none;margin-left:-.4cqw}#route.alive::before{display:none}#route>img,#route>i{position:absolute}
+#route .rail{inset:0 -.65cqw;width:3.8cqw;height:100%}#route>i{left:-.65cqw;width:3.8cqw;bottom:0;height:calc(var(--p)*100%);overflow:hidden}#route>i img{position:absolute;left:0;bottom:0;width:100%;height:var(--long)}
+#route .end{left:50%;bottom:calc(100% + .6cqw);width:8cqw;transform:translateX(-50%)}#route.alive #spot{z-index:1}
 .digits{display:inline-flex;direction:ltr;align-items:center}
-#faces{position:absolute;inset:0;pointer-events:none;overflow:hidden}
-.face{position:absolute;left:0;top:0;width:calc(var(--s)*1cqw);aspect-ratio:1;transform-origin:0 0;transition:opacity .25s;will-change:transform}
-.face>*{position:absolute}.face .frame,.face .shine,.face .ember{inset:0;width:100%;height:100%}
-.face .glow{inset:-6%;width:112%;height:112%;animation:breathe 2.3s ease-in-out infinite alternate}
-/* the shine wanders over the gold: two photographs of the frame, the light standing elsewhere in each. And from inside the ring a little light breathes */
-.face .shine{animation:wander 3.4s ease-in-out infinite alternate}@keyframes wander{from{opacity:0}}
-.face .ember{animation:breathe 2.3s ease-in-out infinite alternate}@keyframes breathe{from{opacity:.35}}
-.face span,.hole span,.who{left:26%;top:22.8%;width:48%;height:48%;border-radius:50%}.who{object-fit:cover}
-.face span,.hole span{display:grid;place-items:center;color:#fff;font-size:calc(var(--s)*.24cqw);line-height:1;text-shadow:0 0 .6cqw #1a0c04}
-.face p,.spot>p{margin:0;left:26%;width:48%;top:75%;height:11%;display:flex;align-items:center;justify-content:center;overflow:hidden;white-space:nowrap;color:#fff;font:700 calc(var(--s)*.1cqw*var(--fit,1))/1 Tajawal,sans-serif;padding-top:.8%;text-shadow:0 .15cqw .3cqw #000}
+.hole span,.who{left:26%;top:22.8%;width:48%;height:48%;border-radius:50%}.who{object-fit:cover}
+.hole span{display:grid;place-items:center;color:#fff;font-size:calc(var(--s)*.24cqw);line-height:1;text-shadow:0 0 .6cqw #1a0c04}
+.spot>p{margin:0;left:26%;width:48%;top:75%;height:11%;display:flex;align-items:center;justify-content:center;overflow:hidden;white-space:nowrap;color:#fff;font:700 calc(var(--s)*.1cqw*var(--fit,1))/1 Tajawal,sans-serif;padding-top:.8%;text-shadow:0 .15cqw .3cqw #000}
 .pop{position:absolute;white-space:nowrap;color:#fff;font-size:3cqw;-webkit-text-stroke:.6cqw var(--ink);paint-order:stroke fill;animation:rise 1.5s ease-out forwards;pointer-events:none}
 .pop.bonus{font-size:3.8cqw}
 @keyframes rise{from{transform:translate(-50%,0)}70%{opacity:1}to{transform:translate(-50%,-11cqw);opacity:0}}
@@ -190,8 +196,9 @@ button:disabled{opacity:.5;cursor:default}
 #tally li{display:flex;gap:8px;align-items:center;padding:3px 0;break-inside:avoid}
 #tally img{width:27px}#tally b{margin-inline-start:auto}
 #close{display:none;width:auto;margin:0}
+#under #feed{position:absolute;top:3cqw}
 /* a phone held upright: the picture is the whole screen */
-@media(max-width:760px) and (max-aspect-ratio:3/4){#stage{width:100vw;height:100dvh;aspect-ratio:auto}}
+@media(max-width:760px) and (max-aspect-ratio:3/4){#frame{width:100vw;height:100dvh;aspect-ratio:auto}}
 @media(max-width:760px){html,body{background:#cb9c72}html:has(.won),html:has(.won) body{background:#6b4a5c}body{grid-template-columns:minmax(0,1fr)}aside{position:fixed;inset:auto 0 0;width:auto;height:auto;max-height:78%;border-radius:18px 18px 0 0;box-shadow:0 -6px 0 #2a150933;z-index:5}aside:not(.open){display:none}#close{display:block}}
 body.clean aside{display:none}
 /* where the panel is always open its button has nothing to do */
@@ -199,17 +206,20 @@ body.clean aside{display:none}
 /* a low picture: the button stays clear of the boards */
 @container (max-height:600px){#gear{min-height:0;font-size:11px;padding:3px 9px 0}}
 body.clean #gear{opacity:0}body.clean #gear:hover,body.clean #gear:focus-visible{opacity:1}
-@media(prefers-reduced-motion:reduce){.pop{animation-duration:.01s;animation-delay:1.2s}.crown,.card,.also,.seal,.seal *,.face *,#count .gold{animation:none}}
+.split .reel{-webkit-mask-image:linear-gradient(#0000,#000 8%,#000 92%,#0000),linear-gradient(90deg,#0000,#000 13%,#000 87%,#0000);mask-image:linear-gradient(#0000,#000 8%,#000 92%,#0000),linear-gradient(90deg,#0000,#000 13%,#000 87%,#0000);-webkit-mask-composite:source-in;mask-composite:intersect}
+.split #pad{--row:min(9.2cqw,(80cqh - var(--top))/var(--n))}
+.split .seal{padding:21cqw 0 0}.split .stand{margin:0 0 -40cqw;transform:scale(.9);transform-origin:50% 0}@container (min-aspect-ratio:84/100){.split .stand{transform:scale(.7)}}
+@media(prefers-reduced-motion:reduce){#pad .gift{animation:none!important}.pop{animation-duration:.01s;animation-delay:1.2s}.crown,.card,.also,.seal,.seal *,#count .gold{animation:none}}
   #ready { white-space: pre-line; }
   #film { position: fixed; left: 0; bottom: 0; width: 2px; height: 2px; opacity: .01; pointer-events: none; }
 </style>
 </head>
 <body>
 <main class="wrap">
+  <div id="frame">
   <div id="stage">
     <canvas id="view" aria-label="سباق الطائرات"></canvas>
     <div id="veil"></div>
-    <div id="faces"></div>
     <div id="pops"></div>
     <div class="top">
       <div id="slot"><div id="ways" hidden></div></div>
@@ -227,9 +237,11 @@ body.clean #gear{opacity:0}body.clean #gear:hover,body.clean #gear:focus-visible
       <button id="talkStop" type="button">إيقاف التجربة</button>
     </div>
     <div id="demo" hidden>تجربة: مشاهدون وهميون</div>
-    <button id="gear" type="button">الإعدادات</button>
     <div id="wait" class="big"><span id="load">سباق الدول<br>جاري تجهيز الطائرات</span>
       <div id="keep" hidden><progress id="kept" max="1" value="0"></progress><b id="keptNote"></b><small>تتحمّل مرة واحدة وتنحفظ في جوالك</small><button id="skip" type="button" hidden>ادخل الآن والباقي يكمل لحاله</button></div></div>
+  </div>
+  <div id="under" hidden><img alt=""><video muted loop playsinline></video><video class="sky" muted loop playsinline></video></div>
+  <button id="gear" type="button">الإعدادات</button>
   </div>
 </main>
 <aside id="panel" aria-label="لوحة المذيع">
@@ -269,6 +281,12 @@ body.clean #gear{opacity:0}body.clean #gear:hover,body.clean #gear:focus-visible
   <label class="check" for="taps"><input type="checkbox" id="taps" checked>التشجيع بلمس الأعلام</label>
   <p>تتوقف التجربة تلقائياً عند الاتصال بالبث، فلا يُحسب إلا تشجيع المشاهدين.</p>
   </div></details>
+  <details class="fold" name="fold"><summary>الفيديو تحت اللعبة</summary><div>
+  <label class="check" for="split"><input type="checkbox" id="split">مساحة تحت اللعبة: ألعاب نارية وفيديو يتكرر</label>
+  <label for="underFilm">اختر الفيديو من جوالك<input id="underFilm" type="file" accept="video/*"></label>
+  <button id="underOwn" type="button">رجّع فيديو اللعبة</button>
+  <p id="underNote" role="status"></p>
+  </div></details>
   <details class="fold" name="fold"><summary>الصوت</summary><div>
   <label class="check" for="sound"><input type="checkbox" id="sound" checked>الصوت</label>
   <label class="check" for="engine"><input type="checkbox" id="engine" checked>صوت محركات الطائرات</label>
@@ -294,7 +312,6 @@ body.clean #gear{opacity:0}body.clean #gear:hover,body.clean #gear:focus-visible
   <details class="fold" id="giftBox" name="fold"><summary>هدايا الدول</summary><div>
   <p>22 دولة لكل واحدة منها هدية بعملة واحدة، وبقية دول العالم تدخل بكتابة اسمها أو علمها. وتقدر تعطي أي دولة هدية من هنا. من يرسل هدية الدولة تدخل طائرة الدولة، وما تروح إلا لها. وبقية هدايا الداعم تروح للدولة اللي كتب اسمها، وإذا ما كتب اسم، فأول هدية دولة يرسلها تثبّت دولته.</p>
   <p>تيك توك يعرض هدايا مختلفة حسب البلد. إذا ما لقيت هدية عندك، غيّرها من هنا. وأي هدية بعملة واحدة تصل في بثك تنضاف للقائمة.</p>
-  <label class="check" for="photos"><input type="checkbox" id="photos" checked>صورة أقوى داعم فوق طائرة المركز الأول</label>
   <label class="check" for="icons"><input type="checkbox" id="icons" checked>إظهار صورة الهدية تحت علم الدولة</label>
   <label for="giftSeek">ابحث عن دولة<input id="giftSeek" type="search" autocomplete="off" placeholder="البرازيل"></label><div id="gifts"></div>
   </div></details>

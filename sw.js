@@ -8,7 +8,7 @@ const kept = async req => {
   const url = req.url.split(/[?#]/)[0], box = await caches.open(BOX), hit = await box.match(url);
   if (hit) return hit;
   const r = await fetch(req);
-  if (r.status === 200 && url.endsWith('.mp3')) await box.put(url, r.clone()).catch(() => {});      // an anthem, heard for the first time
+  if (r.status === 200 && /\.mp3$|\/(wave|glow)_\w+\.webp$/.test(url)) await box.put(url, r.clone()).catch(() => {});      // an anthem or a moving flag, wanted for the first time
   return r;
 };
 const newest = async req => {
