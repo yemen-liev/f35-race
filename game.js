@@ -160,7 +160,21 @@ const sandMat = new THREE.MeshLambertMaterial({ map: sandMap });
 sandMat.onBeforeCompile = s => { s.uniforms.rush = rush; s.fragmentShader = 'uniform float rush;\n' + s.fragmentShader.replace('#include <map_fragment>',
   // at speed the grains smear into streaks along the way: the same sand, stretched eight times
   'float g=mix(texture2D(map,vMapUv).r,texture2D(map,vMapUv*vec2(1.,.12)).r,rush); float h=texture2D(map,vMapUv*.23).r; diffuseColor.rgb=mix(vec3(.40,.22,.11),vec3(.66,.43,.24),smoothstep(.02,.5,mix(g,h,.4)));'); };
-const ground = new THREE.Mesh(new THREE.PlaneGeometry(1400, 1400), sandMat);
+// the course is an airport's runway through that sand: tar and stones, worn, with the joints it was laid in and the rubber of landings (asphalt.py)
+const EDGELINE = 62, runwayMat = new THREE.MeshLambertMaterial({ map: sandMap }), tarmac = { value: texture('assets/asphalt.jpg', [1, 1]) };
+tarmac.value.colorSpace = THREE.NoColorSpace;
+runwayMat.onBeforeCompile = s => {
+  sandMat.onBeforeCompile(s); s.uniforms.tarmac = tarmac;
+  s.fragmentShader = 'uniform sampler2D tarmac;\n' + s.fragmentShader.replace('#include <color_fragment>', `
+  vec2 at=vMapUv; float x=abs(at.x*100.-700.);
+  float stone=mix(texture2D(tarmac,at*5.).r,texture2D(tarmac,at*vec2(5.,.6)).r,rush);        // at speed the stones run into lines
+  vec3 t=texture2D(tarmac,at).rgb; float far=texture2D(tarmac,at*vec2(.31,.17)+.37).g;       // and once more, large, so that the tile does not show
+  vec3 road=vec3(.150,.150,.158)*(.62+.90*stone)*(.45+1.1*mix(t.g,far,.4)); road=mix(road,vec3(.035,.035,.04),t.b*.75);
+  float line=smoothstep(.75,.55,abs(x-${EDGELINE}.)); road=mix(road,vec3(.80,.78,.72)*(.8+.4*stone),line*.92);
+  diffuseColor.rgb=mix(road,diffuseColor.rgb,smoothstep(${EDGELINE}.+3.5,${EDGELINE}.+6.,x+(h-.3)*5.));
+#include <color_fragment>`);
+};
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(1400, 1400), runwayMat);
 ground.rotation.x = -Math.PI / 2;
 ground.receiveShadow = true;
 scene.add(ground);
@@ -176,12 +190,9 @@ function field(geo, mat, places, period, shadow) {
   moving.push([m, period]);
   return m;
 }
-const white = new THREE.MeshLambertMaterial({ color: '#f7f2e8' }), red = new THREE.MeshLambertMaterial({ color: '#c8102e' });
+const white = new THREE.MeshLambertMaterial({ color: '#f7f2e8' });
 const COURSE = 10, EDGE = COURSE * LANE / 2 + 6, rows = [...Array(24)].map((_, i) => -560 + i * 30), long = rows.filter((_, i) => i % 2 === 0);
 const lanes = field(new THREE.BoxGeometry(.7, .1, 30), white, long.flatMap(z => [...Array(COURSE + 3)].map((_, k) => [(k - COURSE / 2 - 1) * LANE, .08, z])), 60);
-// one side at a time, so the course can widen as aircraft join
-const posts = [-1, 1].flatMap(side => [0, 1].map(odd => Object.assign(field(new THREE.BoxGeometry(2.6, 4, 2.6), odd ? red : white,
-  long.filter((_, i) => i % 2 === 0).flatMap(z => [0, 1, 2, 3, 4].filter(k => k % 2 === odd).map(k => [0, 2 + 4 * k, z])), 120, true), { side })));
 
 // streaks of air rushing past, faster than the ground; the harder the race, the clearer they are
 const airMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
@@ -845,14 +856,12 @@ const EYE = new THREE.Vector3(), LOOK = new THREE.Vector3();
 let crew = race.active.length, CLOSER = 1, FRONT = -44, measured = 0, under = .16, foot = 0, nudge = 0, lead = -1;   // lead: whose aircraft is first, -1 before anyone has points
 function frameCrew(dt) {
   crew += (race.active.length + (lead < 0 ? 0 : .8) - crew) * Math.min(1, dt * 1.8);
-  const edge = crew * LANE / 2 + 6;
   CLOSER = Math.max(.62, Math.min(1, (crew + 3) / 13));
   EYE.set(0, 158 * CLOSER, 128 * CLOSER); LOOK.set(0, 0, 0);
   // how far ahead there is room: a leader's nose just below the line of news, with its supporter's picture between them, whatever the height of the screen
   if (clock > measured || !H) { measured = clock + 1; foot = H ? $('slot').getBoundingClientRect().top - $('stage').getBoundingClientRect().top : 0; under = H ? (foot + (race.phase === 'race' ? 0 : $('slot').offsetHeight) + W * (jets[lead]?.face ? FACE[0] * .875 / 100 : .012)) / H : .14; }
   const up = Math.atan((1 - 2 * (under - .004 - .055)) * Math.tan(camera.fov * Math.PI / 360)), nose = EYE.z - (EYE.y - 20) / Math.tan(Math.max(.3, Math.atan2(EYE.y, EYE.z) - up));
   FRONT = Math.max(-170, Math.min(20, (nose + 11 - nudge) / CLOSER));
-  for (const m of posts) m.position.x = m.side * edge;
   lanes.position.x += ((race.active.length % 2 ? LANE / 2 : 0) - lanes.position.x) * Math.min(1, dt * 1.8);
 }
 frameCrew(1);
@@ -1268,7 +1277,6 @@ function frame(real) {
   if (flameMat) flameMat.uniforms.t.value = clock * 22 % 8;
 
   if (won && home && endGate.position.z > home.z + 6) endGate.visible = false;
-  for (const m of posts) m.visible = !won;    // a post must not pass between the camera and the winner
   // the camera plays the moves keyed in Blender, easing into each from wherever it was
   const since = clock - cutAt;
   if (won) {
