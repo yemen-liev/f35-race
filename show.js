@@ -221,7 +221,8 @@ export class Drones {
 
   /** Read the flag's picture into the lights; a black stripe still glows, or its lights would be dark specks on the sky. */
   paint(img) {
-    this.img = img;
+    this.img = img; this.ready = false;
+    img.loading = 'eager';                                       // a lazy picture outside the page is never fetched: the flag before it would stay
     if (!img.complete || !img.naturalWidth) { img.addEventListener('load', () => { if (this.img === img) this.paint(img); }, { once: true }); return; }
     const c = document.createElement('canvas'); c.width = this.wide; c.height = this.high;
     const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(img, 0, 0, c.width, c.height);
@@ -229,10 +230,12 @@ export class Drones {
     for (let i = 0; i < d.length / 4; i++) { const lift = Math.max(0, .2 - Math.max(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]) / 255); this.col.setXYZ(i, d[i * 4] / 255 + lift, d[i * 4 + 1] / 255 + lift, d[i * 4 + 2] / 255 + lift); }
     this.col.needsUpdate = true;
     this.shape = img.naturalHeight / img.naturalWidth;
+    this.ready = true;
   }
 
-  /** want: 1 to gather, 0 to scatter. */
+  /** want: 1 to gather, 0 to scatter. Without the right picture the sky stays empty. */
   tick(dt, want, height) {
+    if (!this.ready) want = 0;
     this.on += Math.max(-dt / 1.1, Math.min(dt / 1.5, want - this.on));
     this.mesh.visible = this.on > .01;
     this.u.on.value = this.on; this.u.t.value += dt; this.u.px.value = height;

@@ -92,7 +92,7 @@ export const need = n => NEED[Math.min(n, LAST)];
 export function levelOf(xp) { let n = 1; while (n < LAST && xp >= NEED[n + 1]) n++; return n; }
 export const LAUNCH = 3; // seconds from the support that starts a race to the start
 export const COUNTDOWN = 6, FINISH = 4, PODIUM = 8;
-export const SHOW = 20, SALUTE = 4.5; // seconds: the winner's display, then a salute to its best supporter; the second and the third are only named on the results
+export const SHOW = 20, SALUTE = 4.5, PAGE = 6.6; // seconds: the winner's display; a light one for the second and for the third; and after the results a page for the best supporters of the three
 const PLACES = 3;
 const SWITCH_GAP = 30000; // ms before one viewer may change country again
 
@@ -404,16 +404,19 @@ export class Race {
     this.levels = xp.map(levelOf);
   }
 
-  /** Who is saluted in the show: it belongs to the winner alone. */
-  salutes() { return this.result.heroes.filter(h => h.place === 1); }
+  /** Who flies after the winner, a light show each: the second and the third. */
+  salutes() { return this.result.heroes.filter(h => h.place > 1); }
 
-  /** Which part of the podium is on, and how far into it: the show, a salute (with its supporter), or the results. */
+  /** How long the podium takes: the show, the light ones, the results, and the supporters' page. */
+  long() { return this.result.winner < 0 ? PODIUM : SHOW + this.salutes().length * SALUTE + PODIUM + (this.result.heroes.length ? PAGE : 0); }
+
+  /** Which of these parts is on, and how far into it. */
   act() {
     if (this.phase !== 'podium' || !(this.result.winner >= 0)) return { part: 'results', t: 0 };
-    const all = this.salutes(), t = SHOW + all.length * SALUTE + PODIUM - this.left;
+    const all = this.salutes(), t = this.long() - this.left, after = t - SHOW - all.length * SALUTE;
     if (t < SHOW) return { part: 'show', t };
-    const i = Math.floor((t - SHOW) / SALUTE);
-    return i < all.length ? { part: 'salute', i, hero: all[i], t: t - SHOW - i * SALUTE } : { part: 'results', t: t - SHOW - all.length * SALUTE };
+    if (after < 0) { const i = Math.min(all.length - 1, Math.floor((t - SHOW) / SALUTE)); return { part: 'salute', i, hero: all[i], t: t - SHOW - i * SALUTE }; }
+    return after < PODIUM || !this.result.heroes.length ? { part: 'results', t: after } : { part: 'page', t: after - PODIUM };
   }
 
   /** The aircraft line up; the first support sends them off, also support that came during the last show. `now` does not wait for it. */
@@ -478,7 +481,7 @@ export class Race {
       }
       this.enter('finish', FINISH);
     } else if (this.phase === 'finish') {
-      this.enter('podium', this.result.winner < 0 ? PODIUM : SHOW + this.salutes().length * SALUTE + PODIUM);
+      this.enter('podium', this.long());
     } else if (this.settings.autoNext) this.start();
     else this.stop();
   }
