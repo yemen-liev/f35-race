@@ -5,7 +5,7 @@ import { streaks, resume } from './events.js';
 import { Trails, Arms, Drones, Fireworks, Rings, Sparks, burning, flames, follow, glowing } from './show.js';
 import { Songs } from './songs.js';
 import { keepAll } from './store.js';
-import { LAST, LAUNCH, PODIUM, need, step, levelOf, ahead, COUNTRIES as ALL, SALUTE, DEFAULTS, MAX, Race, GIFTS, sameGift, findCountry, bare, lineup, normalize } from './rules.js';
+import { LAST, LAUNCH, PODIUM, need, step, levelOf, ahead, apart, COUNTRIES as ALL, SALUTE, DEFAULTS, MAX, Race, GIFTS, sameGift, findCountry, bare, lineup, normalize } from './rules.js';
 
 const $ = id => document.getElementById(id);
 const store = {
@@ -130,8 +130,8 @@ const air = new THREE.HemisphereLight('#f3f0ff', '#a8703f', 1.5), sun = new THRE
 scene.add(air);
 sun.position.set(-62, 80, 40);
 sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
-Object.assign(sun.shadow.camera, { left: -75, right: 75, top: 95, bottom: -95, near: 1, far: 260 });
+sun.shadow.mapSize.set(3072, 2304);                 // as fine as it was, over a longer stretch: whoever leads flies far ahead, and its shadow must be whole
+Object.assign(sun.shadow.camera, { left: -152, right: 75, top: 115, bottom: -95, near: 1, far: 260 });
 scene.add(sun);
 
 const load = new THREE.TextureLoader();
@@ -1184,6 +1184,9 @@ function frame(real) {
   if (won) home ??= jets[race.result.winner].root.position.clone(); else { pose = null; glide.set(0, 0, 0); }
   if (won && flying) { carry(act); home.addScaledVector(glide, Math.min(dt, act.t)); glide.multiplyScalar(Math.exp(-dt / .55)); if (act.part === 'results') updraft *= Math.exp(-dt / 1.1); fall = act.part === 'show' ? 0 : Math.max(0, updraft - glide.y); } else updraft = fall = 0;
   race.active.forEach(jetOf);
+  // its lane; and once somebody has flown ahead, those beside the room it leaves move into it a little, so their wings keep clear
+  const crews = race.active.length, lanesOf = race.active.map((_, s) => (s - (crews - 1) / 2) * LANE + (throne < 0 ? 0 : (Math.sign(s - throne) - (crews - 1 - 2 * throne) / crews) * 2.1));   // the row as a whole stays in the middle
+  const seats = racing && top > 0 ? apart(race.active.map((c, s) => { const j = jets[c], size = j.size * (j.wide || 1); return { lane: lanesOf[s], z: j.z, half: 5.3 * size, far: 15 * size }; }), LANE * .85, 2.5) : lanesOf;
   jets.forEach((j, i) => {
     // its place on the course is its points: it goes forward with support, stays there, and the order on screen is the ranking
     const place = order.indexOf(i), slot = race.active.indexOf(i);
@@ -1205,7 +1208,7 @@ function frame(real) {
     }
     if (!j.flew) { j.flew = true; j.ready = false; j.asked = clock; unpack(j); }
     if (!j.ready && clock - j.asked < 2) { j.root.visible = false; j.x = null; j.z = Math.max(j.z, race.phase === 'wait' ? 0 : BEHIND); return; }
-    const lane = (slot - (race.active.length - 1) / 2) * LANE + (throne < 0 ? 0 : (Math.sign(slot - throne) - (race.active.length - 1 - 2 * throne) / race.active.length) * 2.1);   // the row as a whole stays in the middle
+    const lane = won ? j.lane ?? lanesOf[slot] : j.lane = seats[slot];
     const star1 = won && star === i;
     j.size += ((i === first ? BIG : star1 ? 1.15 : 1) - j.size) * Math.min(1, dt * (i === first ? 1.4 : star1 ? .8 : 3));      // it grows once its neighbours have made room
     const grown = (j.size - 1) / (BIG - 1);

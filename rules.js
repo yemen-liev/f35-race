@@ -500,3 +500,23 @@ export function ahead(points) {
   }
   return at[0] > 1 ? at.map(a => a / at[0]) : at;
 }
+
+/**
+ * Where aircraft fly side by side without touching: each keeps its lane, and those level with each other move a little
+ * into the room beside them that others have left. `row` runs from left to right: { lane, z, half (its span), far (how long it is) }.
+ * Nobody leaves its lane by more than `most`, changes places, or goes past the outermost lanes.
+ */
+export function apart(row, most, gap) {
+  const x = row.map(r => r.lane), n = row.length, left = Math.min(...x), right = Math.max(...x), pairs = [];
+  for (let a = 0; a < n; a++) for (let b = a + 1; b < n; b++) {
+    const k = Math.max(0, Math.min(1, (1.8 - Math.abs(row[a].z - row[b].z) / ((row[a].far + row[b].far) / 2)) / .6));      // 1: level, 0: clear of each other
+    if (k > 0) pairs.push([a, b, (row[a].half + row[b].half + gap) * k * k * (3 - 2 * k)]);
+  }
+  if (!pairs.length) return x;
+  for (let turn = 0; turn < 150; turn++) {           // all give way together, so what is missing is shared evenly
+    const push = x.map((v, i) => (row[i].lane - v) * .02);
+    for (const [a, b, need] of pairs) { const less = need - (x[b] - x[a]); if (less > 0) { push[a] -= less * .3; push[b] += less * .3; } }
+    for (let i = 0; i < n; i++) x[i] = Math.max(left, row[i].lane - most, Math.min(right, row[i].lane + most, x[i] + push[i]));
+  }
+  return x;
+}
