@@ -10,10 +10,14 @@ const people = new Map();  // every sign of a viewer -> the one the game knows t
 const trim = (map, most) => { if (map.size > most) map.delete(map.keys().next().value); };
 const number = x => { const s = String(x ?? ''); return s === '0' ? '' : s; };
 
-// the gift's own picture, only from TikTok's picture servers
+// pictures come only from TikTok's own picture servers
 function picture(data, g) {
-  const im = g.image ?? g.icon ?? {}, all = [data.giftPictureUrl, g.giftPictureUrl, im.giftPictureUrl, im.urlList, im.url, im.mUrls, im.urls].flat();
-  return all.find(u => typeof u === 'string' && /^https:\/\/[\w.-]+\.(tiktokcdn(-\w+)?|ibyteimg)\.com\//.test(u)) ?? '';
+  const im = g.image ?? g.icon ?? {};
+  return ours([data.giftPictureUrl, g.giftPictureUrl, im.giftPictureUrl, im.urlList, im.url, im.mUrls, im.urls]);
+}
+const faceOf = u => ours([u.avatarThumb, u.avatarMedium, u.avatarLarge, u.profilePicture, u.profilePictureUrl].flatMap(a => a?.urlList ?? a?.url ?? a?.urls ?? a ?? []));
+function ours(list) {
+  return list.flat().find(u => typeof u === 'string' && /^https:\/\/[\w.-]+\.(tiktokcdn(-\w+)?|ibyteimg)\.com\//.test(u)) ?? '';
 }
 
 function who(data) {
@@ -26,7 +30,8 @@ function who(data) {
   for (const k of keys) { people.delete(k); people.set(k, rec); trim(people, 20000); }
   // a name of nothing but invisible characters would be saluted as an empty line
   const shown = [u.nickname, u.displayId, u.uniqueId].map(n => String(n ?? '').replace(/[\p{Cf}\p{Zl}\p{Zp}\u3164\u115f\u1160\uffa0]/gu, '').replace(/\s+/g, ' ').trim()).find(Boolean) ?? 'مشاهد';
-  return user ? { user, name: [...shown].slice(0, 24).join('') } : null;
+  const face = faceOf(u);
+  return user ? { user, name: [...shown].slice(0, 24).join(''), ...(face && { face }) } : null;
 }
 
 export function fromComment(data) {

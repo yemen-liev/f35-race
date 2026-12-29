@@ -30,12 +30,13 @@ const digits = text => { const s = el('span', { className: 'digits', role: 'img'
 
 for (const n of ['red', 'dark', 'cream']) $('stage').style.setProperty('--' + n + '-board', `url("${asset(`assets/ui_${n}.webp`)}")`);
 
-const INVITE = 'حط اسم بلدك وادخل التحدي';       // nothing on screen may ask for gifts: TikTok can restrict a stream for it
+// Nothing on screen may ask for gifts: TikTok can restrict a stream for it.
 const saved = store.get('settings', {});
 if (saved.launch === 'gift') delete saved.launch;
 delete saved.doubleEnd;
 if (!store.get('coin20')) { delete saved.coin; store.set('settings', saved); store.set('coin20', true); }
-if (!store.get('points2')) { for (const k of ['coin', 'comment', 'likesPerPoint']) delete saved[k]; store.set('settings', saved); store.set('points2', true); }   // now 10 a coin, 3 a comment, 1 a like
+if (!store.get('points2')) { for (const k of ['coin', 'comment', 'likesPerPoint']) delete saved[k]; store.set('settings', saved); store.set('points2', true); }   // 3 a comment, 1 a like
+if (!store.get('points3')) { delete saved.coin; store.set('settings', saved); store.set('points3', true); }       // now 30 a coin
 const race = new Race(COUNTRIES, saved, onRace, starters());
 let wins = store.get('wins', {});            // by country id, so changing the line-up keeps them
 if (Array.isArray(wins)) wins = Object.fromEntries(wins.map((w, i) => [ALL[i].id, w]));
@@ -43,6 +44,11 @@ function setRecord(w, x) {                   // races won, and the points of tho
   wins = w;
   COUNTRIES.forEach((c, i) => { race.wins[i] = w[c.id] ?? 0; });
   race.setXp(COUNTRIES.map(c => x[c.id] ?? 0));
+}
+if (!store.get('levels3')) {                 // a coin gives three times the points now and a level asks for three times as many: what each country had keeps it on its level
+  const more = xp => Object.fromEntries(Object.entries(xp ?? {}).map(([id, n]) => [id, n * 3])), real = store.get('real');
+  store.set('xp', more(store.get('xp', {}))); if (real) store.set('real', { ...real, xp: more(real.xp) });
+  store.set('levels3', true);
 }
 setRecord(wins, store.get('xp', {}));
 navigator.storage?.persist?.().catch(() => {});     // levels stay from one broadcast to the next: ask the phone not to clear them by itself
@@ -90,6 +96,7 @@ const came = { comment: 0, like: 0, gift: 0 }, log = [];
 let where = null;
 function take(ev) {
   where = [];
+  meet(ev);
   race.handle(ev);
   came[ev.type] += ev.type === 'like' ? ev.count : ev.type === 'gift' ? Math.max(1, Math.round(ev.coins / (ev.price || ev.coins || 1))) : where.some(d => d.type === 'comment') ? 1 : 0;
   const to = where.filter(d => d.type === 'gift').at(-1);
@@ -357,13 +364,13 @@ function dress(j, n) {                             // puts on what its level has
 const WIND = 62;                                   // how fast the air takes it back
 const LIFT = 4;                                    // how much higher the two fly
 function stripes(j, root, moved, life, show) {
-  const n = j.inks.length, from = j.puffs ??= [];
+  const n = j.inks.length, from = j.puffs ??= [], f = lie(j, root, beat);
   j.reach = [-1, 1].map((wing, w) => { const far = show ? 1e9 : clear(j, wing), was = j.reach?.[w] ?? far; return far < was ? Math.max(far, was - moved * 3) : Math.min(far, was + moved * .6); });      // in quickly, out slowly
   for (let k = 0; k < n * 2; k++) {
     const wing = k < n ? -1 : 1, c = wing < 0 ? k : 2 * n - 1 - k, s = root.scale.x;           // the whole flag on each side, mirrored
-    const at = v3.set(wing * mix(3.1, 1.6, c / (n - 1)), 0, 6.8).multiplyScalar(s).applyQuaternion(root.quaternion).add(root.position);
+    const at = v3.set(0, 0, 6.8).multiplyScalar(s).applyQuaternion(root.quaternion).add(root.position).addScaledVector(f.side, wing * mix(3.1, 1.6, c / (n - 1)) * s * f.in);
     let r = from[k];
-    if (r) r.at.z += moved;
+    if (r) { r.at.z += moved; if (show) r.at.y -= fall * beat; }
     if (!r || r.show !== show || r.band.closed || r.at.distanceTo(at) > 40) r = from[k] = { show, at: new THREE.Vector3(), band: dyed.open(j.inks[c], life, 1, 1) };
     r.at.copy(at);
     if (!r.band) { from[k] = null; continue; }
@@ -437,9 +444,9 @@ function perks(dt, run, order, won, act) {
     const show = won && flying;
     if (n >= 3) j.blaze.uniforms.on.value = 1;
     mates(j, dt, many.includes(i) && !CALM && !(show && (act.part === 'salute' || act.part === 'show' && act.t > 12.2)), show, CALM || n < 2 || won && act.part === 'results');
-    if (n >= 1 && !CALM && !(show && act.part === 'salute' && act.t < 1.5)) { const hang = show && i === race.result?.winner; stripes(j, j.root, show ? run : WIND * dt, hang ? 2.4 : .68, hang); } else j.puffs = null;
+    if (n >= 1 && !CALM) { const hang = show && i === race.result?.winner; stripes(j, j.root, show ? run : WIND * dt, hang ? 2.4 : .68, hang); } else j.puffs = null;
   });
-  dyed?.tick(dt, won && flying ? run : 62 * dt, camera);
+  dyed?.tick(dt, won && flying ? run : 62 * dt, camera, fall * dt);
 }
 
 /* ---------- what the race tells the screen ---------- */
@@ -482,11 +489,70 @@ function pop(j, text, gift) {
   pops++;
   const p = el('div', { className: 'pop big' + (gift ? ' bonus' : ''), textContent: text });
   const top = j.sy - (gift ? 30 : 4), least = (under + .015) * H + W * .11;     // it rises by 11% of the width: from no higher than keeps it clear of the words above
-  const aside = top < least ? (j.sx > W / 2 ? -1 : 1) * W * .17 : 0;            // there it goes up beside the aircraft, not over it
+  const aside = top < least || j.face ? (j.sx > W / 2 ? -1 : 1) * W * (j.face ? .2 : .17) : 0;            // there it goes up beside the aircraft, not over it
   p.style.left = Math.max(W * .07, Math.min(W * .93, j.sx + aside + (Math.random() - .5) * (aside ? 8 : 26))) + 'px';
   p.style.top = Math.max(top, least) + 'px';
   $('pops').append(p);
   setTimeout(() => { p.remove(); pops--; }, 1500);
+}
+// The best supporters of the first three countries, over their aircraft: the picture of their account in a crowned frame made in Blender, the name on its plate.
+const faces = new Map(), WORTH = 30;               // viewer -> the address of the picture, kept for this evening only. WORTH: points it takes, one gift
+function meet(ev) { if (ev?.user && ev.face) { faces.delete(ev.user); faces.set(ev.user, ev.face); if (faces.size > 4000) faces.delete(faces.keys().next().value); } }
+const FACE = [19, 16, 16];                          // how wide a frame is, in hundredths of the picture: the first keeps it, the others grow smaller with their aircraft
+const faceSize = j => j.facePlace ? Math.max(10.5, Math.min(16, j.spot.half * 200 / W)) : FACE[0];
+let looked = -9;
+function framed(f, i, place) {                     // `place`: 0 gold, 1 silver, 2 bronze
+  const src = faces.get(f.user) ?? '', name = el('bdi', { textContent: f.name }), line = el('p', {}, name), art = (kind, className = kind) => el('img', { className, src: asset(`assets/face_${kind}${place + 1}.webp`), alt: '' });
+  const box = el('div', { className: 'face' }, art('glow'), el('div', { className: 'fire' }, art('fire', '')), el('span', { textContent: [...f.name][0] ?? '' }));
+  box.style.setProperty('--flag', COUNTRIES[i].colors[0]);
+  if (src) { const im = el('img', { className: 'who', src, alt: '', referrerPolicy: 'no-referrer' }); im.addEventListener('error', () => im.remove()); box.append(im); }       // without its picture the first letter stands there
+  box.append(art('frame'), line);
+  box.style.setProperty('--s', FACE[place]);
+  $('faces').append(box);
+  // a long name is written smaller, down to what can still be read; then its last letters give way
+  const fits = k => { line.style.setProperty('--fit', k); return name.getBoundingClientRect().width / box.getBoundingClientRect().width <= .65; };
+  if (!fits(1)) for (const k of [.92, .84, .76, .7]) if (fits(k)) break;
+  for (let n = [...f.name].length - 1; n > 3 && name.getBoundingClientRect().width / box.getBoundingClientRect().width > .65; n--) name.textContent = [...f.name].slice(0, n).join('').trim() + '…';
+  return box;
+}
+const over = (a, b) => Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]));
+function patrons(dt) {
+  const on = $('photos').checked && race.phase === 'race' && !(shot?.near > .05), fresh = on && (clock > looked + .4 || clock < looked);
+  if (fresh) {
+    looked = clock;
+    const best = race.best(), three = race.ranking().slice(0, 3);
+    jets.forEach((j, i) => {
+      const f = best.get(i), place = f?.points >= WORTH ? three.indexOf(i) : -1, key = place < 0 ? '' : [f.user, f.name, place, faces.get(f.user)].join('|');
+      if (key === (j.faceKey ?? '')) return;
+      const at = j.face?.at;
+      j.faceKey = key; j.face?.remove(); j.face = place < 0 ? null : framed(f, i, place); j.facePlace = place;
+      if (j.face) j.face.at = at;
+    });
+  }
+  const mine = jets.filter(j => j.face).sort((a, b) => a.facePlace - b.facePlace);
+  if (!mine.length) return;
+  for (const j of mine) { j.spot = noseOf(j); j.face.style.opacity = on && j.root.visible && j.spot.x > 0 ? 1 : 0; }
+  if (!on) return;
+  const boxes = [], ease = Math.min(1, dt * 4);
+  for (const j of mine) {                          // always right above its nose; only where two frames would touch does the lower place rise or come down a little
+    const s = faceSize(j) * W / 100, x = Math.max(W * .06 + s * .42, Math.min(W - s * .45, j.spot.x)), at = j.face.at ??= { s: s * .5, y: 0 };
+    let up = 0, least = 1e9;
+    for (const y of [0, -.2, .15, -.4]) {
+      const t = j.spot.y + (y - 1) * s, box = [x - s * .42, t + s * .04, x + s * .42, t + s * .98];
+      const cost = Math.abs(y) * .1 - (y === j.lift ? .02 : 0) + boxes.reduce((sum, o) => sum + over(box, o) / (s * s), 0);
+      if (cost < least) { least = cost; up = y; j.box = box; }
+    }
+    j.lift = up; boxes.push(j.box);
+    at.s += (s - at.s) * ease; at.y += (up - at.y) * ease;
+    j.face.style.transform = `translate(${(x - at.s / 2).toFixed(1)}px,${(j.spot.y + (at.y - 1) * at.s).toFixed(1)}px) scale(${(at.s / (FACE[j.facePlace] * W / 100)).toFixed(3)})`;
+    j.face.style.zIndex = 3 - j.facePlace;
+  }
+}
+function noseOf(j) {                               // where on the screen its nose is, and half its span; its own place, also while it flies a figure
+  v3.copy(j.seat); v3.z -= 8 * j.root.scale.x; v3.project(camera);
+  const x = (v3.x + 1) / 2 * W, y = (1 - v3.y) / 2 * H, gone = v3.z > 1;
+  v3.copy(j.seat); v3.x += 5.3 * j.root.scale.x; v3.project(camera);
+  return { x: gone ? -999 : x, y, half: Math.abs((v3.x + 1) / 2 * W - x) };
 }
 let shoutTimer, lastLead = -9, lastFull = -9, lastAsk = -9, lastShout = -9;
 function shout(country, name, points) { lastShout = clock; showBanner(el('bdi', { textContent: name }), ' يطلق ' + COUNTRIES[country].name, flag(country), el('bdi', { dir: 'ltr', textContent: '+' + num(points) })); }
@@ -521,7 +587,7 @@ function podium() {
   const { winner, points } = race.result;
   keepWins();
   tally();
-  const next = el('footer', { textContent: race.settings.autoNext ? (race.settings.launch === 'off' ? 'السباق القادم بعد لحظات' : INVITE) : 'شكراً لكل من شجّع' });
+  const next = el('footer', { textContent: race.settings.autoNext ? (race.settings.launch === 'off' ? 'السباق القادم بعد لحظات' : '') : 'شكراً لكل من شجّع' });
   if (winner < 0) {
     $('podium').replaceChildren(el('div', { className: 'crown' }, el('h1', {}, gold('nobody', 'لا فائز')), el('b', { textContent: 'لم تحصل أي دولة على تشجيع' }), el('div', { className: 'card' }, next)));
     return;
@@ -746,17 +812,19 @@ function fit() {
 const v3 = new THREE.Vector3(), back = new THREE.Vector3();
 const EYE = new THREE.Vector3(), LOOK = new THREE.Vector3();
 // the camera steps back as aircraft join; `crew` follows their number smoothly
-let crew = race.active.length, CLOSER = 1, FRONT = -44, measured = 0, under = .16, lead = -1;   // lead: whose aircraft is first, -1 before anyone has points
-const FAR = 1.24;                                    // seen from further off: small aircraft on a long field, so whoever is well supported is far ahead
+let crew = race.active.length, CLOSER = 1, FRONT = -44, MIDDLE = 0, measured = 0, under = .16, lead = -1;   // lead: whose aircraft is first, -1 before anyone has points
 function frameCrew(dt) {
   crew += (race.active.length + (lead < 0 ? 0 : .8) - crew) * Math.min(1, dt * 1.8);
-  const full = Math.max(0, Math.min(1, crew - 8)), wide = (1 + .12 * full) * FAR, edge = crew * LANE / 2 + 6;   // a full line-up needs room beside the route on the left
-  CLOSER = Math.max(.62, Math.min(1, (crew + 3) / 13));
-  EYE.set(-4 * full, 158 * CLOSER * wide, 128 * CLOSER * wide); LOOK.set(-4 * full, 0, 0);   // the front row stays below the boards
-  // how far ahead there is room: a leader's nose just below the line of news, whatever the height of the screen
-  if (clock > measured || !H) { measured = clock + 1; under = H ? ($('slot').getBoundingClientRect().bottom - $('stage').getBoundingClientRect().top + W * .072) / H : .16; }
+  const full = Math.max(0, Math.min(1, crew - 8)), edge = crew * LANE / 2 + 6;   // a full line-up needs room beside the route on the left
+  // as near as the row allows: two aircraft fill the picture, and every one that joins sends it back by the room it takes
+  const off = 20 + Math.max(74, (crew * LANE / 2 + 2) / .2);         // 20: they fly that much nearer to it than the ground
+  CLOSER = off / 282;
+  EYE.set(-4 * full, .777 * off, .63 * off); LOOK.set(-4 * full, 0, 0);   // the front row stays below the boards
+  // how far ahead there is room: a leader's nose just below the line of news, with its supporter's picture between them, whatever the height of the screen
+  if (clock > measured || !H) { measured = clock + 1; under = H ? ($('slot').getBoundingClientRect().bottom - $('stage').getBoundingClientRect().top + W * (jets[lead]?.face ? FACE[0] / 100 + .005 : .012)) / H : .14; }
   const up = Math.atan((1 - 2 * (under + .02 - .055)) * Math.tan(camera.fov * Math.PI / 360)), nose = EYE.z - (EYE.y - 20) / Math.tan(Math.max(.3, Math.atan2(EYE.y, EYE.z) - up));
   FRONT = Math.max(-170, Math.min(-40, (nose + 7) / CLOSER));
+  MIDDLE = EYE.x + .1 * Math.tan(camera.fov * Math.PI / 360) * camera.aspect * (EYE.length() + 40 * CLOSER - 12);      // the picture is drawn a twentieth to the left, so its middle is this far right
   for (const m of posts) m.position.x = m.side * edge;
   lanes.position.x += ((race.active.length % 2 ? LANE / 2 : 0) - lanes.position.x) * Math.min(1, dt * 1.8);
 }
@@ -789,20 +857,62 @@ function fly(root, path, act, mirror) {
   root.position.copy(home).add(back);
   root.quaternion.copy(turned);
 }
-// The winner's three flights are one: each begins where the last one left it, if that was in the picture.
+// The winner's three flights are one: each takes over the place, the speed, the turn and the roll the last one ended with, if that was in the picture.
+const relative = new THREE.Quaternion(), facingNow = new THREE.Quaternion(), rolled = new THREE.Quaternion(), LEVEL = new THREE.Quaternion(), AXIS = new THREE.Vector3(0, 0, 1);
+const glide = new THREE.Vector3();       // the climb of the show dies away, camera and all, instead of stopping dead
+let updraft = 0, fall = 0;                           // the aircraft itself seems to climb on: what the camera loses, the air takes over, and the smoke goes on streaming down as it did
+function carry(act) {
+  if (act.part === 'show' || pose?.part !== 'show' || CALM) return;
+  const end = (path, i) => v3.fromArray(show[path][i + 1]).sub(back.fromArray(show[path][i])).multiplyScalar(show.fps);
+  glide.copy(end('winEye', show.winEye.length - 2)).sub(end('restEye', 0));
+  updraft = glide.y;
+}
+// Where the winner's paths have it at `t`. Before its supporter's flag it does not turn: it hangs there climbing, as it came, swings
+// softly from side to side, and pulls away over the right.
+function station(r, part, t) {
+  if (part !== 'salute') {
+    fly(r, part === 'show' ? 'jet' : 'rest', { t });
+    if (part === 'results') { const u = Math.max(0, t - PODIUM + 1.9); if (u) { r.position.x += 26 * u * u; r.position.z -= 14 * u * u; r.rotateZ(-1.1 * soft(u / 1.2)); } }      // and off before the next race
+    return;
+  }
+  const last = show.jet[show.jet.length - 1], in_ = soft(t / 1.6), swing = t * 1.9, u = Math.max(0, t - 3);
+  r.position.fromArray(last).add(home);
+  r.position.x += in_ * 4.5 * Math.sin(swing) + 26 * u * u; r.position.y += in_ * 3 * Math.sin(swing * .5) + 22 * u * u;
+  across.set(1, 0, 0); back.set(0, .955, -.296); v3.crossVectors(across, back);
+  r.quaternion.setFromRotationMatrix(facing.makeBasis(across, v3, back.negate()));
+  r.rotateY(-.10 * in_ * Math.cos(swing) - .5 * soft(u / 1.3)); r.rotateZ(-.34 * in_ * Math.cos(swing) - .8 * soft(u / 1.1));
+}
 function winner(j, act) {
   const r = j.root, part = act.part;
+  station(r, part, act.t);
   if (pose?.part !== part) {
     spotOn.copy(j.was).project(camera);
-    pose = { part, at: j.was.clone(), turn: j.faced.clone(), on: Math.abs(spotOn.x) < 1.3 && Math.abs(spotOn.y) < 1.2 && spotOn.z < 1, since: clock };
+    const long = part === 'show' ? .5 : part === 'salute' ? 1.5 : 3, on = Math.abs(spotOn.x) < 1.3 && Math.abs(spotOn.y) < 1.2 && spotOn.z < 1, last = pose, spin = last?.spin ?? 0;
+    pose = { part, long, on, since: clock, at: new THREE.Vector3(), turn: j.faced.clone(), go: last?.go ?? new THREE.Vector3(), spin: 0 };
+    // what is left of the last flight: how far off its place, how much faster, how turned; the roll goes on the way it went and runs out
+    spotOn.copy(r.position); facingNow.copy(r.quaternion);
+    station(r, part, act.t + .02); pose.fast = r.position.clone().sub(spotOn).multiplyScalar(-50);
+    r.position.copy(spotOn); r.quaternion.copy(facingNow);
+    pose.off = j.was.clone().addScaledVector(pose.go, beat).sub(r.position);
+    if (last) pose.fast.add(pose.go).sub(glide); else pose.fast.set(0, 0, 0);
+    relative.copy(r.quaternion).invert().multiply(pose.turn);
+    const now = 2 * Math.atan2(relative.z, relative.w), roll = now + spin * beat;
+    pose.swing = relative.clone().multiply(rolled.setFromAxisAngle(AXIS, -now));
+    pose.roll = roll; pose.rate = spin;
+    pose.end = 2 * Math.PI * Math.round((roll + spin * long / 2) / (2 * Math.PI));
+    if (spin && Math.abs(pose.end - roll) < Math.abs(spin) * long / 3) pose.end += 2 * Math.PI * Math.sign(spin);
   }
-  fly(r, part === 'show' ? 'jet' : part === 'salute' ? 'hero' : 'rest', act);
-  if (part === 'salute' && act.t > 2.1) { const u = act.t - 2.1; r.position.x += 24 * u * u; r.rotateZ(-.9 * soft(u)); }      // away to the side, not through the supporter's name
-  if (part === 'results') { const u = Math.max(0, act.t - PODIUM + 1.9); if (u) { r.position.x += 26 * u * u; r.position.z -= 14 * u * u; r.rotateZ(-1.1 * soft(u / 1.2)); } }      // and off before the next race
-  const long = part === 'show' ? .5 : 1.5, k = pose.on ? soft((clock - pose.since) / long) : 1;
-  if (k < 1) { spotOn.copy(r.position); facingNow.copy(r.quaternion); r.position.lerpVectors(pose.at, spotOn, k); r.quaternion.slerpQuaternions(pose.turn, facingNow, k); }
+  const u = clock - pose.since, x = Math.min(1, u / pose.long), k = 1 - soft(x);
+  if (pose.on && k > 0) {
+    r.position.addScaledVector(pose.off, k).addScaledVector(pose.fast, k * u);
+    const y = 1 - x, roll = pose.roll * (1 + 2 * x) * y * y + pose.rate * pose.long * x * y * y + pose.end * x * x * (3 - 2 * x);
+    r.quaternion.multiply(relative.slerpQuaternions(LEVEL, pose.swing, k)).multiply(rolled.setFromAxisAngle(AXIS, roll));
+  }
+  // remembered for the next flight
+  v3.copy(r.position).sub(home);
+  if (pose.seen && beat > 0) { pose.go.copy(v3).sub(pose.at).divideScalar(beat); relative.copy(pose.turn).invert().multiply(r.quaternion); let a = 2 * Math.atan2(relative.z, relative.w); if (a > Math.PI) a -= 2 * Math.PI; else if (a < -Math.PI) a += 2 * Math.PI; pose.spin = a / beat; }
+  pose.at.copy(v3); pose.turn.copy(r.quaternion); pose.seen = true;
 }
-const facingNow = new THREE.Quaternion();
 // Unpacking an aircraft's picture takes a phone longer than one frame: done aside, before it is drawn for the first time.
 let turn = Promise.resolve();
 function unpack(j) {
@@ -943,11 +1053,29 @@ function reload(j) {
 }
 // two ribbons of light in the flag's colours, from its wing tips
 function ribbons(j, dt) { tips(j, j.root, j, j.size, 95 * dt, j.move ? 1 : .5, 95 / 62); }
+// Which way its smoke lies: across the aircraft, and turning with it in every bend, but not twisted when it rolls round itself. The two sides are
+// alike, so after half a roll it lies as before; `in` is how much closer together the two are while the wings stand on edge.
+const across = new THREE.Vector3(), nose = new THREE.Vector3();
+function lie(keep, root, dt) {
+  const f = keep.lie ??= { side: new THREE.Vector3(), in: 1, at: -9 };
+  if (f.at === clock) return f;
+  across.set(1, 0, 0).applyQuaternion(root.quaternion); nose.set(0, 0, -1).applyQuaternion(root.quaternion);
+  if (clock - f.at > .25) { f.side.copy(across); f.in = 1; }
+  f.at = clock;
+  f.side.addScaledVector(nose, -f.side.dot(nose)).normalize();
+  let on = f.side.dot(across);
+  if (on < 0) { across.negate(); on = -on; }
+  const spin = (keep.rolls ??= 0) + (Math.acos(Math.min(1, Math.abs(across.dot(keep.wasSide ??= across.clone())))) / Math.max(dt, 1e-3) - keep.rolls) * Math.min(1, dt * 12);
+  keep.rolls = spin; keep.wasSide.copy(across);
+  f.side.lerp(across, Math.min(1, dt * 5 / (1 + 4 * spin * spin))).normalize();      // a bend is followed, a roll is not
+  f.in += (.85 + .15 * on - f.in) * Math.min(1, dt * 14);
+  return f;
+}
 // One fine unbroken line from each wing tip, left in the air it flew through.
 function tips(j, root, keep, size, moved, life, slip = 1) {
-  const from = keep.tip ??= [null, null];
+  const from = keep.tip ??= [null, null], f = lie(keep, root, beat);
   for (let k = 0; k < 2; k++) {
-    const at = v3.set(k ? 4.7 : -4.7, 0, 3).multiplyScalar(size).applyQuaternion(root.quaternion).add(root.position);
+    const at = v3.set(0, 0, 3).multiplyScalar(size).applyQuaternion(root.quaternion).add(root.position).addScaledVector(f.side, (k ? 4.7 : -4.7) * size * f.in);
     let r = from[k];
     if (r) r.at.z += moved;
     if (!r || r.band.closed || r.at.distanceTo(at) > 40) {
@@ -989,13 +1117,21 @@ function even(real) {
   return Math.max(0, beat + back);
 }
 
+// The show is flown by the race's clock, which jumps with every frame that comes late; here it runs as evenly as everything else.
+let played = { part: '', t: 0 };
+function steady(act, dt) {
+  const t = played.t + dt, off = act.t - t;
+  act.t = act.part === played.part && act.i === played.i && Math.abs(off) < .15 ? t + off * .04 : act.t;
+  played = act;
+  return act;
+}
 function frame(real) {
   const dt = even(real);
   fit();
   clock += dt;
   for (let s = Math.min(1, real); s > 0; s -= .1) race.tick(Math.min(.1, s));   // a slow phone skips pictures, not seconds
   const racing = race.phase === 'race' || race.phase === 'finish', won = race.phase === 'podium' && race.result?.winner >= 0;
-  const act = race.act(), star = act.part === 'salute' ? act.hero.country : race.result?.winner;
+  const act = steady(race.act(), dt), star = act.part === 'salute' ? act.hero.country : race.result?.winner;
   if (won) nextAct(act);
   if (won && flying && act.part === 'show') { const k = [.3, 3.2, 8.7, 12.6, 17.8].filter(t => act.t > t).length; if (k !== turns) { if (k > turns) flyBy(.45); turns = k; } } else turns = 0;      // his turns, loop, formation and break are heard
   // after the win the ground passes at the speed of the camera ship
@@ -1017,7 +1153,8 @@ function frame(real) {
   const order = race.ranking(), top = race.points[order[0]], far = ahead(order.map(i => race.points[i]));
   showOff(race.phase === 'race' && top > 0 ? order[0] : -1);
   const first = racing && top > 0 ? order[0] : -1, throne = race.active.indexOf(first);
-  if (won) home ??= jets[race.result.winner].root.position.clone(); else pose = null;
+  if (won) home ??= jets[race.result.winner].root.position.clone(); else { pose = null; glide.set(0, 0, 0); }
+  if (won && flying) { carry(act); home.addScaledVector(glide, Math.min(dt, act.t)); glide.multiplyScalar(Math.exp(-dt / .55)); if (act.part === 'results') updraft *= Math.exp(-dt / 1.1); fall = act.part === 'show' ? 0 : Math.max(0, updraft - glide.y); } else updraft = fall = 0;
   race.active.forEach(jetOf);
   jets.forEach((j, i) => {
     // its place on the course is its points: it goes forward with support, stays there, and the order on screen is the ranking
@@ -1045,7 +1182,9 @@ function frame(real) {
     j.size += ((i === first ? BIG : star1 ? 1.15 : 1) - j.size) * Math.min(1, dt * (i === first ? 1.4 : star1 ? .8 : 3));      // it grows once its neighbours have made room
     const grown = (j.size - 1) / (BIG - 1);
     if (j.x === null) { j.x = lane; j.vx = 0; }
-    j.vx += ((lane - j.x) * 5 - j.vx * 4.2) * dt;
+    // far in front of all the others there is nobody beside it: it moves over to the middle, right below the invitation
+    const clear = i === first ? soft((far[0] - (far[1] ?? 0)) * (BACK - FRONT) * CLOSER / 16 - 1) : 0;
+    j.vx += ((mix(lane, MIDDLE, clear) - j.x) * 5 - j.vx * 4.2) * dt;
     j.x += j.vx * dt;
     let goal = race.phase === 'wait' || race.phase === 'lobby' ? 0 : (BACK - (racing || race.phase === 'podium' ? (BACK - FRONT) * far[place] : 0)) * CLOSER;
     if (race.phase === 'finish' && place === 0) goal = Math.max(goal - 6 * CLOSER, FRONT * CLOSER);
@@ -1150,6 +1289,7 @@ function frame(real) {
     const behind = v3.z > 1;                       // passed by the camera during a close look: nothing to point at
     j.sx = behind ? -999 : (v3.x + 1) / 2 * W; j.sy = (1 - v3.y) / 2 * H;
   });
+  patrons(dt);
   // one row above the aircraft: every flag, the country's gift and its points
   const seated = race.active.join();
   if (seated !== shown) {
@@ -1174,8 +1314,6 @@ function frame(real) {
       if (signs[i].dataset.done !== String(done)) { signs[i].dataset.done = done; signs[i].style.setProperty('--done', done + '%'); }
     }
   }
-  const running = race.phase === 'countdown' || race.phase === 'race' || race.phase === 'finish';
-  $('call').hidden = !(running || race.phase === 'wait');             // it stays the whole race and leaves with the win; news has its own line below it
   const waiting = race.phase === 'wait';
   $('ways').hidden = !waiting;
   $('ways').style.visibility = $('banner').hidden ? '' : 'hidden';
@@ -1222,7 +1360,6 @@ for (const id of ['raceSeconds', 'comment', 'likesPerPoint', 'coin']) {
     store.set('settings', settings);
   });
 }
-$('callText').textContent = INVITE;
 $('launch').value = settings.launch;
 $('launch').addEventListener('change', e => { settings.launch = e.target.value; store.set('settings', settings); if (race.phase === 'wait') race.start(); });
 for (const id of ['autoNext']) {
@@ -1232,6 +1369,8 @@ for (const id of ['autoNext']) {
 
 // The host's own songs: one per country, kept on this device.
 const showGifts = () => $('pad').classList.toggle('plain', !$('icons').checked);
+$('photos').checked = store.get('photos', true);
+$('photos').addEventListener('change', () => store.set('photos', $('photos').checked));
 $('icons').checked = store.get('icons', true); showGifts();
 $('icons').addEventListener('change', () => { store.set('icons', $('icons').checked); showGifts(); });
 for (const id of ['songs', 'sound', 'engine', 'taps']) { $(id).checked = store.get(id, true); $(id).addEventListener('change', e => store.set(id, e.target.checked)); }
@@ -1583,4 +1722,4 @@ saving.then(loadJets).then(() => {
   const loop = now => { requestAnimationFrame(loop); const s = (now - last) / 1000; last = now; frame(s); };
   requestAnimationFrame(loop);
 }).catch(err => { console.error(err); $('load').textContent = 'تعذّر تحميل اللعبة. حدّث الصفحة.'; });
-window.game = { race, jets, songs, get dyed() { return dyed; }, get guard() { return guard; } };
+window.game = { take, race, jets, songs, camera, get dyed() { return dyed; }, get guard() { return guard; } };

@@ -81,11 +81,11 @@ export function lineup(ids) {
   return list.length >= 2 ? list : lineup(DEFAULT_LINEUP);
 }
 
-export const DEFAULTS = { raceSeconds: 120, comment: 3, likesPerPoint: 1, coin: 10, autoNext: true, launch: 'support' };   // launch: what sends a waiting race off: 'support' (any) or 'off' (does not wait)
+export const DEFAULTS = { raceSeconds: 120, comment: 3, likesPerPoint: 1, coin: 30, autoNext: true, launch: 'support' };   // launch: what sends a waiting race off: 'support' (any) or 'off' (does not wait)
 // Levels: the points of the first three count for their levels and what is left over goes on to the next one; the others keep theirs
-// and nobody ever loses any. 200 for the first, then 400 and 600, each harder than the last: 1300, 2200, 3200 … 97,700.
+// and nobody ever loses any. 600 for the first, then 1200 and 1800, each harder than the last.
 export const LAST = 40;
-export const step = n => Math.round(2 * n * Math.max(1, n - 2) ** .7) * 100;         // points from level n to the next
+export const step = n => Math.round(2 * n * Math.max(1, n - 2) ** .7) * 300;         // points from level n to the next
 const NEED = [0, 0];                                           // points for each level, all together
 for (let n = 1; n < LAST; n++) NEED.push(NEED[n] + step(n));
 export const need = n => NEED[Math.min(n, LAST)];
@@ -370,7 +370,7 @@ export class Race {
     }
     if (ev.user) {
       const fans = live ? this.fans : this.nextFans, key = ev.user + '|' + country, f = fans.get(key) ?? { points: 0 };   // one viewer may back several countries
-      fans.set(key, { name: ev.name, country, points: f.points + pts });
+      fans.set(key, { user: ev.user, name: ev.name, country, points: f.points + pts });
     }
     this.notify('cheer', { country, points: pts, name: ev.name, type: ev.type, banked: !live });
     if (this.phase === 'wait' && this.called) this.launch();
@@ -386,10 +386,16 @@ export class Race {
       .sort((a, b) => this.points[b] - this.points[a] || this.reached[a] - this.reached[b] || a - b);
   }
 
-  /** The best supporter of each of the first three countries, in order. */
-  heroes(order) {
+  /** country -> its best supporter in this race */
+  best() {
     const best = new Map();
     for (const f of this.fans.values()) if (f.points > (best.get(f.country)?.points ?? 0)) best.set(f.country, f);
+    return best;
+  }
+
+  /** The best supporter of each of the first three countries, in order. */
+  heroes(order) {
+    const best = this.best();
     return order.slice(0, PLACES).map((c, i) => best.has(c) && { ...best.get(c), place: i + 1 }).filter(Boolean);
   }
 
@@ -481,7 +487,7 @@ export class Race {
 }
 
 /** The points that bring an aircraft to the front, just below the flags. Beyond them it stays there and the others fall behind it. */
-export const TOP = 5000;
+export const TOP = 15000;
 
 /**
  * How far ahead each aircraft flies, from 0 (the starting row) to 1 (the front), given the points in order of rank.
@@ -491,7 +497,7 @@ export const TOP = 5000;
 export function ahead(points) {
   const n = points.filter(p => p > 0).length, step = Math.min(.18, .85 / Math.max(1, n)), at = points.map(() => 0);
   for (let i = n - 1; i >= 0; i--) {
-    const own = (Math.log1p(points[i] / 20) / Math.log1p(TOP / 20)) ** .85;     // 1 coin .11, 10 .39, 70 .74: much more support is a long way ahead
+    const own = (Math.log1p(points[i] / 60) / Math.log1p(TOP / 60)) ** .85;     // 1 coin .11, 10 .39, 70 .74: much more support is a long way ahead
     at[i] = i === n - 1 ? own : Math.max(own, at[i + 1] + step * (.5 + .5 * (1 - points[i + 1] / points[i])));
   }
   const far = at[0] > 1 ? at.map(a => a / at[0]) : at;

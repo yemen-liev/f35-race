@@ -28,13 +28,13 @@ body{margin:0;background:var(--sand);color:var(--ink);font:700 16px/1.5 Tajawal,
 #pops{inset:0;direction:ltr;pointer-events:none}
 /* What viewers see is this picture under TikTok's own: its two rows of buttons cover the top 23% of the width, its comments
    everything below 58% of the height. All words stand between: one line of text, the flags, and the results in their place. */
-.top{top:24cqw;inset-inline:4cqw;display:grid;gap:1.4cqw;text-align:center;color:#fff;pointer-events:none}
+.top{top:19.5cqw;inset-inline:4cqw;display:grid;gap:1.4cqw;text-align:center;color:#fff;pointer-events:none}
 /* boards rendered in Blender: enamel in a brass frame, stretched from their middle */
 #banner{border-style:solid;border-color:transparent;border-image:var(--board) 54 fill/var(--rim)/0 stretch;border-width:calc(var(--rim)*.5)}
 .gold{display:block;width:auto}
 /* no board: only the flag, the gift and the points over the picture */
 /* a small column on the right, whoever leads on top: level and flag, beside them the points. The rows change places as the race does */
-#pad{--row:min(8.8cqw,(57cqh - 33cqw)/var(--n));top:33cqw;right:2.4cqw;width:24cqw;direction:ltr;font-variant-numeric:tabular-nums;color:#fff}
+#pad{--row:min(8.8cqw,(57cqh - 22cqw)/var(--n));top:22cqw;right:2.4cqw;width:24cqw;direction:ltr;font-variant-numeric:tabular-nums;color:#fff}
 #pad button{all:unset;position:absolute;top:0;right:0;transform:translateY(calc(var(--at,0)*var(--row)));transition:transform .5s cubic-bezier(.3,1.2,.5,1);display:grid;grid-template:"points gift level" "points gift flag"/auto auto 5.2cqw;align-items:center;column-gap:1cqw;font-size:3.6cqw;line-height:1;text-shadow:0 .2cqw .3cqw #1a0c04,0 0 .5cqw #1a0c04,0 0 1.2cqw #1a0c04;cursor:pointer}
 #pad .lv{grid-area:level}#pad img:not(.gift){grid-area:flag}#pad .gift{grid-area:gift}#pad b:last-child{grid-area:points;padding-top:.4cqw}
 #pad .first b:last-child{color:#ffd977;font-size:4.2cqw}
@@ -43,7 +43,7 @@ img.gift{width:4.6cqw;height:4.6cqw;object-fit:contain}
 #pad button:focus-visible{outline:.4cqw solid #ffd98a}
 #pad img{display:block}
 #pad img:not(.gift){width:5.2cqw}#pad .gift{filter:drop-shadow(0 .2cqw .4cqw #1a0c0499)}
-#call p{margin:0}
+
 .lv{font:700 2.3cqw/1.35 Tajawal,sans-serif;color:#2b1200;text-shadow:none;border-radius:1.4cqw;padding:.3cqw 1.1cqw 0;white-space:nowrap;background:linear-gradient(#f0b07c,#b86a35);box-shadow:0 .2cqw .5cqw #1a0c0499}
 .lv.silver{background:linear-gradient(#fff,#aeb8c4)}.lv.goldlv{background:linear-gradient(#ffeb94,#eaa612)}.lv.royal{color:#fff;background:linear-gradient(#c77bff,#6a1fc0)}.lv.legend{color:#ffd86b;background:linear-gradient(#4a3a12,#0d0a05);box-shadow:0 0 0 .3cqw #ffd86b}
 #pad .lv{padding:.25cqw 0 .35cqw;font-size:2cqw;box-sizing:border-box;text-align:center}
@@ -66,30 +66,38 @@ img.gift{width:4.6cqw;height:4.6cqw;object-fit:contain}
 .rank.up{animation:up .6s 2}
 .card .lv{font-size:1.9cqw;padding:.2cqw .8cqw 0}.rise{display:flex;align-items:center;gap:.8cqw}.rise small{font-size:2.3cqw;color:#7df0a6;font-weight:700;padding-top:.2cqw}
 #tally .lv{font-size:13px;border-radius:8px;padding:2px 8px 0;margin-inline-start:8px;box-shadow:none}
-#ways{font-size:3.7cqw;text-shadow:0 .3cqw 1cqw #1a0c04,0 0 .4cqw #1a0c04;display:flex;justify-content:center;gap:4cqw;margin-top:1cqw;padding-right:11cqw}
+#ways{font-size:3.7cqw;text-shadow:0 .3cqw 1cqw #1a0c04,0 0 .4cqw #1a0c04;display:flex;justify-content:center;gap:4cqw;padding-right:20cqw}
 #ways span{display:flex;align-items:center;gap:1.4cqw}
 #ways img{width:5.4cqw}
 #pad.plain .gift{display:none}
 #gifts label span{display:flex;align-items:center;gap:8px}#gifts img{width:30px}#gifts .row{grid-template-columns:minmax(0,1fr) 205px}#gifts select{text-overflow:ellipsis}
 /* the route to the finish line, on the left */
-#route{left:4.2cqw;top:40cqw;height:max(20cqh,55cqh - 40cqw);width:1.1cqw;direction:ltr;border-radius:1cqw;border:.3cqw solid #1a0c04;background:linear-gradient(0deg,#f6c453 calc(var(--p)*100%),#fff9 0);box-sizing:content-box;pointer-events:none}
+#route{left:4.2cqw;top:29cqw;height:max(20cqh,55cqh - 29cqw);width:1.1cqw;direction:ltr;border-radius:1cqw;border:.3cqw solid #1a0c04;background:linear-gradient(0deg,#f6c453 calc(var(--p)*100%),#fff9 0);box-sizing:content-box;pointer-events:none}
 #route::before{content:"";position:absolute;left:50%;bottom:calc(100% + 1.6cqw);width:5.25cqw;height:3.5cqw;transform:translateX(-50%);border:.3cqw solid #1a0c04;background:repeating-conic-gradient(#1a0c04 0 25%,#fff 0 50%) 0 0/1.75cqw 1.75cqw}
 #spot{position:absolute;left:50%;bottom:calc(var(--p)*100%);transform:translate(-50%,50%);display:grid;justify-items:center;color:#fff;font-size:3.4cqw;line-height:1.3;font-variant-numeric:tabular-nums;text-shadow:0 .3cqw 1cqw #1a0c04,0 0 .4cqw #1a0c04}
 #spot img{width:6.2cqw;box-sizing:border-box;border:.4cqw solid #f6c453;border-radius:.5cqw;display:block}
 #spot b{padding-top:.6cqw}
 .digits{display:inline-flex;direction:ltr;align-items:center}
+#faces{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.face{position:absolute;left:0;top:0;width:calc(var(--s)*1cqw);aspect-ratio:1;transform-origin:0 0;transition:opacity .25s;will-change:transform}
+.face>*{position:absolute}.face .frame,.fire{inset:0;width:100%;height:100%}
+.face .glow{inset:-6%;width:112%;height:112%;animation:shine 2.6s ease-in-out infinite alternate}@keyframes shine{from{opacity:.5}}
+/* sixteen pictures of the flames, one above the other */
+.fire{overflow:hidden}.fire img{display:block;width:100%;height:1600%;animation:burn 1.25s steps(16) infinite}@keyframes burn{to{transform:translateY(-100%)}}
+.face span,.face .who{left:27.5%;top:25.9%;width:45%;height:45%;border-radius:50%}.face .who{object-fit:cover}
+.face span{display:grid;place-items:center;background:var(--flag);color:#fff;font-size:calc(var(--s)*.24cqw);line-height:1;text-shadow:0 0 .6cqw #1a0c04}
+.face p{margin:0;left:17%;width:66%;top:75.4%;height:14.4%;display:flex;align-items:center;justify-content:center;overflow:hidden;white-space:nowrap;color:#fff;font:700 calc(var(--s)*.135cqw*var(--fit,1))/1 Tajawal,sans-serif;padding-top:.8%;text-shadow:0 .15cqw .3cqw #000}
 .pop{position:absolute;white-space:nowrap;color:#fff;font-size:3cqw;-webkit-text-stroke:.6cqw var(--ink);paint-order:stroke fill;animation:rise 1.5s ease-out forwards;pointer-events:none}
 .pop.bonus{font-size:3.8cqw}
 @keyframes rise{from{transform:translate(-50%,0)}70%{opacity:1}to{transform:translate(-50%,-11cqw);opacity:0}}
-/* the invitation; a piece of news comes in the line below it, left of the column of flags */
+/* the line of news, left of the column of flags; while a race waits, the countries it begins with */
 #slot{display:grid;place-items:center;height:7cqw}#slot>*{grid-area:1/1}
 /* one plain line while the aircraft wait for the first support */
-/* above the flags: TikTok's own comments cover the lower half of a stream */
-#call{margin:0;line-height:1.3;color:#fff;font-size:5.8cqw;text-shadow:0 .3cqw 1cqw #1a0c04,0 0 .4cqw #1a0c04;pointer-events:none;animation:fade .5s both}
 #count{inset:44cqw 0 auto;display:grid;place-items:center;pointer-events:none;filter:drop-shadow(0 2cqw 2cqw #1a0c04a0)}
 #count .gold{height:27cqw;animation:stamp .9s cubic-bezier(.2,1.6,.4,1) both}
 @keyframes stamp{from{transform:scale(2.4);opacity:0}30%{opacity:1}}
-#banner{--board:var(--red-board);--rim:2.2cqw;left:6.5cqw;right:26cqw;margin:auto;width:fit-content;max-width:67.5cqw;box-sizing:border-box;white-space:nowrap;top:31.4cqw;color:#ffe2a6;text-align:center;font-size:3.8cqw;padding:.7cqw 2cqw .1cqw;pointer-events:none;filter:drop-shadow(0 1.4cqw 1.4cqw #1a0c0480)}
+/* news takes the place of the invitation for its moment: the space below belongs to the leader */
+#banner{--board:var(--red-board);--rim:2.2cqw;left:6.5cqw;right:26cqw;margin:auto;width:fit-content;max-width:67.5cqw;box-sizing:border-box;white-space:nowrap;top:19.7cqw;color:#ffe2a6;text-align:center;font-size:3.8cqw;padding:.7cqw 2cqw .1cqw;pointer-events:none;filter:drop-shadow(0 1.4cqw 1.4cqw #1a0c0480)}
 #banner img{height:3.8cqw;vertical-align:-.6cqw;margin-inline:1cqw}
 /* the win: one small board on the left, clear of the aircraft; the results open inside it */
 #podium{inset:0;pointer-events:none;text-align:center}
@@ -172,7 +180,7 @@ body.clean aside{display:none}
 /* a low picture: the button stays clear of the boards */
 @container (max-height:600px){#gear{min-height:0;font-size:11px;padding:3px 9px 0}}
 body.clean #gear{opacity:0}body.clean #gear:hover,body.clean #gear:focus-visible{opacity:1}
-@media(prefers-reduced-motion:reduce){.pop{animation-duration:.01s;animation-delay:1.2s}.crown,.card,.hero,#count .gold{animation:none}}
+@media(prefers-reduced-motion:reduce){.pop{animation-duration:.01s;animation-delay:1.2s}.crown,.card,.hero,.face *,#count .gold{animation:none}}
   #ready { white-space: pre-line; }
   #film { position: fixed; left: 0; bottom: 0; width: 2px; height: 2px; opacity: .01; pointer-events: none; }
 </style>
@@ -182,10 +190,10 @@ body.clean #gear{opacity:0}body.clean #gear:hover,body.clean #gear:focus-visible
   <div id="stage">
     <canvas id="view" aria-label="سباق الطائرات"></canvas>
     <div id="veil"></div>
+    <div id="faces"></div>
     <div id="pops"></div>
     <div class="top">
-      <div id="slot"><div id="call" hidden><p id="callText"></p></div></div>
-      <div id="ways" hidden></div>
+      <div id="slot"><div id="ways" hidden></div></div>
     </div>
     <div id="pad" aria-label="نقاط الدول"></div>
     <div id="route" aria-label="المسار إلى خط النهاية" hidden><div id="spot"></div></div>
@@ -266,6 +274,7 @@ body.clean #gear{opacity:0}body.clean #gear:hover,body.clean #gear:focus-visible
   <details class="fold" id="giftBox" name="fold"><summary>هدايا الدول</summary><div>
   <p>22 دولة لكل واحدة منها هدية بعملة واحدة، وبقية دول العالم تدخل بكتابة اسمها أو علمها. وتقدر تعطي أي دولة هدية من هنا. من يرسل هدية الدولة تدخل طائرة الدولة، وما تروح إلا لها. وبقية هدايا الداعم تروح للدولة اللي كتب اسمها، وإذا ما كتب اسم، فأول هدية دولة يرسلها تثبّت دولته.</p>
   <p>تيك توك يعرض هدايا مختلفة حسب البلد. إذا ما لقيت هدية عندك، غيّرها من هنا. وأي هدية بعملة واحدة تصل في بثك تنضاف للقائمة.</p>
+  <label class="check" for="photos"><input type="checkbox" id="photos" checked>صورة أقوى داعم فوق طائرة دولته</label>
   <label class="check" for="icons"><input type="checkbox" id="icons" checked>إظهار صورة الهدية تحت علم الدولة</label>
   <label for="giftSeek">ابحث عن دولة<input id="giftSeek" type="search" autocomplete="off" placeholder="البرازيل"></label><div id="gifts"></div>
   </div></details>

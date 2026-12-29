@@ -184,12 +184,16 @@ export function flames(load) {
   return { mat, own, geos: [flat, flat.clone().rotateZ(Math.PI / 2)] };
 }
 
-/** Reads a path keyed in Blender: points or turns at a fixed frame rate. */
+/** Reads a path keyed in Blender: points or turns at a fixed frame rate, with a smooth curve through the keys, so a roll has no steps in it. */
+const at4 = [0, 0, 0, 0];
 export function follow(path, fps, seconds, out) {
-  const f = Math.max(0, Math.min(path.length - 1.001, seconds * fps)), i = Math.floor(f), k = f - i, a = path[i], b = path[i + 1];
-  const v = a.map((x, n) => x + (b[n] - x) * k);
-  out.set(...v);
-  return a.length === 4 ? out.normalize() : out;
+  const last = path.length - 1, f = Math.max(0, Math.min(last - .001, seconds * fps)), i = Math.floor(f), k = f - i, b = path[i], c = path[i + 1], a = path[i - 1], d = path[i + 2];
+  for (let n = 0; n < b.length; n++) {
+    const p = b[n], q = c[n], o = a ? a[n] : 2 * p - q, r = d ? d[n] : 2 * q - p;
+    at4[n] = p + .5 * k * (q - o + k * (2 * o - 5 * p + 4 * q - r + k * (3 * (p - q) + r - o)));
+  }
+  if (b.length === 4) return out.set(at4[0], at4[1], at4[2], at4[3]).normalize();
+  return out.set(at4[0], at4[1], at4[2]);
 }
 
 /** A flag drawn in the sky by thousands of small lights that fly in, hold it waving, and scatter again. */
@@ -448,7 +452,7 @@ export class Trails {
     if (far > Math.max(.5, t.speed * t.life / (this.points - 8))) p.push(Object.assign(t.spare.pop() ?? {}, head));       // this one stays where it is; the head goes on
   }
 
-  tick(dt, moved, camera) {
+  tick(dt, moved, camera, fall = 0) {
     this.now += dt; this.dt = Math.max(dt, 1e-3);
     const P = this.points, A = this.at, pos = this.pos.array, how = this.how.array, ink = this.ink.array, eye = camera.position;
     let slot = 0;
@@ -456,7 +460,7 @@ export class Trails {
       const t = this.live[w], p = t.pts;
       if (!t.fed) t.closed = true;
       t.fed = false;
-      for (const q of p) if (q.born < this.now - dt) { q.z += moved * t.slip; q.y += .7 * dt; }       // what has only just left is still at the nozzle
+      for (const q of p) if (q.born < this.now - dt) { q.z += moved * t.slip; q.y += .7 * dt - fall; }       // what has only just left is still at the nozzle
       while (p.length > 2 && (this.now - p[1].born > p[1].life || p.length > P)) t.spare.push(p.shift());
       if (p.length < 2 || t.closed && this.now - p[p.length - 1].born > p[p.length - 1].life) { this.live.splice(w, 1); t.closed = true; }
     }
