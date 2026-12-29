@@ -73,7 +73,7 @@ export function sameGift(g, ev) {
   return (!!ev.id && g.id === String(ev.id)) || (!!name && (plain(g.name) === name || (!!g.img && plain(g.ar) === name)));
 }
 
-export const MAX = 10;                                        // aircraft in one race
+export const MAX = 7;                                         // aircraft in one race
 export const DEFAULT_LINEUP = ['yemen', 'saudi', 'uae'];       // on the course from the start; any other country flies in when a viewer names it
 /** Saved ids -> countries, ignoring anything unknown; a broken choice falls back to the default. */
 export function lineup(ids) {
@@ -172,7 +172,7 @@ export class Race {
     this.banked = Array(n).fill(0);   // when it arrived
     this.seen = Array(n).fill(0);     // when each country was last named or supported
     this.missed = Array(n).fill(0);   // races each country has waited for a place
-    this.mark = this.before = -1;     // where the clock of `seen` stood when this race and the one before it began
+    this.mark = -1;                   // where the clock of `seen` stood when this race began
     this.length = this.settings.raceSeconds;
     this.wins = Array(n).fill(0);
     this.setXp(Array(n).fill(0));
@@ -276,9 +276,8 @@ export class Race {
     this.seen[country] = ++this.stamp;
     if (this.active.includes(country)) return true;
     if (!['wait', 'countdown', 'race'].includes(this.phase)) return false;
-    if (this.active.length >= MAX) {      // a full course: a country without supporters withdraws. In the first half of a race those of the last race still have time to come back
-      const since = this.phase === 'race' && this.left > this.length / 2 ? this.before : this.mark;
-      const idle = this.active.filter(i => (!this.seen[i] || this.seen[i] <= since) && !this.points[i] && !this.bank[i]).sort((a, b) => this.seen[a] - this.seen[b])[0];
+    if (this.active.length >= MAX) {      // a full course: a country nobody supports in this race withdraws, whoever was quiet longest first
+      const idle = this.active.filter(i => !this.points[i] && !this.bank[i]).sort((a, b) => this.seen[a] - this.seen[b])[0];
       if (idle === undefined) return false;
       this.active.splice(this.active.indexOf(idle), 1);
       this.notify('leave', { country: idle });
@@ -342,8 +341,8 @@ export class Race {
 
   /** The race as it stands, for the device to keep, and back again after the page was closed. */
   save() {
-    const { phase, left, length, active, points, reached, bank, banked, seen, missed, stamp, mark, before } = this;
-    return { ids: this.list.map(c => c.id).join(), phase, left, length, active, points, reached, bank, banked, seen, missed, stamp, mark, before, fans: [...this.fans], nextFans: [...this.nextFans] };
+    const { phase, left, length, active, points, reached, bank, banked, seen, missed, stamp, mark } = this;
+    return { ids: this.list.map(c => c.id).join(), phase, left, length, active, points, reached, bank, banked, seen, missed, stamp, mark, fans: [...this.fans], nextFans: [...this.nextFans] };
   }
   load(d) {
     if (d?.ids !== this.list.map(c => c.id).join()) return false;
@@ -463,7 +462,6 @@ export class Race {
       this.fans = new Map([...this.nextFans].filter(([, f]) => flies[f.country]));
       this.nextFans = new Map([...this.nextFans].filter(([, f]) => !flies[f.country]));
       this.leader = -1;
-      this.before = this.mark;
       this.mark = this.stamp;
       this.missed = this.missed.map((m, i) => flies[i] || !this.bank[i] ? 0 : m + 1);
       this.recalled();
@@ -487,7 +485,7 @@ export class Race {
 }
 
 /** The points that bring an aircraft to the front, just below the flags. Beyond them it stays there and the others fall behind it. */
-export const TOP = 15000;
+export const TOP = 5000;
 
 /**
  * How far ahead each aircraft flies, from 0 (the starting row) to 1 (the front), given the points in order of rank.
@@ -497,11 +495,8 @@ export const TOP = 15000;
 export function ahead(points) {
   const n = points.filter(p => p > 0).length, step = Math.min(.18, .85 / Math.max(1, n)), at = points.map(() => 0);
   for (let i = n - 1; i >= 0; i--) {
-    const own = (Math.log1p(points[i] / 60) / Math.log1p(TOP / 60)) ** .85;     // 1 coin .11, 10 .39, 70 .74: much more support is a long way ahead
+    const own = (Math.log1p(points[i] / 20) / Math.log1p(TOP / 20)) ** .6;      // 1 coin .29, 10 .61, 70 .85
     at[i] = i === n - 1 ? own : Math.max(own, at[i + 1] + step * (.5 + .5 * (1 - points[i + 1] / points[i])));
   }
-  const far = at[0] > 1 ? at.map(a => a / at[0]) : at;
-  if (n < 2) return far;
-  const rest = Math.min(1, (1 - .45 * (1 - points[1] / points[0])) * far[0] / far[1]);       // far more support than the second: a wide gap opens behind the first
-  return far.map((a, i) => i ? a * rest : a);
+  return at[0] > 1 ? at.map(a => a / at[0]) : at;
 }

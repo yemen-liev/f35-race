@@ -177,8 +177,8 @@ function field(geo, mat, places, period, shadow) {
   return m;
 }
 const white = new THREE.MeshLambertMaterial({ color: '#f7f2e8' }), red = new THREE.MeshLambertMaterial({ color: '#c8102e' });
-const EDGE = MAX * LANE / 2 + 6, rows = [...Array(24)].map((_, i) => -560 + i * 30), long = rows.filter((_, i) => i % 2 === 0);
-const lanes = field(new THREE.BoxGeometry(.7, .1, 30), white, long.flatMap(z => [...Array(MAX + 3)].map((_, k) => [(k - MAX / 2 - 1) * LANE, .08, z])), 60);
+const COURSE = 10, EDGE = COURSE * LANE / 2 + 6, rows = [...Array(24)].map((_, i) => -560 + i * 30), long = rows.filter((_, i) => i % 2 === 0);
+const lanes = field(new THREE.BoxGeometry(.7, .1, 30), white, long.flatMap(z => [...Array(COURSE + 3)].map((_, k) => [(k - COURSE / 2 - 1) * LANE, .08, z])), 60);
 // one side at a time, so the course can widen as aircraft join
 const posts = [-1, 1].flatMap(side => [0, 1].map(odd => Object.assign(field(new THREE.BoxGeometry(2.6, 4, 2.6), odd ? red : white,
   long.filter((_, i) => i % 2 === 0).flatMap(z => [0, 1, 2, 3, 4].filter(k => k % 2 === odd).map(k => [0, 2 + 4 * k, z])), 120, true), { side })));
@@ -256,7 +256,7 @@ function gate(src, color) {
   beam.position.y = 33; beam.rotation.x = -.35; beam.castShadow = true;
   const line = new THREE.Group();
   const cell = new THREE.PlaneGeometry(3, 3).rotateX(-Math.PI / 2), ink = new THREE.MeshLambertMaterial({ color: '#1c1512' });
-  const cols = Math.floor(MAX * LANE / 3);
+  const cols = Math.floor(COURSE * LANE / 3);
   for (const [mat, k] of [[white, 0], [ink, 1]]) {
     const at = [];
     for (let i = 0; i < cols; i++) for (let j = 0; j < 4; j++) if ((i + j) % 2 === k) at.push([(i - cols / 2 + .5) * 3, .16, j * 3]);
@@ -456,7 +456,7 @@ function onRace(kind, d) {
     if (!makeJet || !race.active.includes(d.country)) return;
     const j = jetOf(d.country), gift = d.type === 'gift';
     j.boost = Math.min(3, j.boost + (gift ? .9 : .3) + Math.log10(1 + d.points) * .5);
-    if (gift) applause(d.country);
+    if (gift) { applause(d.country); credit(d); }
     const coins = gift ? d.points / race.settings.coin : 0;
     if (gift && race.phase === 'race' && race.ranking()[0] === d.country) {      // only the one in front fires: more support for it sends a pair of missiles off, a great deal sends all six
       j.charge = (j.charge || 0) + coins;
@@ -483,6 +483,20 @@ function onRace(kind, d) {
   else if (kind === 'phase') { phase(d.phase); if (aired) keep(); }
 }
 
+// Who has just supported whom: up to three lines on the left, under the aircraft. A streak of gifts is one line that stays.
+const credits = [];
+if (!$('feed')) $('stage').append(el('div', { id: 'feed' }));        // the page of an earlier version may still be on the phone for one visit
+function credit(d) {
+  if (!d.name || race.phase === 'podium') return;
+  const key = d.country + ' ' + (d.user ?? d.name); let c = credits.find(x => x.key === key);
+  if (!c) {
+    c = { key, p: el('p', {}, flag(d.country), el('bdi', { textContent: d.name }), el('span', { textContent: 'دعم ' + COUNTRIES[d.country].name })) };
+    credits.push(c); $('feed').append(c.p); if (credits.length > 3) drop(credits[0]);
+  }
+  clearTimeout(c.timer); c.timer = setTimeout(drop, 5000, c);
+}
+function drop(c) { clearTimeout(c.timer); c.p.remove(); const i = credits.indexOf(c); if (i >= 0) credits.splice(i, 1); }
+
 let pops = 0;
 function pop(j, text, gift) {
   if (pops > 24 || j.sx < 0 || j.sx > W) return;
@@ -495,11 +509,10 @@ function pop(j, text, gift) {
   $('pops').append(p);
   setTimeout(() => { p.remove(); pops--; }, 1500);
 }
-// The best supporters of the first three countries, over their aircraft: the picture of their account in a crowned frame made in Blender, the name on its plate.
+// The best supporter of the first country, over its aircraft: the picture of their account in a crowned frame made in Blender, the name on its plate.
 const faces = new Map(), WORTH = 30;               // viewer -> the address of the picture, kept for this evening only. WORTH: points it takes, one gift
 function meet(ev) { if (ev?.user && ev.face) { faces.delete(ev.user); faces.set(ev.user, ev.face); if (faces.size > 4000) faces.delete(faces.keys().next().value); } }
-const FACE = [19, 16, 16];                          // how wide a frame is, in hundredths of the picture: the first keeps it, the others grow smaller with their aircraft
-const faceSize = j => j.facePlace ? Math.max(10.5, Math.min(16, j.spot.half * 200 / W)) : FACE[0];
+const FACE = [10.5];                                // how wide the frame is, in hundredths of the picture: as small as a name on it can be
 let looked = -9;
 function framed(f, i, place) {                     // `place`: 0 gold, 1 silver, 2 bronze
   const src = faces.get(f.user) ?? '', name = el('bdi', { textContent: f.name }), line = el('p', {}, name), art = (kind, className = kind) => el('img', { className, src: asset(`assets/face_${kind}${place + 1}.webp`), alt: '' });
@@ -520,9 +533,9 @@ function patrons(dt) {
   const on = $('photos').checked && race.phase === 'race' && !(shot?.near > .05), fresh = on && (clock > looked + .4 || clock < looked);
   if (fresh) {
     looked = clock;
-    const best = race.best(), three = race.ranking().slice(0, 3);
+    const best = race.best(), one = race.ranking().slice(0, 1);
     jets.forEach((j, i) => {
-      const f = best.get(i), place = f?.points >= WORTH ? three.indexOf(i) : -1, key = place < 0 ? '' : [f.user, f.name, place, faces.get(f.user)].join('|');
+      const f = best.get(i), place = f?.points >= WORTH ? one.indexOf(i) : -1, key = place < 0 ? '' : [f.user, f.name, place, faces.get(f.user)].join('|');
       if (key === (j.faceKey ?? '')) return;
       const at = j.face?.at;
       j.faceKey = key; j.face?.remove(); j.face = place < 0 ? null : framed(f, i, place); j.facePlace = place;
@@ -535,7 +548,7 @@ function patrons(dt) {
   if (!on) return;
   const boxes = [], ease = Math.min(1, dt * 4);
   for (const j of mine) {                          // always right above its nose; only where two frames would touch does the lower place rise or come down a little
-    const s = faceSize(j) * W / 100, x = Math.max(W * .06 + s * .42, Math.min(W - s * .45, j.spot.x)), at = j.face.at ??= { s: s * .5, y: 0 };
+    const s = FACE[0] * W / 100, x = Math.max(W * .06 + s * .42, Math.min(W - s * .45, j.spot.x)), at = j.face.at ??= { s: s * .5, y: 0 };
     let up = 0, least = 1e9;
     for (const y of [0, -.2, .15, -.4]) {
       const t = j.spot.y + (y - 1) * s, box = [x - s * .42, t + s * .04, x + s * .42, t + s * .98];
@@ -544,7 +557,10 @@ function patrons(dt) {
     }
     j.lift = up; boxes.push(j.box);
     at.s += (s - at.s) * ease; at.y += (up - at.y) * ease;
-    j.face.style.transform = `translate(${(x - at.s / 2).toFixed(1)}px,${(j.spot.y + (at.y - 1) * at.s).toFixed(1)}px) scale(${(at.s / (FACE[j.facePlace] * W / 100)).toFixed(3)})`;
+    const y = j.spot.y + (at.y - 1) * at.s;
+    // the camera sways a little: the aircraft follows it slowly, so the frame stays at the very top wherever it flies
+    if (!j.move && Math.abs(j.vz) < 6 && Math.abs(j.z - FRONT * CLOSER) < 12) nudge = Math.max(-14, Math.min(14, nudge + (y - foot) / W * 120 * Math.min(.05, dt)));
+    j.face.style.transform = `translate(${(x - at.s / 2).toFixed(1)}px,${Math.max(foot - W * .008, y).toFixed(1)}px) scale(${(at.s / (FACE[j.facePlace] * W / 100)).toFixed(3)})`;
     j.face.style.zIndex = 3 - j.facePlace;
   }
 }
@@ -557,9 +573,21 @@ function noseOf(j) {                               // where on the screen its no
 let shoutTimer, lastLead = -9, lastFull = -9, lastAsk = -9, lastShout = -9;
 function shout(country, name, points) { lastShout = clock; showBanner(el('bdi', { textContent: name }), ' يطلق ' + COUNTRIES[country].name, flag(country), el('bdi', { dir: 'ltr', textContent: '+' + num(points) })); }
 function announce(country, text) { showBanner(...(country >= 0 ? [flag(country), COUNTRIES[country].name + ' '] : []), text); }
+// During a race the first aircraft flies at the very top: the board stands beside its frame, on the side with more room, clear of the column of flags.
+let board = null;
+function beside(dt) {
+  const b = $('banner'), j = race.phase === 'race' && lead >= 0 && jets[lead]?.root.visible && jets[lead].sx > 0 ? jets[lead] : null, L = W * .02, R = W * .75;
+  if (b.hidden) return;
+  if (!j) { if (board !== 0) { board = 0; b.style.transform = ''; } return; }
+  if (!board) { b.style.transform = ''; board = { wide: b.offsetWidth, mid: b.offsetLeft + b.offsetWidth / 2, left: j.sx > (L + R) / 2 }; }
+  const from = board.left ? L : j.sx + W * .07, to = board.left ? j.sx - W * .07 : R, s = Math.min(1, Math.max(.55, (to - from) / board.wide));
+  const x = Math.max(L + board.wide * s / 2, Math.min(R - board.wide * s / 2, (from + to) / 2)) - board.mid;
+  board.x = board.x === undefined ? x : mix(board.x, x, Math.min(1, dt * 6)); board.s = board.s === undefined ? s : mix(board.s, s, Math.min(1, dt * 6));
+  b.style.transform = `translateX(${board.x.toFixed(1)}px) scale(${board.s.toFixed(3)})`;
+}
 function showBanner(...kids) {
   $('banner').replaceChildren(...kids);
-  $('banner').hidden = false;
+  $('banner').hidden = false; board = null;
   clearTimeout(shoutTimer);
   shoutTimer = setTimeout(() => { $('banner').hidden = true; }, 2600);
 }
@@ -571,7 +599,7 @@ function phase(p) {
   $('count').hidden = p !== 'countdown';
   if (p === 'wait') awake();
   if (p === 'lobby') { keepWins(); tally(); }
-  $('pops').hidden = p === 'podium';
+  $('pops').hidden = $('feed').hidden = p === 'podium';
   view();
   $('go').textContent = p === 'lobby' ? 'ابدأ السباق' : p === 'wait' ? 'انطلق الآن' : 'أوقف السباق';
   if (p === 'lobby' || p === 'wait') { startGate.visible = endGate.visible = false; }
@@ -579,7 +607,7 @@ function phase(p) {
   if (p === 'race') { lastLead = clock; beep(1100, .5); flyBy(.6); jets.forEach((j, i) => { j.boost = 1.6; j.cheered = race.points[i] > 0; j.moved = false; j.armed = j.charge = 0; j.firedAt = -9; }); }
   if (p === 'finish') keepWins();                  // at once: the game may be closed before the winner's show
   if (p === 'finish') { const j = jets[race.ranking()[0]]; if (show?.moves && !CALM && j?.ready && Math.max(...race.points) > 0) start(j, 'double');       // a victory roll towards the line
-    endGate.visible = true; endGate.position.z = -SPEED * 3; beep(880, .25); beep(1100, .5, .25); }
+    endGate.visible = true; endGate.position.z = -SPEED * 3 + (jets[lead]?.z ?? 0) + 84 * (20 + Math.max(74, crew * 23 + 10)) / 282; beep(880, .25); beep(1100, .5, .25); }
   if (p === 'podium') podium();
 }
 
@@ -661,7 +689,7 @@ function nextAct(act) {
   }
 }
 // A country's level, with a colour of its own from every tenth: bronze, silver, gold, royal and, at the very top, legend.
-const badge = (i, up = false, level = race.levels[i]) => el('b', { className: 'lv ' + ['bronze', 'silver', 'goldlv', 'royal', 'legend'][Math.floor(level / 10)], dir: 'ltr', textContent: `Lv${level}${up ? ' ▲' : ''}` });
+const badge = (i, up = false, level = race.levels[i]) => el('b', { className: 'lv ' + ['bronze', 'silver', 'goldlv', 'royal', 'legend'][Math.floor(level / 10)], dir: 'ltr', textContent: `LV ${level}${up ? ' ▲' : ''}` });
 // ▲: its points of this race lifted it; beside it, how many they were
 const rise = i => { const x = race.result.xp[i]; const up = levelOf(x.to) > levelOf(x.from); return el('span', { className: 'rise' }, ...up ? [badge(i, true)] : [], el('small', { dir: 'ltr', textContent: '+' + short(x.to - x.from) })); };
 function tally() {
@@ -798,6 +826,8 @@ const songs = new Songs(asset);
 let W = 0, H = 0, clock = 0, lastTick = 0;
 const iPhone = /iPhone|iPad|iPod/.test(navigator.userAgent) || /Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1;
 const SHARP = 2.5;                                 // the picture stays this sharp on every phone, always: the host wants the shine, so nothing here lowers it
+// a page in the iPhone's browser begins below the clock, and the stream shows that strip too: so much less is left to keep clear for TikTok's buttons
+if (/iPhone/.test(navigator.userAgent) && !navigator.standalone && window === window.top) document.documentElement.style.setProperty('--strip', (screen.height > 800 ? 47 : 20) + 'px');
 function fit() {
   const s = $('stage'), w = s.clientWidth, h = s.clientHeight;
   if (w === W && h === H) return;
@@ -812,19 +842,16 @@ function fit() {
 const v3 = new THREE.Vector3(), back = new THREE.Vector3();
 const EYE = new THREE.Vector3(), LOOK = new THREE.Vector3();
 // the camera steps back as aircraft join; `crew` follows their number smoothly
-let crew = race.active.length, CLOSER = 1, FRONT = -44, MIDDLE = 0, measured = 0, under = .16, lead = -1;   // lead: whose aircraft is first, -1 before anyone has points
+let crew = race.active.length, CLOSER = 1, FRONT = -44, measured = 0, under = .16, foot = 0, nudge = 0, lead = -1;   // lead: whose aircraft is first, -1 before anyone has points
 function frameCrew(dt) {
   crew += (race.active.length + (lead < 0 ? 0 : .8) - crew) * Math.min(1, dt * 1.8);
-  const full = Math.max(0, Math.min(1, crew - 8)), edge = crew * LANE / 2 + 6;   // a full line-up needs room beside the route on the left
-  // as near as the row allows: two aircraft fill the picture, and every one that joins sends it back by the room it takes
-  const off = 20 + Math.max(74, (crew * LANE / 2 + 2) / .2);         // 20: they fly that much nearer to it than the ground
-  CLOSER = off / 282;
-  EYE.set(-4 * full, .777 * off, .63 * off); LOOK.set(-4 * full, 0, 0);   // the front row stays below the boards
+  const edge = crew * LANE / 2 + 6;
+  CLOSER = Math.max(.62, Math.min(1, (crew + 3) / 13));
+  EYE.set(0, 158 * CLOSER, 128 * CLOSER); LOOK.set(0, 0, 0);
   // how far ahead there is room: a leader's nose just below the line of news, with its supporter's picture between them, whatever the height of the screen
-  if (clock > measured || !H) { measured = clock + 1; under = H ? ($('slot').getBoundingClientRect().bottom - $('stage').getBoundingClientRect().top + W * (jets[lead]?.face ? FACE[0] / 100 + .005 : .012)) / H : .14; }
-  const up = Math.atan((1 - 2 * (under + .02 - .055)) * Math.tan(camera.fov * Math.PI / 360)), nose = EYE.z - (EYE.y - 20) / Math.tan(Math.max(.3, Math.atan2(EYE.y, EYE.z) - up));
-  FRONT = Math.max(-170, Math.min(-40, (nose + 7) / CLOSER));
-  MIDDLE = EYE.x + .1 * Math.tan(camera.fov * Math.PI / 360) * camera.aspect * (EYE.length() + 40 * CLOSER - 12);      // the picture is drawn a twentieth to the left, so its middle is this far right
+  if (clock > measured || !H) { measured = clock + 1; foot = H ? $('slot').getBoundingClientRect().top - $('stage').getBoundingClientRect().top : 0; under = H ? (foot + (race.phase === 'race' ? 0 : $('slot').offsetHeight) + W * (jets[lead]?.face ? FACE[0] / 100 : .012)) / H : .14; }
+  const up = Math.atan((1 - 2 * (under - .004 - .055)) * Math.tan(camera.fov * Math.PI / 360)), nose = EYE.z - (EYE.y - 20) / Math.tan(Math.max(.3, Math.atan2(EYE.y, EYE.z) - up));
+  FRONT = Math.max(-170, Math.min(20, (nose + 11 - nudge) / CLOSER));
   for (const m of posts) m.position.x = m.side * edge;
   lanes.position.x += ((race.active.length % 2 ? LANE / 2 : 0) - lanes.position.x) * Math.min(1, dt * 1.8);
 }
@@ -925,7 +952,7 @@ function unpack(j) {
   });
 }
 // Whoever leads the race shows off: a grand figure on taking the lead or when supported, another every few seconds. All keyed in Blender.
-const BACK = 14;                                    // where aircraft without support fly: above the part of the picture TikTok covers with comments
+const BACK = 50;                                    // where aircraft without support fly
 const BIG = 1.4;                                    // the leader is drawn this much larger, and its neighbours make room
 const GRAND = ['loop', 'climb', 'barrel'], EASY = ['wave', 'roll', 'barrel', 'double', 'loop', 'climb'];
 let due = 0, grand = false, figures = 0, taken = false, shot = null, again = 0, thunder = 0, zoomed = 0;
@@ -1151,6 +1178,7 @@ function frame(real) {
 
   frameCrew(dt);
   const order = race.ranking(), top = race.points[order[0]], far = ahead(order.map(i => race.points[i]));
+  if (top >= WORTH) far[0] = 1;                       // whoever leads flies at the very top of the picture, right below TikTok's buttons
   showOff(race.phase === 'race' && top > 0 ? order[0] : -1);
   const first = racing && top > 0 ? order[0] : -1, throne = race.active.indexOf(first);
   if (won) home ??= jets[race.result.winner].root.position.clone(); else { pose = null; glide.set(0, 0, 0); }
@@ -1172,7 +1200,7 @@ function frame(real) {
         return;
       }
       if (j.flew) { j.flew = j.root.visible = false; j.map.dispose(); }      // its picture leaves the graphics memory
-      j.x = null; j.z = BEHIND; j.vz = 0; j.tip = j.move = j.flank = null; j.size = 1;
+      j.x = null; j.z = BEHIND; j.vz = j.grew = 0; j.tip = j.move = j.flank = null; j.size = 1;
       return;
     }
     if (!j.flew) { j.flew = true; j.ready = false; j.asked = clock; unpack(j); }
@@ -1182,9 +1210,7 @@ function frame(real) {
     j.size += ((i === first ? BIG : star1 ? 1.15 : 1) - j.size) * Math.min(1, dt * (i === first ? 1.4 : star1 ? .8 : 3));      // it grows once its neighbours have made room
     const grown = (j.size - 1) / (BIG - 1);
     if (j.x === null) { j.x = lane; j.vx = 0; }
-    // far in front of all the others there is nobody beside it: it moves over to the middle, right below the invitation
-    const clear = i === first ? soft((far[0] - (far[1] ?? 0)) * (BACK - FRONT) * CLOSER / 16 - 1) : 0;
-    j.vx += ((mix(lane, MIDDLE, clear) - j.x) * 5 - j.vx * 4.2) * dt;
+    j.vx += ((lane - j.x) * 5 - j.vx * 4.2) * dt;
     j.x += j.vx * dt;
     let goal = race.phase === 'wait' || race.phase === 'lobby' ? 0 : (BACK - (racing || race.phase === 'podium' ? (BACK - FRONT) * far[place] : 0)) * CLOSER;
     if (race.phase === 'finish' && place === 0) goal = Math.max(goal - 6 * CLOSER, FRONT * CLOSER);
@@ -1203,7 +1229,10 @@ function frame(real) {
     (j.was ??= new THREE.Vector3()).copy(j.root.position); (j.faced ??= new THREE.Quaternion()).copy(j.root.quaternion);
     const near = 1 - .0033 * Math.max(0, j.z) / CLOSER;               // further back is nearer the camera: drawn in by as much, so the row fits the picture
     j.root.position.set((j.x + sway * .5) * near, 14 + high + Math.sin(clock * 1.4 + j.seed * 2) * .7, j.z + high * .9);
-    j.root.scale.setScalar(j.size * near * (1 + .0018 * Math.max(0, -j.z) / CLOSER));      // and far ahead it must not look small
+    j.grew = mix(j.grew ?? 0, race.phase === 'race' || race.phase === 'finish' ? far[place] : 0, Math.min(1, dt * 1.5));      // the further forward, the larger
+    const show1 = Math.max(1, Math.min(1.31, 1.11 + .0515 * Math.log(Math.max(1, race.points[i]) / 300)));      // the winner flies its show in the size its points give, however near the race was
+    j.wide = win || race.phase === 'finish' && place === 0 ? mix(j.wide ?? show1, show1, Math.min(1, dt * (win ? 5 : 1.2))) : 1 + .0018 * Math.max(0, -j.z) / CLOSER + .3 * j.grew;
+    j.root.scale.setScalar(j.size * near * j.wide);      // and far ahead it must not look small
     j.root.rotation.set(Math.max(-.3, Math.min(.3, j.vz * -.006)), 0, CALM ? 0 : j.roll);
     j.seat.copy(j.root.position);
     if (won) j.move = null; else figure(j, dt);
@@ -1263,6 +1292,8 @@ function frame(real) {
   if (quick && !hard && race.phase === 'countdown') { const round = 4 * k * (1 - k) * CLOSER; camera.position.x += (eye.x < 0 ? -70 : 70) * round; camera.position.y += 62 * round; }      // up and round the side of the line-up, which stays in the picture
   aim.lerpVectors(look, lookTo, k);
   camera.lookAt(aim);
+  // seen from high above there is no sky to fade into: the sand keeps one colour up to the edge of the picture
+  const above = won ? 0 : soft((v3.subVectors(camera.position, aim).normalize().y - .62) / .12) * Math.max(0, CLOSER - .4); scene.fog.near = 260 + 460 * above; scene.fog.far = 620 + 560 * above;
   const dark = won && flying && act.part === 'results' ? soft((act.t - PODIUM + .5) / .42) : hard ? 1 - soft((since - .08) / .6) : 0;
   if (dark !== veiled) { veiled = dark; $('veil').style.opacity = dark; $('podium').style.opacity = won ? 1 - dark : ''; }
   // during a race the picture sits a little lower, under the results a little higher, clear of the comments; and beside the column of flags a little to the left
@@ -1290,6 +1321,7 @@ function frame(real) {
     j.sx = behind ? -999 : (v3.x + 1) / 2 * W; j.sy = (1 - v3.y) / 2 * H;
   });
   patrons(dt);
+  beside(dt);
   // one row above the aircraft: every flag, the country's gift and its points
   const seated = race.active.join();
   if (seated !== shown) {
@@ -1305,13 +1337,11 @@ function frame(real) {
     row.classList.toggle('first', at === 0 && top > 0);
   });
   if (race.phase === 'podium') climb?.at(clock - wonAt);
-  if (race.phase !== 'finish' && (clock > signed + .4 || clock < signed)) {                      // the badge under the flag, and how far its country is towards the next level
+  if (race.phase !== 'finish' && (clock > signed + .4 || clock < signed)) {                      // the level over each flag
     signed = clock;
     for (const i of race.active) {
       const n = shownLevel(i), old = signs[i];
       if (old.dataset.level !== String(n)) { const b = badge(i, false, n); if (n > old.dataset.level) { b.classList.add('up'); setTimeout(() => b.classList.remove('up'), 1600); } b.dataset.level = n; old.replaceWith(b); signs[i] = b; }
-      const done = n === LAST ? 100 : n !== race.levels[i] ? 50 : Math.floor((race.xp[i] - need(n)) / step(n) * 100);
-      if (signs[i].dataset.done !== String(done)) { signs[i].dataset.done = done; signs[i].style.setProperty('--done', done + '%'); }
     }
   }
   const waiting = race.phase === 'wait';
@@ -1624,7 +1654,7 @@ function status({ state, user, message }) {
   if (connected && !before) { trial = 0; $('trial').value = '0';                      // on air: the pretend audience and its points go
     hush();
     $('bots').checked = bots = false;
-    if (rehearsed) { rehearsed = false; race.forget(); }
+    if (rehearsed) { rehearsed = false; race.forget(); [...credits].forEach(drop); }
     came.comment = came.like = came.gift = log.length = 0;
     const real = store.get('real');
     if (real) { setRecord(real.wins, real.xp ?? {}); store.set('real', null); keepWins(); tally(); }
