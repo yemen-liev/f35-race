@@ -1,8 +1,8 @@
 // Reads a TikTok LIVE straight from the browser through Euler Stream's WebSocket service,
 // for phones, where server.js cannot run. The viewer's own API key stays on their device.
-import { fromComment, fromGift, fromLike } from './events.js';
+import { fromComment, fromGift, fromLike, fromRoom } from './events.js';
 
-const MAP = { WebcastChatMessage: fromComment, WebcastLikeMessage: fromLike, WebcastGiftMessage: fromGift };
+const MAP = { WebcastChatMessage: fromComment, WebcastLikeMessage: fromLike, WebcastGiftMessage: fromGift, WebcastRoomUserSeqMessage: fromRoom };
 // close code -> [message, seconds before trying again, or 0 to stop]
 const CODES = {
   4005: ['انتهى البث.', 20],

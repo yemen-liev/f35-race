@@ -44,6 +44,12 @@ export function fromLike(data) {
   return w && count > 0 && Number.isFinite(count) ? { type: 'like', ...w, count } : null;
 }
 
+/** How many are watching now: TikTok says so every few seconds. Not an event of the race. */
+export function fromRoom(data) {
+  const n = Number(data.viewerCount ?? data.total);
+  return Number.isFinite(n) && n >= 0 ? { type: 'room', viewers: Math.round(n) } : null;
+}
+
 /** A streak repeats with a growing count, so only the new gifts in it are passed on. */
 export function fromGift(data) {
   const w = who(data), g = data.gift ?? data.giftDetails ?? {}, id = number(data.giftId) || number(g.id) || number(g.giftId);

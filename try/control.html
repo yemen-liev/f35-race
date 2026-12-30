@@ -5,114 +5,215 @@
 <title>لوحة التحكم · سباق الدول</title>
 <meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#2a1509">
+<meta name="theme-color" content="#0f0906">
 <link rel="apple-touch-icon" href="../assets/icon.png">
 <style>
 @font-face{font-family:Lalezar;src:url(../assets/Lalezar.ttf);font-display:swap}
 @font-face{font-family:Tajawal;src:url(../assets/Tajawal-Bold.ttf);font-weight:700;font-display:swap}
-:root{color-scheme:light;--ink:#2a1509;--sand:#e9c79a;--paper:#fff8ee;--red:#c8102e;--line:#d9b98f;--soft:#f3dcb9;--green:#1f6b3a}
+/* One dark world, gold on espresso. A title bar that stays, the race on top, then one stack of folds: each closed row says where things stand. */
+:root{color-scheme:dark;--night:#0f0906;--panel:#1a110b;--raised:#271a11;--gold:#e6bd6a;--gold-hi:#ffe6ae;--gold-lo:#c2913d;--cream:#f7ecd9;--muted:#b39d83;--line:#e6bd6a3d;--hair:#ffffff14;--red:#e0334d;--green:#49c483;--amber:#ffb85c;--ink:#2a1708;
+  --display:Lalezar,Tajawal,sans-serif;--body:Tajawal,"Segoe UI",Tahoma,sans-serif}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
-html{background:var(--ink)}
-body{margin:0;background:var(--sand);color:var(--ink);font:700 16px/1.5 Tajawal,"Segoe UI",Tahoma,sans-serif;min-height:100dvh;-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
+html{background:var(--night)}
+body{margin:0;background:var(--night);color:var(--cream);font:700 16px/1.5 var(--body);min-height:100dvh;-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
+body::before{content:"";position:fixed;inset:0;z-index:-1;background:radial-gradient(90% 46% at 85% 0,#3b2411 0,#0000 70%),radial-gradient(70% 40% at 0 100%,#24160c 0,#0000 70%)}
 button,input{font:inherit;color:inherit}
 button{border:0;margin:0;cursor:pointer;touch-action:manipulation}
-button:disabled{opacity:.45;cursor:default}
-:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:2px solid var(--gold-hi);outline-offset:2px}
 h1,h2,p,ol,ul{margin:0;padding:0}
 ol,ul{list-style:none}
 img{display:block}
 bdi{unicode-bidi:isolate}
 
-header{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--ink);color:#fff;padding:calc(env(safe-area-inset-top,0px) + 10px) 16px 8px}
-h1{font:400 26px/1.1 Lalezar,Tajawal,sans-serif;color:#ffe2a6}
-#link{display:flex;align-items:center;gap:7px;font-size:14px;padding:6px 12px 3px;border-radius:99px;background:#ffffff1f;white-space:nowrap}
-#link::before{content:"";width:10px;height:10px;margin-top:-3px;border-radius:50%;background:#b9a48d}
-#link.ok{background:var(--green)}#link.ok::before{background:#8dffb0}
-#link.bad::before{background:#ffb347}
+header{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:10px;background:#0f0906f5;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-bottom:1px solid var(--line);padding:calc(env(safe-area-inset-top,0px) + 12px) 18px 9px}
+h1{font:400 28px/1.15 var(--display);color:var(--gold);background:linear-gradient(180deg,var(--gold-hi),var(--gold) 60%,var(--gold-lo));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+#link{display:flex;align-items:center;gap:8px;font-size:13.5px;padding:6px 13px 3px;border-radius:99px;border:1px solid var(--hair);background:#ffffff0a;color:var(--muted);white-space:nowrap}
+#link::before{content:"";width:9px;height:9px;margin-top:-3px;border-radius:50%;background:var(--muted)}
+#link.ok{color:var(--green);border-color:#49c48359}#link.ok::before{background:var(--green);box-shadow:0 0 0 4px #49c48326}
+#link.bad{color:var(--amber);border-color:#ffb85c4d}#link.bad::before{background:var(--amber)}
 
-main{max-width:520px;margin:0 auto;padding:12px 12px calc(env(safe-area-inset-bottom,0px) + 96px);display:grid;gap:12px}
-.card{background:var(--paper);border-radius:16px;padding:14px 14px 12px;box-shadow:0 1px 0 #0000001a}
-h2{font-size:17px;line-height:1.4;margin-bottom:10px;display:flex;align-items:baseline;gap:8px}
-h2 small{font-size:14px;opacity:.65}
-.hint{font-size:14px;line-height:1.6;opacity:.75;margin-bottom:10px}
-#alert{background:var(--ink);color:#fff;border-radius:16px;padding:12px 14px 9px;font-size:15px;line-height:1.7}
+main{max-width:520px;margin:0 auto;padding:12px 16px calc(env(safe-area-inset-bottom,0px) + 96px);display:grid;gap:10px}
+.card{background:linear-gradient(165deg,#2a1b10,var(--panel) 62%);border:1px solid var(--line);border-radius:20px;padding:14px 16px 14px;box-shadow:0 14px 34px #0009,inset 0 1px 0 #ffffff12}
+h2{font-size:17.5px;line-height:1.4}
+.hint{font-size:14px;line-height:1.7;color:var(--muted);margin-bottom:12px}
+#alert{background:#2b1a09;border:1px solid #ffb85c59;color:#ffdcab;border-radius:16px;padding:12px 14px 9px;font-size:15px;line-height:1.7}
 
-.main{width:100%;min-height:60px;border-radius:14px;background:var(--red);color:#fff;font-size:21px;padding:6px 12px 2px}
-.main.sure{background:var(--ink)}
+.main{width:100%;min-height:62px;border-radius:16px;font-size:21px;padding:6px 12px 2px;color:var(--ink);background:linear-gradient(180deg,var(--gold-hi),var(--gold) 55%,var(--gold-lo));box-shadow:0 10px 24px #e6bd6a2e,inset 0 1px 0 #fff9}
+.main:active:not(:disabled){transform:translateY(1px)}
+.main.stop{background:var(--red);color:#fff;box-shadow:0 10px 24px #e0334d47,inset 0 1px 0 #fff4}      /* the second press: it stops */
+.main.stop.sure{background:#e0334d14;color:#ff8c9d;box-shadow:inset 0 0 0 1.5px #e0334d8c}             /* a race is on: the first press only asks */
 .busy{opacity:.6}
 
 /* the race */
-#stand{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:12px}
-#phase{font-size:18px}
-#clock{font:400 44px/1 Lalezar,Tajawal,sans-serif;direction:ltr;font-variant-numeric:tabular-nums;min-width:2ch;text-align:left}
-#onair{font-size:14px;opacity:.7;margin-top:10px;text-align:center}
+#raceCard{background:radial-gradient(120% 95% at 100% 0,#4b3017 0,#24170d 46%,var(--panel) 100%)}
+#stand{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px;min-height:54px}
+#phase{font-size:18px;text-wrap:balance}
+#clock{font:400 56px/1 var(--display);direction:ltr;font-variant-numeric:tabular-nums;min-width:2ch;text-align:left;color:var(--gold-hi);text-shadow:0 0 26px #e6bd6a59}
+#onair{font-size:13.5px;color:var(--muted);margin-top:10px;text-align:center}
+
+/* what the stream brings, always in sight */
+#pulse{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#pulse div{background:var(--panel);border:1px solid var(--hair);border-radius:16px;padding:11px 6px 7px;text-align:center}
+#pulse b{display:block;font:400 27px/1.15 var(--display);color:var(--gold-hi);direction:ltr;font-variant-numeric:tabular-nums;white-space:nowrap}
+#pulse span{font-size:13px;color:var(--muted)}
+#onair.bad{color:var(--amber)}
+.group{font-size:14px;color:var(--gold);margin:10px 4px -2px}
+
+/* the folds */
+.fold{background:var(--panel);border:1px solid var(--hair);border-radius:18px;scroll-margin-top:calc(env(safe-area-inset-top,0px) + 74px)}
+.fold[open]{background:linear-gradient(180deg,#24170d,var(--panel) 120px);border-color:var(--line);box-shadow:0 14px 34px #0008}
+summary{display:grid;grid-template-columns:auto minmax(0,1fr) 14px;align-items:center;gap:12px;min-height:58px;padding:4px 16px 0;cursor:pointer;list-style:none;border-radius:18px}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"";width:9px;height:9px;justify-self:center;margin-top:-8px;border:solid var(--gold);border-width:0 2px 2px 0;transform:rotate(45deg);transition:transform .2s}
+.fold[open]>summary::after{transform:rotate(-135deg);margin-top:2px}
+.say{justify-self:end;display:flex;align-items:center;gap:8px;min-width:0;max-width:100%;font-size:14.5px;color:var(--muted)}
+.say span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding-top:2px}
+.say img{width:28px;border-radius:3px;box-shadow:0 0 0 1px #0006;flex:none}
+.say b{direction:ltr;font-variant-numeric:tabular-nums;color:var(--gold-hi);font-size:16px;padding-top:2px;flex:none}
+#heldCount{min-width:30px;height:28px;display:grid;place-items:center;padding:3px 9px 0;border-radius:99px;background:linear-gradient(180deg,var(--gold-hi),var(--gold));color:var(--ink);font-size:15px}
+#heldCount:empty{display:none}
+.fold>div{padding:2px 16px 16px}
 
 /* the standing */
-#rows li{display:grid;grid-template-columns:22px 40px minmax(0,1fr) auto;align-items:center;gap:10px;min-height:46px;border-top:1px solid #0000001a}
-#rows li:first-child{border-top:0}
-#rows i{font-style:normal;text-align:center;opacity:.55;font-variant-numeric:tabular-nums}
-#rows img{width:40px;border-radius:4px;box-shadow:0 0 0 1px #0002}
+#rows li{display:grid;grid-template-columns:28px 42px minmax(0,1fr) auto;align-items:center;gap:10px;min-height:54px;border-top:1px solid var(--hair)}
+#rows i{font-style:normal;width:27px;height:27px;display:grid;place-items:center;padding-top:3px;border-radius:50%;background:#ffffff0f;color:var(--muted);font-size:14px;font-variant-numeric:tabular-nums}
+#rows.on li:nth-child(1) i{background:linear-gradient(180deg,var(--gold-hi),var(--gold-lo));color:var(--ink)}
+#rows.on li:nth-child(2) i{background:linear-gradient(180deg,#f4f4f4,#9aa1a8);color:#1c1c1c}
+#rows.on li:nth-child(3) i{background:linear-gradient(180deg,#eab083,#a55f2e);color:#24130a}
+#rows img{width:42px;border-radius:4px;box-shadow:0 0 0 1px #0007}
 #rows span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding-top:3px}
-#rows b{direction:ltr;font-variant-numeric:tabular-nums;font-size:18px;padding-top:3px}
-#rows b small{font-size:12px;opacity:.6;margin-inline-end:6px}
-.none{font-size:15px;opacity:.65;padding:4px 0}
+#rows b{direction:ltr;font-variant-numeric:tabular-nums;font-size:18px;padding-top:3px;color:var(--gold-hi)}
+#rows b small{font-size:12px;color:var(--muted);margin-inline-end:6px}
+.none{font-size:15px;color:var(--muted);padding:6px 0 2px}
+#rows li.none{display:block;min-height:0}
 
 /* support by hand */
 .flags{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
-.flags button{display:grid;justify-items:center;gap:4px;padding:8px 2px 3px;min-height:68px;border-radius:12px;background:#fff;border:2px solid var(--line);font-size:13px;line-height:1.3}
+.flags button{display:grid;justify-items:center;gap:5px;padding:9px 2px 3px;min-height:70px;border-radius:14px;background:var(--raised);border:1px solid var(--hair);font-size:13px;line-height:1.3}
 .flags button span{max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.flags img{width:42px;border-radius:4px;box-shadow:0 0 0 1px #0002}
-.flags button[aria-pressed=true]{border-color:var(--red);background:#fff1ee;box-shadow:inset 0 0 0 1px var(--red)}
-label{display:grid;gap:4px;font-size:15px;margin-top:12px}
-input{width:100%;min-height:50px;border:2px solid var(--line);border-radius:12px;background:#fff;padding:6px 12px 2px;font-size:18px}
+.flags img{width:42px;border-radius:4px;box-shadow:0 0 0 1px #0007}
+.flags button[aria-pressed=true]{border-color:var(--gold);background:#3a2611;box-shadow:0 0 0 1px var(--gold),0 8px 20px #e6bd6a2b;color:var(--gold-hi)}
+label{display:grid;gap:5px;font-size:14.5px;color:var(--muted);margin-top:14px}
+input{width:100%;min-height:52px;border:1px solid var(--line);border-radius:14px;background:#0f0906;color:var(--cream);padding:6px 14px 2px;font-size:18px}
+input::placeholder{color:#b39d8380}
+input:focus{outline:0;border-color:var(--gold);box-shadow:0 0 0 3px #e6bd6a2e}
 #found{display:grid;gap:6px;margin-top:8px}
-#found button{display:flex;align-items:center;gap:10px;min-height:48px;padding:4px 12px 0;border-radius:12px;background:#fff;border:2px solid var(--line);text-align:start}
+#found button{display:flex;align-items:center;gap:10px;min-height:50px;padding:4px 12px 0;border-radius:14px;background:var(--raised);border:1px solid var(--hair);text-align:start}
 #found img{width:36px;border-radius:4px}
-.coins{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;align-items:end;margin-top:12px}
+.coins{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;align-items:end;margin-top:14px}
 .coins label{margin:0}
-#coins{direction:ltr;text-align:center;font-size:24px;font-variant-numeric:tabular-nums}
-#worth{font-size:15px;padding-bottom:12px;white-space:nowrap}
+#coins{direction:ltr;text-align:center;font-size:25px;font-variant-numeric:tabular-nums;color:var(--gold-hi)}
+#worth{font-size:15px;padding-bottom:13px;white-space:nowrap;color:var(--muted)}
 .quick{grid-column:1/-1;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
-.quick button{min-height:46px;border-radius:10px;background:var(--soft);padding-top:3px;direction:ltr;font-variant-numeric:tabular-nums}
-#give{margin-top:12px}
+.quick button{min-height:46px;border-radius:12px;background:var(--raised);border:1px solid var(--hair);padding-top:3px;direction:ltr;font-variant-numeric:tabular-nums}
+.quick button[aria-pressed=true]{border-color:var(--gold);color:var(--gold-hi);background:#3a2611}
+#give{margin-top:14px}
 
 /* support that waits for a country */
-#held>li{border-top:1px solid #0000001a}
-#held>li:first-child{border-top:0}
-#held .who{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:10px;width:100%;min-height:54px;background:none;text-align:start;padding:3px 0 0}
+#held>li{border-top:1px solid var(--hair)}
+#held .who{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:10px;width:100%;min-height:56px;background:none;text-align:start;padding:3px 0 0}
 #held .who bdi{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-#held .who b{direction:ltr;font-variant-numeric:tabular-nums;font-size:18px}
-#held .who::after{content:"اختر دولته";font-size:13px;background:var(--soft);border-radius:99px;padding:5px 12px 2px}
-#held li.open .who::after{content:"إلغاء"}
+#held .who b{direction:ltr;font-variant-numeric:tabular-nums;font-size:18px;color:var(--gold-hi)}
+#held .who::after{content:"اختر دولته";font-size:13px;color:var(--gold-hi);border:1px solid var(--line);border-radius:99px;padding:5px 12px 2px}
+#held li.open .who::after{content:"إلغاء";color:var(--muted);border-color:var(--hair)}
 #held .flags{padding:2px 0 14px}
 
 /* the switches */
-.switch{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;width:100%;min-height:54px;background:none;text-align:start;padding:3px 0 0;border-top:1px solid #0000001a}
-.switch:first-of-type{border-top:0}
-.switch::after{content:"";width:54px;height:32px;border-radius:99px;background:#cdb9a0 radial-gradient(circle at 16px 50%,#fff 0 12px,#0000 13px);transition:background-color .15s}
-.switch[aria-pressed=true]::after{background:var(--green) radial-gradient(circle at 38px 50%,#fff 0 12px,#0000 13px)}
-#long{border-top:1px solid #0000001a;padding-top:12px;margin-top:2px}
-#long p{font-size:16px;margin-bottom:8px}
+.switch{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;width:100%;min-height:56px;background:none;text-align:start;padding:3px 0 0;border-top:1px solid var(--hair)}
+.switch::after{content:"";width:54px;height:32px;border-radius:99px;background:#3a2a1c radial-gradient(circle at 16px 50%,#cdbba4 0 12px,#0000 13px);transition:background-color .15s}
+.switch[aria-pressed=true]::after{background:var(--gold) radial-gradient(circle at 38px 50%,var(--ink) 0 12px,#0000 13px)}
+#long{border-top:1px solid var(--hair);padding-top:14px}
+#long p{font-size:16px;margin-bottom:10px}
 #long div{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
-#long button{min-height:48px;border-radius:10px;background:var(--soft);font-size:15px;padding-top:3px}
-#long button[aria-pressed=true]{background:var(--ink);color:#fff}
+#long button{min-height:50px;border-radius:12px;background:var(--raised);border:1px solid var(--hair);font-size:15px;padding-top:3px}
+#long button[aria-pressed=true]{background:linear-gradient(180deg,var(--gold-hi),var(--gold));border-color:#0000;color:var(--ink)}
 
-footer{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:14px;padding:2px 6px}
-footer b{direction:ltr;font-family:ui-monospace,Menlo,Consolas,monospace;letter-spacing:.04em}
-footer button{background:none;text-decoration:underline;min-height:44px;padding:0 4px}
+/* a number, a choice, a slider */
+.line{display:grid;grid-template-columns:minmax(0,1fr) 118px;align-items:center;gap:12px;margin:0;padding:8px 0;border-top:1px solid var(--hair);font-size:16px;color:var(--cream)}
+.line input,.line select{min-height:46px;text-align:center}.line:has(select){grid-template-columns:minmax(0,1fr) 158px}
+select{font:inherit;width:100%;min-height:52px;border:1px solid var(--line);border-radius:14px;background:#0f0906;color:var(--cream);padding:4px 10px 0;font-size:16px}
+.level{border-top:1px solid var(--hair);padding:12px 0 10px}
+.level p{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.level p b{direction:ltr;color:var(--gold-hi);font-variant-numeric:tabular-nums;margin-inline-start:auto}
+.mute{min-height:40px;padding:4px 14px 1px;border-radius:99px;background:none;border:1px solid var(--line);color:var(--gold-hi);font-size:14px}
+.mute[aria-pressed=true]{background:#e0334d26;border-color:#e0334d8c;color:#ffa3b0}
+input[type=range]{-webkit-appearance:none;appearance:none;min-height:40px;padding:0;border:0;background:none;box-shadow:none;direction:ltr}
+input[type=range]::-webkit-slider-runnable-track{height:8px;border-radius:9px;background:linear-gradient(90deg,var(--gold) var(--at,50%),#3a2a1c var(--at,50%))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;margin-top:-10px;border-radius:50%;background:linear-gradient(180deg,#fff,var(--gold-hi));box-shadow:0 2px 8px #000a}
 
-/* joining the two phones */
-#pair{display:grid;gap:12px}
-#pair p{font-size:15px;line-height:1.8}
-#code{direction:ltr;text-align:center;font:700 26px/1.2 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.08em;text-transform:uppercase;min-height:60px}
-#pairNote{color:var(--red);min-height:1.5em}
+/* the host's own gift */
+#hostWho{display:grid;grid-template-columns:76px minmax(0,1fr);gap:14px;align-items:center}
+#hostWho>div{display:grid;gap:10px}#hostWho label{margin:0}
+#faceBox{position:relative;width:76px;height:76px;border-radius:50%;border:2px solid var(--gold);background:var(--raised);display:grid;place-items:center;text-align:center;font-size:12.5px;line-height:1.3;color:var(--gold-hi);overflow:hidden;cursor:pointer}
+#faceBox img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.file{position:absolute;inset:0;opacity:0;min-height:0;padding:0;cursor:pointer;font-size:0}
+#hostGifts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;max-height:264px;overflow-y:auto;margin:14px 0;-webkit-overflow-scrolling:touch}
+#hostGifts button{display:grid;justify-items:center;gap:3px;padding:8px 2px 3px;border-radius:14px;background:var(--raised);border:1px solid var(--hair);font-size:12px;line-height:1.3}
+#hostGifts button span{max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#hostGifts button[aria-pressed=true]{border-color:var(--gold);background:#3a2611;box-shadow:0 0 0 1px var(--gold);color:var(--gold-hi)}
+.gem{width:44px;height:44px;object-fit:contain;display:grid;place-items:center;font:normal 32px/1 "Apple Color Emoji","Noto Color Emoji",sans-serif}
+.quick.five{grid-template-columns:repeat(5,minmax(0,1fr))}
+#hostCount{direction:ltr;text-align:center;font-size:25px;font-variant-numeric:tabular-nums;color:var(--gold-hi)}#hostWorth{font-size:15px;padding-bottom:13px;white-space:nowrap;color:var(--muted)}
+#hostPicks{margin:10px 0 14px}
+#lately p{font-size:13.5px;color:var(--muted);margin-bottom:8px}
+#given{display:flex;gap:8px;overflow-x:auto;margin:0 -16px 14px;padding:2px 16px 6px;scrollbar-width:none}#given::-webkit-scrollbar{display:none}
+#given button{flex:none;width:104px;display:grid;justify-items:center;gap:3px;padding:10px 6px 6px;border-radius:16px;background:var(--raised);border:1px solid var(--hair);font-size:13px;line-height:1.35}
+#given button[aria-pressed=true]{border-color:var(--gold);background:#3a2611;box-shadow:0 0 0 1px var(--gold)}
+#given .who{width:44px;height:44px;border-radius:50%;object-fit:cover;background:#4b3017;display:grid;place-items:center;font-size:19px;color:var(--gold-hi)}
+#given bdi{max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#given small{display:flex;align-items:center;gap:4px;font-size:12.5px;color:var(--muted)}#given small .gem{width:20px;height:20px;font-size:16px}#given small>img:last-child{width:20px;border-radius:2px}
+#hostShow{display:flex;align-items:center;gap:10px;min-height:78px;padding:8px 14px;margin:0 0 12px;border-radius:16px;background:linear-gradient(165deg,#5b7fa8,#b98f63);color:#fff;text-shadow:0 1px 2px #1a0c04,0 0 8px #1a0c04}
+#hostShow .face{width:42px;height:42px;border-radius:50%;object-fit:cover;box-shadow:0 0 0 2px #ffd977;flex:none}
+#hostShow span{display:grid;min-width:0;line-height:1.35}#hostShow bdi{color:#ffd977;font-size:17px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#hostShow small bdi{color:#fff;font-size:13px}#hostShow small{display:flex;align-items:center;gap:5px;font-size:13px;white-space:nowrap}#hostShow small img{width:20px}
+#hostShow .gem{width:58px;height:58px;font-size:44px;flex:none}#hostShow b{font-size:24px;color:#ffd977}
+.small{font-size:13.5px;line-height:1.7;color:var(--muted);margin-top:10px}
 
-#toast{position:fixed;inset-inline:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 14px);z-index:3;max-width:496px;margin:0 auto;border-radius:14px;padding:13px 16px 9px;background:var(--ink);color:#fff;font-size:16px;text-align:center;box-shadow:0 6px 20px #0005;transition:opacity .2s,transform .2s}
-#toast.ok{background:var(--green)}
+/* the comments */
+#talk{max-height:min(58dvh,460px);overflow-y:auto;-webkit-overflow-scrolling:touch}
+#talk li{border-top:1px solid var(--hair);padding:9px 0 6px;overflow-wrap:anywhere}
+#talk li:first-child{border:0}
+#talk bdi{display:block;text-align:right}#talk bdi:first-child{color:var(--gold);font-size:14px}
+
+/* songs and the countries' gifts */
+.pickOne{display:flex;align-items:center;gap:12px;padding:12px 0 8px}
+.pickOne img{width:46px;border-radius:4px;box-shadow:0 0 0 1px #0007}
+.pickOne img.gem{box-shadow:none;border-radius:0}.pickOne p{min-width:0}.pickOne small{display:block;color:var(--muted);font-size:14px;overflow-wrap:anywhere}
+.results{display:grid;gap:6px;margin-top:8px}
+.results button{display:flex;align-items:center;gap:10px;min-height:50px;padding:4px 12px 0;border-radius:14px;background:var(--raised);border:1px solid var(--hair);text-align:start}
+.results img{width:36px;border-radius:4px}
+.main.pick{position:relative;display:grid;place-items:center;margin:0;font-size:19px;color:var(--ink);cursor:pointer;overflow:hidden}
+.main.pick.off{opacity:.45;pointer-events:none}
+#songBar{height:8px;border-radius:9px;background:#3a2a1c;margin-top:12px;overflow:hidden}#songBar i{display:block;height:100%;width:0;background:var(--gold)}
+.ghost.red{color:#ff8c9d;box-shadow:inset 0 0 0 1px #e0334d73;margin-top:10px}
+#mineSongs li,#giftList li button{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;border-top:1px solid var(--hair);background:none;text-align:start;padding:0}
+#mineSongs img,#giftList li img:first-child{width:36px;border-radius:4px;flex:none}
+#mineSongs span{min-width:0;flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}#mineSongs small{color:var(--muted);font-size:13px}
+#giftList li button>span{flex:1;padding-top:3px}#giftList .gem{width:34px;height:34px;font-size:25px}
+
+/* the money */
+#money{text-align:center;padding:6px 0 12px}
+#money b{display:block;font:400 46px/1.1 var(--display);color:var(--gold-hi);direction:ltr}
+#money p{color:var(--muted);font-size:14.5px}
+
+/* the link between the two phones */
+#codeRow{display:flex;align-items:baseline;justify-content:space-between;gap:12px;border-top:1px solid var(--hair);padding:14px 0 10px;color:var(--muted);font-size:15px}
+#mine{direction:ltr;font:700 21px/1.2 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.06em;color:var(--gold-hi)}
+.ghost{width:100%;min-height:52px;border-radius:14px;background:none;box-shadow:inset 0 0 0 1px var(--line);color:var(--gold-hi);font-size:16px;padding-top:3px}
+#pair{display:grid;gap:14px}
+#pair h2{font:400 24px/1.3 var(--display);color:var(--gold-hi)}
+#pair p{font-size:15px;line-height:1.8;color:var(--muted)}
+#pair .hint{margin:0}
+#code{direction:ltr;text-align:center;font:700 26px/1.2 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.08em;text-transform:uppercase;min-height:62px;color:var(--gold-hi)}
+#pair #pairNote{color:#ff8c9d;min-height:1.5em}
+
+#toast{position:fixed;inset-inline:16px;bottom:calc(env(safe-area-inset-bottom,0px) + 14px);z-index:3;max-width:488px;margin:0 auto;border-radius:16px;padding:13px 16px 9px;background:#2b1b10;border:1px solid var(--line);color:var(--cream);font-size:16px;text-align:center;box-shadow:0 10px 30px #000a;transition:opacity .2s,transform .2s}
+#toast.ok{background:#14532f;border-color:#49c48380;color:#fff}
 #toast:empty{opacity:0;transform:translateY(12px);pointer-events:none}
-@media (max-width:350px){.flags button{font-size:11.5px}.flags{gap:6px}}
-@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+@media (max-width:350px){.flags button{font-size:11.5px}.flags{gap:6px}#clock{font-size:48px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 </style>
 </head>
 <body>
@@ -132,13 +233,34 @@ footer button{background:none;text-decoration:underline;min-height:44px;padding:
   <button id="go" class="main" type="button" disabled>ابدأ السباق</button>
   <p id="onair"></p>
 </section>
-<div id="live" hidden style="display:contents">
-<section class="card">
-  <h2>الترتيب</h2>
-  <ol id="rows"></ol>
+<section id="pulse" aria-label="أرقام البث" hidden>
+  <div><b id="viewers">—</b><span>يشاهدون الآن</span></div>
+  <div><b id="coinsIn">0</b><span>عملات الدعم</span></div>
+  <div><b id="share">$0</b><span>لك تقريبًا</span></div>
 </section>
-<section class="card">
-  <h2>دعم يدوي</h2>
+<div id="live" hidden style="display:contents">
+<p class="group">السباق</p>
+<details class="fold" name="fold" id="foldRows"><summary><h2>الترتيب</h2><span class="say" id="rowsSay"></span></summary><div>
+  <ol id="rows"></ol>
+</div></details>
+<details class="fold more" name="fold" id="foldHost"><summary><h2>إرسال هدية</h2><span class="say" id="hostSay"></span></summary><div>
+  <div id="lately" hidden><p>آخر الداعمين. اضغط على واحد يعبّي لك كل شي</p><div id="given"></div></div>
+  <div id="hostWho">
+    <label id="faceBox">الصورة<img id="faceNow" alt="" hidden><input class="file" id="faceFile" type="file" accept="image/*" aria-label="اختر الصورة"></label>
+    <div><label for="hostName">الاسم<input id="hostName" type="text" maxlength="24" autocomplete="off" placeholder="المذيع"></label>
+    <label for="hostText">النص تحت الاسم<input id="hostText" type="text" maxlength="24" autocomplete="off" placeholder="المذيع، عكس، أو أي نص"></label></div>
+  </div>
+  <div id="hostGifts" role="group" aria-label="اختر الهدية"></div>
+  <div class="coins"><label for="hostCount">عدد الهدايا<input id="hostCount" type="number" inputmode="numeric" min="1" max="100000" value="1"></label><p id="hostWorth"></p>
+  <div class="quick five" id="hostMany"></div></div>
+  <label for="hostSeek">الدولة. إذا ما كانت تحت اكتب اسمها<input id="hostSeek" type="search" autocomplete="off" placeholder="البرازيل"></label>
+  <div class="results" id="hostFound"></div>
+  <div class="flags" id="hostPicks"></div>
+  <div id="hostShow" role="img" aria-label="هكذا تظهر على البث"></div>
+  <button id="hostGive" class="main" type="button" data-own="1" disabled>اختر دولة</button>
+  <p class="small" id="hostNote"></p>
+</div></details>
+<details class="fold" name="fold" id="foldGive"><summary><h2>دعم يدوي</h2><span class="say" id="giveSay"></span></summary><div>
   <p class="hint">ينحسب مثل هدية بنفس عدد العملات.</p>
   <div class="flags" id="picks"></div>
   <label for="seek">أو اكتب اسم أي دولة<input id="seek" type="search" autocomplete="off" placeholder="البرازيل"></label>
@@ -149,20 +271,68 @@ footer button{background:none;text-decoration:underline;min-height:44px;padding:
     <div class="quick" id="quick"></div>
   </div>
   <button id="give" class="main" type="button" data-own="1" disabled>اختر دولة</button>
-</section>
-<section class="card">
-  <h2>دعم ينتظر دولة <small id="heldCount"></small></h2>
+</div></details>
+<details class="fold" name="fold" id="foldHeld"><summary><h2>دعم ينتظر دولة</h2><span class="say"><span id="heldNone">لا يوجد</span><b id="heldCount"></b></span></summary><div>
   <p class="hint">مشاهدون أرسلوا هدايا ولم يكتبوا اسم دولتهم. اختر المشاهد ثم دولته، فينحسب دعمه لها فورًا وما يرسله بعدها.</p>
   <ul id="held"></ul>
-</section>
-<section class="card">
-  <h2>مفاتيح</h2>
-  <button class="switch" id="sound" type="button" aria-pressed="false">صوت اللعبة</button>
+</div></details>
+<p class="group more">البث</p>
+<details class="fold more" name="fold" id="foldTalk"><summary><h2>التعليقات</h2><span class="say"><span id="talkSay"></span></span></summary><div>
+  <ol id="talk"></ol>
+  <p class="small">للقراءة من هنا. الرد على المشاهدين يكون من تطبيق تيك توك نفسه.</p>
+</div></details>
+<details class="fold more" name="fold" id="foldMoney"><summary><h2>الدعم وقيمته</h2><span class="say"><span id="moneySay"></span></span></summary><div>
+  <div id="money"><b id="moneyNow">$0</b><p id="moneyOf"></p></div>
+  <label class="line" for="rate">نسبتك من تيك توك %<input id="rate" type="number" inputmode="decimal" min="1" max="100" step="any"></label>
+  <label class="line" for="price">سعر 100 عملة بالدولار<input id="price" type="number" inputmode="decimal" min="0.01" max="100" step="any"></label>
+  <p class="small">رقم تقريبي من هدايا البث التي وصلت للعبة فقط. الرقم الأكيد في رصيدك داخل تيك توك.</p>
+  <button id="earnedZero" class="ghost red" type="button">ابدأ العد من الصفر</button>
+</div></details>
+<p class="group">الضبط</p>
+<details class="fold more" name="fold" id="foldSound"><summary><h2>الصوت</h2><span class="say"><span id="soundSay"></span></span></summary><div>
+  <button class="switch" id="sound" type="button" aria-pressed="false">كل أصوات اللعبة</button>
+  <button class="switch" id="engine" type="button" aria-pressed="false">صوت محركات الطائرات</button>
+  <div id="levels"></div>
+</div></details>
+<details class="fold more" name="fold" id="foldSongs"><summary><h2>الأغاني</h2><span class="say"><span id="songsSay"></span></span></summary><div>
+  <button class="switch" id="songs" type="button" aria-pressed="false">أغنية الدولة المتقدمة</button>
+  <ul id="mineSongs"></ul>
+  <label for="songSeek">أضف أو غيّر أغنية دولة<input id="songSeek" type="search" autocomplete="off" placeholder="اكتب اسم الدولة"></label>
+  <div class="results" id="songFound"></div>
+  <div id="songBox" hidden>
+    <div class="pickOne" id="songOf"></div>
+    <label class="line" for="songFrom">تبدأ من الثانية<input id="songFrom" type="number" inputmode="numeric" min="0" max="600" value="0"></label>
+    <label class="main pick" id="songPick"><span id="songPickText">اختر ملف الأغنية</span><input class="file" id="songFile" type="file" accept="audio/*,video/*" aria-label="اختر ملف الأغنية"></label>
+    <div id="songBar" hidden><i></i></div>
+    <button id="songDrop" class="ghost red" type="button">احذف أغنيتي لهذه الدولة</button>
+  </div>
+</div></details>
+<details class="fold more" name="fold" id="foldGifts"><summary><h2>هدايا الدول</h2><span class="say"><span id="giftsSay"></span></span></summary><div>
+  <button class="switch" id="icons" type="button" aria-pressed="false">صورة الهدية تحت علم الدولة</button>
+  <label for="giftSeek">غيّر هدية دولة<input id="giftSeek" type="search" autocomplete="off" placeholder="اكتب اسم الدولة"></label>
+  <div class="results" id="giftFound"></div>
+  <div id="giftBox" hidden>
+    <div class="pickOne" id="giftOf"></div>
+    <select id="giftPick" aria-label="الهدية"></select>
+    <p class="small" id="giftNote">إذا كانت الهدية لدولة ثانية تتبادل الدولتان.</p>
+  </div>
+  <ul id="giftList"></ul>
+</div></details>
+<details class="fold" name="fold" id="foldKeys"><summary><h2>إعدادات السباق</h2><span class="say"><span id="keysSay"></span></span></summary><div>
   <button class="switch" id="autoNext" type="button" aria-pressed="false">سباق جديد تلقائيًا</button>
   <div id="long"><p>مدة السباق</p><div></div></div>
-</section>
+  <div class="more" id="counts">
+    <label class="line" for="launch">ينطلق السباق<select id="launch"><option value="support">عند أول دعم</option><option value="off">بدون انتظار</option></select></label>
+    <label class="line" for="comment">نقاط كتابة اسم الدولة<input id="comment" type="number" inputmode="numeric" min="0" max="1000"></label>
+    <label class="line" for="likesPerPoint">إعجابات لكل نقطة<input id="likesPerPoint" type="number" inputmode="numeric" min="1" max="1000"></label>
+    <label class="line" for="coin">نقاط كل عملة<input id="coin" type="number" inputmode="numeric" min="1" max="1000"></label>
+  </div>
+</div></details>
 </div>
-<footer><span>الكود <b id="mine"></b></span><button id="change" type="button">تغيير الكود</button></footer>
+<details class="fold" name="fold" id="foldLink"><summary><h2>ربط الجوالين</h2><span class="say"><span>الكود</span></span></summary><div>
+  <p id="codeRow">الكود <b id="mine"></b></p>
+  <button id="change" class="ghost" type="button">تغيير الكود</button>
+</div></details>
 </div>
 </main>
 <p id="toast" role="status"></p>

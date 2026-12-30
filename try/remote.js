@@ -142,11 +142,15 @@ export class Link {
     const m = await unseal(this.keys.key, bytes, this.hears);
     if (!this.closed && this.once.first(m)) this.hear(m);
   }
-  /** Says it on every broker that is linked. Resolves to the message's id; with `id`, says an earlier one again. */
-  async send(message, id = [...random(9)].map(b => LETTERS[b % 31]).join('')) {
+  /**
+   * Says it on every broker that is linked. Resolves to the message's id; with `id`, says an earlier one again.
+   * `by`: a number sends it through one broker only, a different one for each number: the pieces of a file need not travel four times.
+   */
+  async send(message, id = [...random(9)].map(b => LETTERS[b % 31]).join(''), by) {
     if (!this.keys || this.closed) return id;
     const packet = mqtt.publish(`f35r/${this.keys.topic}/${this.says}`, await seal(this.keys.key, { at: Date.now(), ...message, id }, this.says));
-    for (const w of this.wires) if (w.up && w.ws?.readyState === 1) try { w.ws.send(packet); } catch { /* it closes by itself */ }
+    const up = this.wires.filter(w => w.up && w.ws?.readyState === 1);
+    for (const w of Number.isInteger(by) && up.length ? [up[by % up.length]] : up) try { w.ws.send(packet); } catch { /* it closes by itself */ }
     return id;
   }
   /** The phone was away or offline: look for the brokers now rather than after the wait. */
