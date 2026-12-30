@@ -1,7 +1,7 @@
 // The host's second phone. It shows the race on the broadcasting phone and sends it orders through remote.js;
 // the game answers every order, and a button is done only when that answer has come. See "the host's second phone" in game.js.
 import { Link, relays, tidy, grouped } from './remote.js';
-import { COUNTRIES, GIFTS, giftLine, normalize } from './rules.js';
+import { COUNTRIES, GIFTS, said, normalize } from './rules.js';
 
 const $ = id => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
@@ -205,6 +205,7 @@ $('earnedZero').addEventListener('click', () => {
 
 /* ---------- the rest of what the game lets this phone change ---------- */
 const LEVELS = [['fx', 'الطائرات واللعبة'], ['song', 'الأغنية'], ['talk', 'المعلّق']], levels = {};
+const mic = () => { const m = el('i', { className: 'mic' }); m.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.500a3.700 3.700 0 0 0-3.700 3.700v5.400a3.700 3.700 0 0 0 7.400 0V6.200A3.700 3.700 0 0 0 12 2.500z"/><path d="M5.300 11.500a6.700 6.700 0 0 0 13.400 0M12 18.200v3.300M8.500 21.500h7"/></svg>'; return m; };
 const gem = g => { const sign = () => el('i', { className: 'gem', textContent: g?.icon ?? '🎁' }); if (!g?.img) return sign(); const im = el('img', { className: 'gem', src: g.img, alt: '' }); im.addEventListener('error', () => im.replaceWith(sign())); return im; };
 const gifts = () => [...GIFTS, ...(setup?.seen ?? []).map(([id, ar]) => ({ id, ar, name: ar }))];
 for (const [key, name] of LEVELS) {
@@ -243,8 +244,8 @@ fetch('../assets/songs.json').then(r => r.json()).then(j => { anthems = j; paint
 finder('songSeek', 'songFound', id => { song = id; }, [COMMON]);
 finder('giftSeek', 'giftFound', id => { gifted = id; });
 
-// The gift to be sent by name: whose, the host's words after the name, and how much. `n`: the supporter's real gift it was filled from, moved as it stands.
-const mine = { name: '', text: 'المذيع', many: 1, ...store.get('gift'), n: 0 };
+// The support to be sent with a sentence of the host's, and how much. `n`: the supporter's real gift it was filled from, moved as it stands.
+const mine = { words: '', many: 1, ...store.get('gift'), n: 0 };
 const keepMine = () => store.set('gift', mine), real = () => mine.n ? latest.find(l => l[0] === mine.n) : null, giver = name => name.replace(/[\p{Cf}\s@]/gu, '').toLowerCase();
 const byHand = () => { mine.n = 0; keepMine(); paint(); };
 function paintSetup(u) {
@@ -286,7 +287,7 @@ function paintSetup(u) {
 
   // the gift to be sent by name
   const r = real(), many = r ? r[5] : mine.many;
-  const line = r ? { name: r[1], says: 'دعم', real: true } : giftLine(mine.name, mine.text, many, paid.get(giver(mine.name)) ?? 0);
+  const who = r ? '' : said(mine.words), untrue = who && !((paid.get(giver(who)) ?? 0) >= many);
   if (mine.n && !r) mine.n = 0;
   $('lately').hidden = !latest.length;
   part('given', [latest, mine.n], () => { const was = $('given').scrollLeft; $('given').replaceChildren(...latest.map(([n, name, face, gift, pic, count, , id]) => {
@@ -303,23 +304,23 @@ function paintSetup(u) {
   if (document.activeElement !== $('hostCount') && +$('hostCount').value !== mine.many) $('hostCount').value = mine.many;
   $('hostWorth').textContent = mine.many >= 1 ? `= ${num(mine.many * s.coin)} نقطة` : '';
   const to = of(target);
-  part('hostShow', [line, target], () => $('hostShow').replaceChildren(...(to ? [flag(to)] : []), el('bdi', { textContent: line.name }), el('span', { textContent: `${line.says} ${to ? to.name : '…'}` })));      // as the stream shows it, among the others
+  part('hostShow', [r?.[1], mine.words, target], () => $('hostShow').replaceChildren(...(to ? [flag(to)] : []), ...(r ? [el('bdi', { textContent: r[1] })] : [mic()]), el('span', { dir: 'auto', textContent: !r && mine.words || 'دعم ' + (to ? to.name : '…') })));      // as the stream shows it, among the others
   $('hostNote').textContent = r ? 'هذا دعمه الحقيقي: ينتقل بنقاطه من الدولة الغلط إلى الدولة التي تختارها.'
-    : (line.real ? 'هذا الاسم دعم في هذا البث، فيظهر نصك كما كتبته. ' : line.says === mine.text || !mine.name ? '' : 'هذا الاسم لم يدعم بهذا العدد في هذا البث، فتظهر كلمة «المذيع». اكتب «عكس» أو «تصحيح» ليظهر نصك وحده. ')
-    + 'تنحسب النقاط للدولة التي تختارها، ولا تدخل في حساب فلوسك.';
+    : untrue ? `«${who}» ما دعم بهذا العدد في هذا البث، فلا تكتب أنه دعم. غيّر الجملة.` : 'علامة المايك تبيّن أن الجملة منك. تنحسب النقاط للدولة التي تختارها، ولا تدخل في حساب فلوسك.';
+  $('hostNote').classList.toggle('warn', !!untrue);
   const same = r && r[7] === target;
-  $('hostGive').disabled = !answering() || !to || !(many >= 1) || same;
+  $('hostGive').disabled = !answering() || !to || !(many >= 1) || same || !!untrue;
   $('hostGive').textContent = !to ? 'اختر الدولة' : same ? 'دعمه في هذه الدولة أصلًا' : r ? `انقل دعمه إلى ${to.name}` : `أرسل${many > 1 ? ' \u2066×' + num(many) + '\u2069' : ''} إلى ${to.name}`;
 }
 $('hostMany').append(...[1, 5, 10, 50, 100].map(n => { const b = el('button', { type: 'button', value: n, textContent: '×' + n }); b.dataset.own = 1; b.addEventListener('click', () => { mine.many = n; $('hostCount').value = n; byHand(); }); return b; }));
 $('hostCount').addEventListener('input', () => { mine.many = Math.min(100000, Math.max(0, Math.round(+$('hostCount').value) || 0)); byHand(); });
-for (const [id, k] of [['hostName', 'name'], ['hostText', 'text']]) { $(id).value = mine[k]; $(id).addEventListener('input', () => { mine[k] = $(id).value.trim(); byHand(); }); }
+$('hostText').value = mine.words; $('hostText').addEventListener('input', () => { mine.words = $('hostText').value.trim(); byHand(); });
 finder('hostSeek', 'hostFound', aim);
 $('hostGive').addEventListener('click', () => {
   const b = $('hostGive'), r = real();
   if (!of(target) || b.classList.contains('busy')) return;
   if (r) return press(b, { do: 'move', n: r[0], country: target }).then(ok => { if (ok) byHand(); });
-  press(b, { do: 'support', as: 'name', name: mine.name, text: mine.text, country: target, coins: mine.many });
+  press(b, { do: 'support', as: 'name', text: mine.words, country: target, coins: mine.many });
 });
 $('giftPick').addEventListener('change', () => order({ do: 'gift', country: gifted, gift: $('giftPick').value || null }).then(ok => { if (!ok) { drawn.giftOf = ''; paint(); } }));
 let dropAt = 0;
