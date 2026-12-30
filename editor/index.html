@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0f0906">
+<title>محرر الأكواد</title>
+<style>
+@font-face{font-family:Lalezar;src:url(../assets/Lalezar.ttf);font-display:swap}
+@font-face{font-family:Tajawal;src:url(../assets/Tajawal-Bold.ttf);font-weight:700;font-display:swap}
+:root{color-scheme:dark;--night:#0f0906;--panel:#1a110b;--raised:#2a1c12;--gold:#e6bd6a;--cream:#f7ecd9;--muted:#b39d83;--hair:#ffffff17;--green:#5fd39a;--amber:#ffb85c;--code:ui-monospace,Menlo,Consolas,monospace}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{height:100%;overflow:hidden;background:var(--night);color:var(--cream);font:700 16px/1.5 Tajawal,sans-serif}
+button,a{font:inherit;color:inherit;text-decoration:none;touch-action:manipulation}
+button{border:0;background:none;padding:0}
+:focus-visible{outline:2px solid var(--gold);outline-offset:-2px}
+#app{position:fixed;inset:0 0 auto;height:100%;display:grid;grid-template-rows:auto auto minmax(0,1.15fr) auto minmax(0,1fr);max-width:900px;margin:auto}
+#app>header{grid-row:1}#step{grid-row:2}#code{grid-row:3}#keys{grid-row:4}#out{grid-row:5}
+header{display:flex;align-items:center;gap:10px;padding:calc(env(safe-area-inset-top) + 8px) 14px 8px}
+h1{font:400 25px/1.2 Lalezar,sans-serif;color:var(--gold);flex:1}
+header button{min-height:44px;padding:0 16px;border-radius:12px;background:var(--raised)}
+header .main{background:var(--gold);color:#2a1708}
+#step{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto;gap:0 12px;align-items:center;padding:9px 14px;background:var(--panel);border-block:1px solid var(--hair)}
+#count{font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums}
+#type{direction:ltr;text-align:left;font:600 15px/1.45 var(--code);color:var(--gold);overflow-wrap:anywhere;-webkit-user-select:none;user-select:none}
+#why{grid-column:1/-1;font-size:15px;line-height:1.45}
+#step.done #why{color:var(--green)}
+#code{overflow:auto;overscroll-behavior:contain;direction:ltr;scrollbar-width:none}
+#code::-webkit-scrollbar{display:none}
+#sheet{display:grid;min-height:100%;counter-reset:n}
+#paint,#text{grid-area:1/1;margin:0;padding:8px 12px 24px 44px;border:0;font:400 16px/1.6 var(--code);letter-spacing:0;white-space:pre-wrap;overflow-wrap:anywhere;word-break:normal;tab-size:2;text-align:left;unicode-bidi:normal}
+#paint{pointer-events:none;color:var(--cream)}
+#paint div{position:relative}
+#paint div::before{counter-increment:n;content:counter(n);position:absolute;left:-44px;width:32px;text-align:right;color:#7d6a55;font-size:13px;line-height:25.600px}
+#paint div.bad::before{color:#1a110b;background:var(--amber);border-radius:0 6px 6px 0;width:36px;padding-right:4px}
+#paint i{font-style:normal}
+.mark{color:#a8937a}.tag{color:#ffb374}.name{color:#8fd0ff}.word{color:#a8e08f}.note{color:#8b7a68}
+#text{display:block;width:100%;height:100%;resize:none;overflow:hidden;outline:0;background:none;color:transparent;-webkit-text-fill-color:transparent;caret-color:var(--gold);border-radius:0;-webkit-appearance:none;appearance:none}
+#text::selection{background:#e6bd6a55}
+#keys{display:flex;direction:ltr;gap:6px;padding:7px 10px;overflow-x:auto;background:var(--panel);border-block:1px solid var(--hair);scrollbar-width:none;touch-action:pan-x}
+#keys::-webkit-scrollbar{display:none}
+#keys button{flex:none;min-width:44px;height:44px;padding:0 10px;border-radius:10px;background:var(--raised);font:500 19px/1 var(--code)}
+#keys button:active{background:var(--gold);color:#2a1708}
+#keys button:disabled{opacity:.35}
+#keys svg{width:22px;height:22px;display:block;margin:auto;fill:none;stroke:currentColor;stroke-width:2.200;stroke-linecap:round;stroke-linejoin:round}
+#out{display:grid;grid-template-rows:auto minmax(0,1fr);min-height:0}
+#bar{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 14px}
+#bar b{color:var(--muted);font-size:15px}
+#hint{flex:1;font-size:15px;line-height:1.3;color:var(--amber)}
+#bar button{min-height:44px;padding:0 4px;color:var(--gold);font-size:15px}
+#view{position:relative;background:#fff;min-height:0}
+#view iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff;color-scheme:light}
+#run{position:absolute;inset:0;width:100%;background:var(--panel);padding:16px;line-height:1.6}
+#app.big{grid-template-rows:auto 0 0 0 minmax(0,1fr)}#app.big>:is(#step,#code,#keys){display:none}
+#app.typing header{display:none}#app.typing #step{padding-top:calc(env(safe-area-inset-top) + 7px)}#app.typing #bar{min-height:34px}#app.typing #big{display:none}
+dialog{margin:auto;width:min(92vw,420px);border:0;border-radius:20px;padding:20px;background:var(--panel);color:var(--cream)}
+dialog::backdrop{background:#000a}
+dialog h2{font:400 24px/1.3 Lalezar,sans-serif;color:var(--gold);margin-bottom:10px}
+dialog ol{padding-inline-start:22px;display:grid;gap:8px;margin-bottom:16px;line-height:1.6}
+dialog bdi{font-family:var(--code);font-weight:600;font-size:15px}
+dialog .act{display:grid;place-items:center;width:100%;min-height:50px;border-radius:14px;background:var(--raised);margin-top:10px}
+dialog .act.main{background:var(--gold);color:#2a1708}
+</style>
+</head>
+<body>
+<main id="app">
+  <header><h1>محرر الأكواد</h1><button id="copy" type="button">نسخ</button><button id="up" class="main" type="button">ارفعها</button></header>
+  <section id="step" aria-live="polite"><span id="count"></span><code id="type"></code><p id="why"></p></section>
+  <div id="code"><div id="sheet"><pre id="paint" aria-hidden="true"></pre><textarea id="text" aria-label="الكود" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></textarea></div></div>
+  <div id="keys" aria-label="رموز">
+    <button id="undo" type="button" aria-label="تراجع"><svg viewBox="0 0 24 24"><path d="M9 5 4 10l5 5M4 10h10.500a5 5 0 0 1 0 10H11"/></svg></button>
+  </div>
+  <section id="out"><div id="bar"><b>النتيجة</b><span id="hint" role="status"></span><button id="big" type="button">كبّرها</button></div>
+    <div id="view"><button id="run" type="button" hidden>آخر كود علّق الصفحة. صلّحه، ثم اضغط هنا وشغّله.</button></div></section>
+</main>
+<dialog id="send" aria-labelledby="sendTitle">
+  <h2 id="sendTitle">ارفع صفحتك</h2>
+  <ol><li id="copied"></li><li id="paste"></li><li>اضغط الزر الأخضر <bdi>Commit changes</bdi></li><li>انتظر دقيقة وافتح صفحتك</li></ol>
+  <a class="act main" id="hub" target="_blank" rel="noopener">افتح GitHub</a>
+  <a class="act" href="../my/" target="_blank" rel="noopener">شوف صفحتي</a>
+  <button class="act" id="shut" type="button">رجوع</button>
+</dialog>
+<script type="module">
+import { LESSONS } from './lessons.js';
+import { painted, wrong, straight } from './code.js';
+const $ = id => document.getElementById(id), text = $('text'), app = $('app'), HUB = 'https://github.com/yemen-liev/f35-race/', FILE = 'my/index.html';
+const keep = { get: k => { try { return localStorage.getItem('f35race.editor.' + k); } catch { return null; } }, set: (k, v) => { try { v === null ? localStorage.removeItem('f35race.editor.' + k) : localStorage.setItem('f35race.editor.' + k, v); } catch { /* a private window: nothing is kept */ } } };
+text.value = keep.get('text') ?? '';
+
+/* ---------- what is typed ---------- */
+let past = [], last = { v: text.value, at: text.value.length }, when = 0, soon, later, fault = null;
+function changed(remember = true) {
+  const at = text.selectionStart, s = straight(text.value);
+  if (s !== text.value) { const to = straight(text.value.slice(0, at)).length; text.value = s; text.setSelectionRange(to, to); }
+  if (remember && text.value !== last.v) { if (Date.now() - when > 700 || Math.abs(text.value.length - last.v.length) > 1) past = [...past.slice(-199), last]; when = Date.now(); }
+  last = { v: text.value, at: text.selectionStart };
+  $('undo').disabled = !past.length;
+  keep.set('text', text.value); paint(); lesson();
+  clearTimeout(soon); soon = setTimeout(show, 350);
+  clearTimeout(later); if (fault && !wrong(text.value)) check(); else later = setTimeout(check, 1300);      // said once the hand rests, taken back at once
+}
+function paint() { $('paint').innerHTML = painted(text.value); if (fault) $('paint').children[fault.line - 1]?.classList.add('bad'); }
+function check() { fault = wrong(text.value); $('hint').textContent = fault ? `سطر ${fault.line}: ${fault.say}` : ''; paint(); }
+function put(s) {
+  const a = text.selectionStart, b = text.selectionEnd; when = 0;
+  text.setRangeText(s, a, b, 'end'); changed();
+}
+text.addEventListener('input', () => changed());
+$('undo').addEventListener('click', () => { const p = past.pop(); if (!p) return; text.value = p.v; text.setSelectionRange(p.at, p.at); when = 0; changed(false); });
+for (const k of ['<', '>', '/', '"', '=', '-', '!', '#', ':', ';', '{', '}', '(', ')', "'", '.', '_']) { const b = document.createElement('button'); b.type = 'button'; b.textContent = k; b.addEventListener('click', () => put(k)); $('keys').append(b); }
+$('keys').addEventListener('mousedown', e => e.preventDefault());      // the keyboard stays up
+
+/* ---------- the lesson: the first line of it that is not there yet ---------- */
+function lesson() {
+  const s = text.value.replace(/<!--[\s\S]*?(-->|$)/g, ''), l = LESSONS.find(l => l.steps.some(p => !p.ok.test(s))), all = LESSONS.at(-1);
+  const i = l ? l.steps.findIndex(p => !p.ok.test(s)) : -1, p = l?.steps[i];
+  $('step').classList.toggle('done', !l);
+  $('count').textContent = l ? `${i + 1} من ${l.steps.length}` : '';
+  $('type').textContent = p?.type ?? ''; $('type').hidden = !p?.type; $('count').hidden = !p?.type;
+  const why = p ? p.say ?? p.why : `✓ خلّصت ${all.name}. ارفعها وشوف صفحتك.`;
+  if ($('why').textContent !== why) $('why').textContent = why;
+}
+
+/* ---------- the page it makes ---------- */
+// In a frame of its own that cannot reach what the game keeps on this phone. A page that never comes to an end would hang this one too, and again
+// each time it is opened: the mark set before it runs and taken off after tells of it.
+function show(asked) {
+  if (keep.get('busy') && asked !== true) { $('run').hidden = false; return; }
+  $('run').hidden = true; keep.set('busy', '1');
+  const f = document.createElement('iframe'); f.title = 'النتيجة'; f.setAttribute('sandbox', 'allow-scripts allow-modals allow-forms');
+  f.addEventListener('load', () => { keep.set('busy', null); for (const o of $('view').querySelectorAll('iframe')) if (o !== f && o.compareDocumentPosition(f) & Node.DOCUMENT_POSITION_FOLLOWING) o.remove(); }, { once: true });
+  f.srcdoc = text.value || '<!DOCTYPE html>'; $('view').insertBefore(f, $('run'));
+}
+$('run').addEventListener('click', () => show(true));
+$('big').addEventListener('click', () => { $('big').textContent = app.classList.toggle('big') ? 'رجّعها' : 'كبّرها'; });
+
+/* ---------- taking it to GitHub ---------- */
+async function copy() {
+  try { await navigator.clipboard.writeText(text.value); return true; } catch { /* the older way */ }
+  text.focus(); text.select(); const ok = document.execCommand('copy'); text.setSelectionRange(last.at, last.at); return ok;
+}
+$('copy').addEventListener('click', async () => { const ok = await copy(); $('copy').textContent = ok ? 'انتسخ ✓' : 'ما انتسخ'; setTimeout(() => { $('copy').textContent = 'نسخ'; }, 1600); });
+$('up').addEventListener('click', async () => {
+  const ok = await copy(); text.blur();
+  $('copied').textContent = ok ? 'الكود انتسخ ✓' : 'انسخ الكود كله من المحرر';
+  const there = await fetch('../my/', { method: 'HEAD', cache: 'no-store' }).then(r => r.ok, () => false);
+  $('hub').href = HUB + (there ? 'edit/main/' + FILE : 'new/main?filename=' + FILE);
+  $('paste').textContent = there ? 'افتح GitHub، امسح الكود القديم كله والصق الجديد' : 'افتح GitHub والصق الكود في المربع الكبير';
+  $('send').showModal();
+});
+$('shut').addEventListener('click', () => $('send').close());
+
+/* ---------- the part of the screen the keyboard leaves ---------- */
+const vv = window.visualViewport;
+function fit() {
+  if (!vv || vv.scale > 1.05) return;
+  app.style.height = vv.height + 'px'; app.style.transform = vv.offsetTop > 1 ? `translateY(${vv.offsetTop}px)` : '';
+  app.classList.toggle('typing', document.activeElement === text && vv.height < 560);
+}
+vv?.addEventListener('resize', fit); vv?.addEventListener('scroll', fit); text.addEventListener('focus', fit); text.addEventListener('blur', () => setTimeout(fit, 60));
+$('undo').disabled = true; fit(); paint(); lesson(); check(); show();
+</script>
+</body>
+</html>
