@@ -72,7 +72,7 @@ COUNTRIES.forEach((c, i) => { if (ownGifts[c.id] === null) race.gifts[i] = undef
 race.gifts.forEach((g, i) => { if (g && race.gifts.findIndex(o => o?.id === g.id) < i) race.gifts[i] = allGifts().find(o => !race.gifts.some(h => h?.id === o.id)) ?? g; });      // no two countries share a gift
 const giftIcon = g => {
   if (!g) return el('i', { className: 'gift', hidden: true });      // a country without a gift of its own: its name brings it in
-  const sign = () => el('i', { className: 'gift', textContent: g.icon ?? '🎁' }), pic = g.img ? asset(g.img) : pics[g.id] ?? g.url;
+  const sign = () => el('i', { className: 'gift', textContent: g.icon ?? '🎁' }), pic = g.img ? asset(g.img) : pics[g.id];
   if (!pic) return sign();
   const im = el('img', { className: 'gift', src: pic, alt: g.name }); if (g.img) im.dataset.file = g.img;
   im.addEventListener('error', () => im.replaceWith(sign()));     // no picture: the sign stands in
@@ -581,28 +581,14 @@ function onRace(kind, d) {
 const credits = [];
 let quiet = false;                                  // a line of its own is about to say it
 if (!$('feed')) $('stage').append(el('div', { id: 'feed' }));        // the page of an earlier version may still be on the phone for one visit
-function credit(d) {
+function credit(d, says = 'دعم') {              // `says`: the host's words, for one the second phone sends by name (giftLine in rules.js); it looks like any other
   if (!d.name || quiet || race.phase === 'podium') return;
-  const key = d.country + ' ' + (d.user ?? d.name); let c = credits.find(x => x.key === key);
+  const key = d.country + ' ' + (d.user ?? d.name) + (says === 'دعم' ? '' : ' ' + says); let c = credits.find(x => x.key === key);
   if (!c) {
-    c = { key, p: el('p', {}, flag(d.country), el('bdi', { textContent: d.name }), el('span', { textContent: 'دعم ' + COUNTRIES[d.country].name })) };
+    c = { key, p: el('p', { className: says === 'دعم' ? '' : 'said' }, flag(d.country), el('bdi', { textContent: d.name }), el('span', { textContent: says + ' ' + COUNTRIES[d.country].name })) };
     credits.push(c); $('feed').append(c.p); if (credits.length > 3) drop(credits[0]);
   }
   clearTimeout(c.timer); c.timer = setTimeout(drop, 5000, c);
-}
-// A gift shown by name on the word of the second phone: its picture, the giver's, and the host's words under the name (giftLine in rules.js).
-let mineAt = null;
-function showMine(i, g, n, { name, pic, says }) {
-  const key = [i, g.id, says, name].join(' ');
-  if (mineAt?.key !== key) {                       // the same one again only counts up
-    mineAt?.p.remove(); clearTimeout(mineAt?.timer);
-    const face = pic ? el('img', { className: 'face', src: pic, alt: '', referrerPolicy: 'no-referrer' }) : '', count = el('b', { dir: 'ltr' });
-    mineAt = { key, n: 0, count, p: el('p', { className: 'mine' }, face, el('span', { className: 'whose' }, el('bdi', { textContent: name }), el('small', {}, el('bdi', { textContent: says }), flag(i), COUNTRIES[i].name)), giftIcon(g), count) };
-  }
-  const c = mineAt;
-  c.n += n; c.count.textContent = '×' + num(c.n);
-  $('feed').prepend(c.p); c.p.classList.remove('again'); void c.p.offsetWidth; c.p.classList.add('again');
-  clearTimeout(c.timer); c.timer = setTimeout(() => { c.p.remove(); if (mineAt === c) mineAt = null; }, 6000);
 }
 function drop(c) { clearTimeout(c.timer); c.p.remove(); const i = credits.indexOf(c); if (i >= 0) credits.splice(i, 1); }
 
@@ -1829,7 +1815,7 @@ function status({ state, user, message }) {
   if (connected && !before) { trial = 0; $('trial').value = '0';                      // on air: the pretend audience and its points go
     hush();
     $('bots').checked = bots = false;
-    if (rehearsed) { rehearsed = false; race.forget(); [...credits].forEach(drop); mineAt?.p.remove(); }
+    if (rehearsed) { rehearsed = false; race.forget(); [...credits].forEach(drop); }
     came.comment = came.like = came.gift = log.length = given.length = 0;
     const real = store.get('real');
     if (real) { setRecord(real.wins, real.xp ?? {}); store.set('real', null); keepWins(); tally(); }
@@ -1963,9 +1949,8 @@ function handFile(id, name, type = '') {
   return new File(list, String(name || 'song').slice(0, 80), { type: String(type).slice(0, 40) });
 }
 const clean = (t, n) => [...String(t ?? '').replace(/[\p{Cf}\p{Zl}\p{Zp}\p{Cc}]/gu, '').replace(/\s+/g, ' ').trim()].slice(0, n).join('');
-const isFace = t => typeof t === 'string' && t.length < 40000 && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(t);
 /** The gift of an entry in `given`, as the list knows it, or as the stream described it. */
-const giftSeen = l => allGifts().find(g => sameGift(g, { id: l.id, gift: l.gift })) ?? { id: l.id, name: l.gift, ar: l.gift, url: l.pic };
+const giftSeen = l => allGifts().find(g => sameGift(g, { id: l.id, gift: l.gift })) ?? { id: l.id, name: l.gift, ar: l.gift };
 const handSay = text => hand?.send({ k: 'note', text });
 /** Does what the second phone asked. Returns '' when done, or why not, in words for the host. */
 function handDo(m) {
@@ -1976,13 +1961,11 @@ function handDo(m) {
     const coins = Math.round(+m.coins);
     if (c < 0 || !(coins >= 1 && coins <= 1e6)) return 'الدولة أو العدد غير صحيح';
     if (!connected && !aired) rehearse();          // off the air it is a rehearsal like any other: what it wins is taken back when a stream begins
-    const points = Math.round(coins * settings.coin), mine = m.as ? allGifts().find(g => g.id === String(m.gift)) : null, name = clean(m.name, 24), whose = { ...giftLine(name, clean(m.text, 24), coins, givers.get(giver(name)) ?? 0), pic: m.face || '' };
-    if (m.as && !mine) return 'الهدية غير معروفة';
-    if (whose.pic && !isFace(whose.pic)) return 'الصورة غير صالحة';
+    const points = Math.round(coins * settings.coin), mine = m.as === 'name', name = clean(m.name, 24), whose = giftLine(name, clean(m.text, 24), coins, givers.get(giver(name)) ?? 0);
     if (mine && race.phase === 'podium') return 'انتظر حتى ينتهي عرض الفائز';      // nothing is written over it
-    where = []; race.add(c, points, { type: 'gift' }); const to = where.at(-1); where = null;      // with no name: the boards and the winner's supporters are for viewers, the host's own line is showMine's
-    if (mine) { showMine(c, mine, coins, whose); if (whose.real) givers.set(giver(name), givers.get(giver(name)) - coins); }
-    log.unshift({ ev: { gift: mine ? mine.ar || mine.name : 'دعم يدوي', name: mine ? whose.name : 'جوال التحكم', coins }, to, points }); log.length = Math.min(log.length, 40);
+    where = []; race.add(c, points, { type: 'gift' }); const to = where.at(-1); where = null;      // with no name: the boards and the winner's supporters are for viewers, the host's words are in the line below
+    if (mine) { credit({ country: c, name: whose.name }, whose.says); if (whose.real) givers.set(giver(name), givers.get(giver(name)) - coins); }
+    log.unshift({ ev: { gift: 'دعم يدوي', name: mine ? whose.name : 'جوال التحكم', coins }, to, points }); log.length = Math.min(log.length, 40);
   } else if (m.do === 'assign') {                  // a viewer whose gifts wait for a country is given one
     if (c < 0) return 'الدولة غير معروفة';
     where = []; const held = race.assign(String(m.key), c), to = where.filter(d => d.type === 'gift').at(-1); where = null;
@@ -2000,7 +1983,7 @@ function handDo(m) {
     if (!to) return 'هذا الدعم وصل دولته قبل';
     for (const x of from < 0 ? given.filter(x => x.country < 0 && x.user === l.user) : [l]) Object.assign(x, { country: c, book: bookOf(to) });
     for (const x of log) if (x.ev.user === l.user && (x.ev.gift ?? '') === l.gift && (from < 0 ? !x.to : x.to?.country === from)) x.to = { ...to, points: x.points };
-    showMine(c, giftSeen(l), l.count, { name: l.name, pic: faces.get(l.user) ?? '', says: 'دعم' });
+    credit({ country: c, name: l.name, user: l.user });
   } else if (m.do === 'set' && m.what === 'sound') { $('sound').checked = !!m.to; wake(); tellReady(); }
   else if (m.do === 'set' && m.what === 'autoNext') { settings.autoNext = $('autoNext').checked = !!m.to; store.set('settings', settings); }
   else if (m.do === 'set' && m.what === 'raceSeconds' && [...$('raceSeconds').options].some(o => +o.value === m.to)) { settings.raceSeconds = m.to; $('raceSeconds').value = m.to; store.set('settings', settings); }

@@ -219,8 +219,8 @@ fetch('../assets/songs.json').then(r => r.json()).then(j => { anthems = j; paint
 finder('songSeek', 'songFound', id => { song = id; }, [COMMON]);
 finder('giftSeek', 'giftFound', id => { gifted = id; });
 
-// The gift to be sent by name: whose, the words under the name, and the gift. `n`: the supporter's real gift it was filled from, moved as it stands.
-const mine = { name: '', text: 'المذيع', face: '', gift: GIFTS[0].id, many: 1, ...store.get('gift'), n: 0 };
+// The gift to be sent by name: whose, the host's words after the name, and how much. `n`: the supporter's real gift it was filled from, moved as it stands.
+const mine = { name: '', text: 'المذيع', many: 1, ...store.get('gift'), n: 0 };
 const keepMine = () => store.set('gift', mine), real = () => mine.n ? latest.find(l => l[0] === mine.n) : null, giver = name => name.replace(/[\p{Cf}\s@]/gu, '').toLowerCase();
 const byHand = () => { mine.n = 0; keepMine(); paint(); };
 function paintSetup(u) {
@@ -264,7 +264,7 @@ function paintSetup(u) {
   });
 
   // the gift to be sent by name
-  const r = real(), g = r ? { id: '', ar: r[3], img: r[4] } : all.find(x => x.id === mine.gift) ?? all[0], many = r ? r[5] : mine.many, face = r ? r[2] : mine.face;
+  const r = real(), many = r ? r[5] : mine.many;
   const line = r ? { name: r[1], says: 'دعم', real: true } : giftLine(mine.name, mine.text, many, paid.get(giver(mine.name)) ?? 0);
   if (mine.n && !r) mine.n = 0;
   $('lately').hidden = !latest.length;
@@ -276,21 +276,14 @@ function paintSetup(u) {
     b.addEventListener('click', () => { mine.n = n === mine.n ? 0 : n; if (target === id) target = ''; keepMine(); paint(); });
     return b;
   })); $('given').scrollLeft = was; });
-  part('hostGifts', [all.length, r ? '' : mine.gift], () => {
-    const was = $('hostGifts').scrollTop;
-    $('hostGifts').replaceChildren(...all.map(g => { const b = el('button', { type: 'button' }, gem(g), el('span', { textContent: g.ar || g.name })); b.dataset.own = 1; pressed(b, !r && g.id === mine.gift); b.addEventListener('click', () => { mine.gift = g.id; byHand(); }); return b; }));
-    $('hostGifts').scrollTop = was;
-  });
-  for (const id of ['hostGifts', 'hostWho']) $(id).hidden = !!r;                  // a real gift is what it is: only its country is chosen
+  $('hostWho').hidden = !!r;                  // a real gift is what it is: only its country is chosen
   $('hostCount').closest('.coins').hidden = !!r;
   for (const b of $('hostMany').children) pressed(b, +b.value === mine.many);
   if (document.activeElement !== $('hostCount') && +$('hostCount').value !== mine.many) $('hostCount').value = mine.many;
   $('hostWorth').textContent = mine.many >= 1 ? `= ${num(mine.many * s.coin)} نقطة` : '';
-  $('faceNow').hidden = !mine.face; if (mine.face && $('faceNow').src !== mine.face) $('faceNow').src = mine.face;
   $('hostSay').replaceChildren(el('span', { textContent: line.name }));
   const to = of(target);
-  part('hostShow', [line, face, g, many, target], () => $('hostShow').replaceChildren(...(face ? [el('img', { className: 'face', src: face, alt: '', referrerPolicy: 'no-referrer' })] : []),
-    el('span', {}, el('bdi', { textContent: line.name }), el('small', {}, el('bdi', { textContent: line.says }), ...(to ? [flag(to), to.name] : ['…']))), gem(g), el('b', { dir: 'ltr', textContent: '×' + num(many) })));
+  part('hostShow', [line, target], () => $('hostShow').replaceChildren(...(to ? [flag(to)] : []), el('bdi', { textContent: line.name }), el('span', { textContent: `${line.says} ${to ? to.name : '…'}` })));      // as the stream shows it, among the others
   $('hostNote').textContent = r ? 'هذا دعمه الحقيقي: ينتقل بنقاطه من الدولة الغلط إلى الدولة التي تختارها.'
     : (line.real ? 'هذا الاسم دعم في هذا البث، فيظهر نصك كما كتبته. ' : line.says === mine.text || !mine.name ? '' : 'هذا الاسم لم يدعم بهذا العدد في هذا البث، فتظهر كلمة «المذيع». اكتب «عكس» أو «تصحيح» ليظهر نصك وحده. ')
     + 'تنحسب النقاط للدولة التي تختارها، ولا تدخل في حساب فلوسك.';
@@ -302,22 +295,11 @@ $('hostMany').append(...[1, 5, 10, 50, 100].map(n => { const b = el('button', { 
 $('hostCount').addEventListener('input', () => { mine.many = Math.min(100000, Math.max(0, Math.round(+$('hostCount').value) || 0)); byHand(); });
 for (const [id, k] of [['hostName', 'name'], ['hostText', 'text']]) { $(id).value = mine[k]; $(id).addEventListener('input', () => { mine[k] = $(id).value.trim(); byHand(); }); }
 finder('hostSeek', 'hostFound', aim);
-$('faceFile').addEventListener('change', async () => {
-  const file = $('faceFile').files[0]; $('faceFile').value = '';
-  if (!file) return;
-  try {
-    const im = new Image();
-    im.src = await new Promise((done, fail) => { const r = new FileReader(); r.onload = () => done(r.result); r.onerror = fail; r.readAsDataURL(file); }); await im.decode();
-    const side = Math.min(im.naturalWidth, im.naturalHeight), c = el('canvas', { width: 144, height: 144 });      // the middle of it, small enough to send
-    c.getContext('2d').drawImage(im, (im.naturalWidth - side) / 2, (im.naturalHeight - side) / 2, side, side, 0, 0, 144, 144);
-    mine.face = c.toDataURL('image/jpeg', .82); byHand();
-  } catch { say('✗ تعذّر فتح هذه الصورة. جرّب صورة ثانية'); }
-});
 $('hostGive').addEventListener('click', () => {
-  const b = $('hostGive'), r = real(), g = gifts().find(x => x.id === mine.gift) ?? gifts()[0];
+  const b = $('hostGive'), r = real();
   if (!of(target) || b.classList.contains('busy')) return;
   if (r) return press(b, { do: 'move', n: r[0], country: target }).then(ok => { if (ok) byHand(); });
-  press(b, { do: 'support', as: 'name', name: mine.name, text: mine.text, face: mine.face, gift: g.id, country: target, coins: mine.many });
+  press(b, { do: 'support', as: 'name', name: mine.name, text: mine.text, country: target, coins: mine.many });
 });
 $('giftPick').addEventListener('change', () => order({ do: 'gift', country: gifted, gift: $('giftPick').value || null }).then(ok => { if (!ok) { drawn.giftOf = ''; paint(); } }));
 let dropAt = 0;
