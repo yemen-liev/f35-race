@@ -5,8 +5,9 @@ import { streaks, resume } from './events.js';
 import { Trails, Arms, Drones, Fireworks, Rings, Sparks, burning, flames, follow, glowing } from './show.js';
 import { Songs } from './songs.js';
 import { keepAll } from './store.js';
-import { LAST, LAUNCH, PODIUM, SALUTE, need, step, levelOf, ahead, strung, apart, COUNTRIES as ALL, DEFAULTS, MAX, Race, GIFTS, sameGift, findCountry, bare, lineup, normalize } from './rules.js';
+import { LAST, LAUNCH, PODIUM, SALUTE, need, step, levelOf, ahead, strung, apart, COUNTRIES as ALL, DEFAULTS, MAX, Race, GIFTS, sameGift, giftLine, findCountry, bare, lineup, normalize } from './rules.js';
 import { room as below } from './under.js';
+import { Reach } from './reach.js';
 
 const $ = id => document.getElementById(id);
 const store = {
@@ -99,13 +100,19 @@ function mayRehearse() {
   if (!confirm('نقاط البث ما زالت في السباق، والتجربة تمسحها. تبدأ التجربة؟')) return false;
   aired = '';
   store.set('race', null);
-  race.forget();
+  race.forget(); alone();
   return true;
 }
 let connected = false, bots = false, rehearsed = false;
 
 /* What arrived and where it went, for the panel: the host can see that nothing is lost. */
 const came = { comment: 0, like: 0, gift: 0 }, log = [];
+// What the stream itself brought, for the host's second phone: the coins of its gifts, how many are watching, the latest comments, and how the link to it stands.
+const given = [];                                  // the latest gifts of viewers, one entry to a streak: whose, what, and where it went
+const earned = { coins: 0, gifts: 0 }, chat = [], onAir = { state: 'idle', note: '' };
+let watching = null, chatN = 0, givenN = 0;
+const reach = new Reach(store.get('reach')), roads = {};      // whether TikTok still brings new people (reach.js), and the ways they came by, as TikTok names them
+const givers = new Map(), giver = name => String(name ?? '').replace(/[\p{Cf}\s@]/gu, '').toLowerCase();      // who has given in this stream, by name, and how many coins
 let where = null;
 function take(ev) {
   where = [];
@@ -115,8 +122,19 @@ function take(ev) {
   const to = where.filter(d => d.type === 'gift').at(-1);
   if (to) for (const l of log) if (!l.to && l.ev.user === ev.user) l.to = { ...to, points: l.points };       // their country is known now: what waited has gone to it
   if (ev.type === 'gift') { log.unshift({ ev, to, points: Math.round(ev.coins * race.settings.coin) }); log.length = Math.min(log.length, 40); }
+  if (to) for (const l of given) if (l.country < 0 && l.user === ev.user) Object.assign(l, { country: to.country, book: bookOf(to) });
+  if (ev.type === 'gift') jot(ev, to);
   where = null;
   if ($('panel').classList.contains('open')) showCame();
+}
+const bookOf = to => to.banked ? race.nextFans : race.fans;
+function jot(ev, to) {
+  const count = Math.max(1, Math.round(ev.coins / (ev.price || ev.coins || 1))), points = Math.round(ev.coins * race.settings.coin), country = to?.country ?? -1, book = to ? bookOf(to) : null, last = given.find(l => l.user === ev.user);
+  if (points <= 0) return;
+  if (giver(ev.name)) givers.set(giver(ev.name), (givers.get(giver(ev.name)) ?? 0) + ev.coins);
+  if (last && last.gift === (ev.gift ?? '') && last.id === (ev.id ?? '') && last.country === country && last.book === book) { last.count += count; last.points += points; last.coins += ev.coins; return; }
+  given.unshift({ n: ++givenN, user: ev.user, name: ev.name, gift: ev.gift ?? '', id: ev.id ?? '', pic: ev.pic ?? '', count, coins: ev.coins, points, country, book });
+  given.length = Math.min(given.length, 30);
 }
 let cameSoon = 0;
 function showCame() {
@@ -563,13 +581,15 @@ function onRace(kind, d) {
 
 // Who has just supported whom: up to three lines on the left, under the aircraft. A streak of gifts is one line that stays.
 const credits = [];
+let quiet = false;                                  // a line of its own is about to say it
+let cellar = null;                                  // the room under the game (under.js)
 if (!$('feed')) $('stage').append(el('div', { id: 'feed' }));        // the page of an earlier version may still be on the phone for one visit
-function credit(d) {
-  if (!d.name || race.phase === 'podium') return;
-  const key = d.country + ' ' + (d.user ?? d.name); let c = credits.find(x => x.key === key);
+function credit(d, says = 'دعم') {              // `says`: the host's words, for one the second phone sends by name (giftLine in rules.js); it looks like any other
+  if (!d.name || quiet || race.phase === 'podium') return;
+  const key = d.country + ' ' + (d.user ?? d.name) + (says === 'دعم' ? '' : ' ' + says); let c = credits.find(x => x.key === key);
   if (!c) {
-    c = { key, p: el('p', {}, flag(d.country), el('bdi', { textContent: d.name }), el('span', { textContent: 'دعم ' + COUNTRIES[d.country].name })) };
-    credits.push(c); $('feed').append(c.p); if (credits.length > 3) drop(credits[0]);
+    c = { key, p: el('p', { className: says === 'دعم' ? '' : 'said' }, flag(d.country), el('bdi', { textContent: d.name }), el('span', { textContent: says + ' ' + COUNTRIES[d.country].name })) };
+    credits.push(c); $('feed').append(c.p); while (credits.length > (cellar?.on ? 1 : 3)) drop(credits[0]);      // over the frame there is room for one line
   }
   clearTimeout(c.timer); c.timer = setTimeout(drop, 5000, c);
 }
@@ -603,6 +623,22 @@ function person(f, i) {
   };
   return [seen, line, fit];
 }
+// The one who has given most in this race, for whichever country: large, in the golden frame of Blender over the stars of the room below, the picture inside it
+// and the name on its plate. It stays until somebody else is ahead; before the first support there are only the stars.
+const star = { key: '', at: 0 };
+function patron() {
+  if (!cellar?.on || Math.abs(clock - star.at) < .7) return;
+  star.at = clock;
+  const all = new Map();
+  for (const f of race.fans.values()) { const s = all.get(f.user) ?? { user: f.user, name: f.name, points: 0, most: 0 }; s.points += f.points; if (f.points > s.most) { s.most = f.points; s.country = f.country; } all.set(f.user, s); }
+  let top = null; for (const s of all.values()) if (s.points >= WORTH && s.points > (top?.points ?? 0)) top = s;
+  const key = top && [top.user, top.name, faces.get(top.user)].join('|');
+  if (!top || key === star.key) return;
+  star.key = key;
+  const [seen, line, fit] = person(top, top.country), gilt = (kind, cls) => el('img', { className: cls, src: asset(`assets/face_${kind}0.webp`), alt: '' }), box = el('div', { className: 'face' }, ...seen, gilt('frame', 'frame'), gilt('shine', 'frame shine'), line);
+  $('star').replaceChildren(box); fit(box);
+}
+function alone() { star.key = ''; $('star')?.replaceChildren(); }
 // The camera sways a little: the leader follows it slowly, so its nose stays at the very top wherever it flies.
 function atTop(dt) {
   const j = jets[lead];
@@ -1442,7 +1478,7 @@ function frame(real) {
     const behind = v3.z > 1;                       // passed by the camera during a close look: nothing to point at
     j.sx = behind ? -999 : (v3.x + 1) / 2 * W; j.sy = (1 - v3.y) / 2 * H;
   });
-  atTop(dt);
+  atTop(dt); patron();
   beside(dt);
   // one row above the aircraft: every flag, the country's gift and its points
   const seated = race.active.join();
@@ -1531,8 +1567,8 @@ if (!CALM) (async () => {                              // the route comes alive 
   box.prepend(rail, long, end); box.classList.add('alive');
 })().catch(() => {});
 if ($('under')) {                                    // the page of an earlier version may still be on the phone for one visit
-  const under = below($('frame'), asset), note = t => { $('underNote').textContent = t; };
-  $('split').checked = store.get('split', false); under.turn($('split').checked);
+  const under = cellar = below($('frame'), asset), note = t => { $('underNote').textContent = t; };
+  $('split').checked = store.get('split', true); under.turn($('split').checked);
   $('split').addEventListener('change', () => { store.set('split', $('split').checked); under.turn($('split').checked); });
   $('underFilm').addEventListener('change', async () => {
     const file = $('underFilm').files[0]; if (!file) return;
@@ -1611,19 +1647,20 @@ function giftsChanged() {
   COUNTRIES.forEach((c, i) => totals[i].parentNode.querySelector('.gift').replaceWith(giftIcon(race.gifts[i])));
   giftRows();
 }
+function giveGift(i, g) {
+  const other = g ? race.gifts.indexOf(g) : -1;
+  if (other >= 0) race.gifts[other] = race.gifts[i];
+  race.gifts[i] = g;
+  store.set('gifts2', Object.fromEntries(COUNTRIES.map((x, k) => [x.id, race.gifts[k]?.id ?? null])));
+  giftsChanged();
+}
 function giftRows() {                              // those that have a gift; any other country once it is looked for
   if (!$('giftBox').open) return;
   const text = $('giftSeek').value, fits = seek(text);
   $('gifts').replaceChildren(...COUNTRIES.map((c, i) => [c, i]).filter(([c, i]) => fits(c) && (text.trim() || race.gifts[i])).slice(0, 40).map(([c, i]) => {
     const pick = el('select', { ariaLabel: 'هدية ' + c.name }, el('option', { value: '', textContent: 'بدون هدية (الاسم يكفي)', selected: !race.gifts[i] }), ...[['موجودة في تيك توك عندك', true], ['غير مؤكدة', false]].map(([label, sure]) => el('optgroup', { label },
       ...allGifts().filter(g => found(g) === sure).map(g => el('option', { value: g.id, selected: g === race.gifts[i], textContent: `${g.icon ?? '🎁'} ${g.ar}${g.ar === g.name ? '' : ' · ' + g.name}` })))));
-    pick.addEventListener('change', () => {
-      const g = allGifts().find(x => x.id === pick.value), other = g ? race.gifts.indexOf(g) : -1;
-      if (other >= 0) race.gifts[other] = race.gifts[i];
-      race.gifts[i] = g;
-      store.set('gifts2', Object.fromEntries(COUNTRIES.map((x, k) => [x.id, race.gifts[k]?.id ?? null])));
-      giftsChanged();
-    });
+    pick.addEventListener('change', () => giveGift(i, allGifts().find(x => x.id === pick.value)));
     return el('label', { className: 'row' }, el('span', {}, icon(c), c.name), pick);
   }));
 }
@@ -1791,17 +1828,20 @@ function status({ state, user, message }) {
   $('leave').hidden = state === 'idle' || state === 'ended' || state === 'failed';
   if (user && !$('user').value) $('user').value = user;
   const before = connected;
-  connected = state === 'connected' || (connected && (state === 'retrying' || state === 'connecting'));
+  onAir.state = state; onAir.note = state === 'connected' || state === 'idle' ? '' : String(message || text || '');
+  if (state !== 'connected') watching = null;
+  connected = state === 'connected' || (connected && (state === 'retrying' || state === 'connecting')); cellar?.air(connected);
   if (connected && !before) { trial = 0; $('trial').value = '0';                      // on air: the pretend audience and its points go
     hush();
     $('bots').checked = bots = false;
-    if (rehearsed) { rehearsed = false; race.forget(); [...credits].forEach(drop); }
-    came.comment = came.like = came.gift = log.length = 0;
+    if (rehearsed) { rehearsed = false; race.forget(); alone(); [...credits].forEach(drop); }
+    came.comment = came.like = came.gift = log.length = given.length = 0;
     const real = store.get('real');
     if (real) { setRecord(real.wins, real.xp ?? {}); store.set('real', null); keepWins(); tally(); }
     const who = String(user || $('user').value || '?').toLowerCase();
-    if (aired && aired !== who) race.forget();     // another account: another audience
-    aired = who;
+    if (aired !== who) givers.clear();
+    if (aired && aired !== who) { race.forget(); alone(); earned.coins = earned.gifts = 0; chat.length = 0; }     // another account: another audience
+    aired = who; reach.begin(who, Date.now());
     race.recall(store.get('viewers', []), recent(store.get('viewersAt', 0)));         // whoever named a country in an earlier broadcast need not do it again
   }
   view();
@@ -1824,14 +1864,21 @@ $('leave').addEventListener('click', () => {
   status({ state: 'idle' });
 });
 const local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
-const live = ev => { take(ev); learn(ev); };
+const live = ev => {
+  if (ev.type === 'room') { watching = ev.viewers; reach.room(ev.viewers, ev.total, Date.now()); return; }
+  if (ev.type === 'join') { reach.join(ev.feed, Date.now()); if (ev.from && (roads[ev.from] || Object.keys(roads).length < 40)) roads[ev.from] = (roads[ev.from] ?? 0) + 1; return; }
+  if (ev.type === 'penalty') { reach.official(ev); return; }
+  take(ev); learn(ev);
+  if (ev.type === 'gift') { earned.coins += ev.coins; earned.gifts += Math.max(1, Math.round(ev.coins / (ev.price || ev.coins || 1))); }
+  else if (ev.type === 'comment') { chat.push([++chatN, ev.name, ev.text.slice(0, 140)]); if (chat.length > 40) chat.shift(); }
+};
 const recent = at => Date.now() - at < 600e3;
 let kept = '';
 function keep() {                                  // the race and its viewers' countries (the latest 3000) stay in this device: the phone may close the page at any moment
   if (!aired) return;
   const now = race.choices().slice(-3000), text = JSON.stringify(now);
-  store.set('race', { at: Date.now(), who: aired, on: connected, race: race.save(), streaks: streaks(), counted: counted() });
-  store.set('viewersAt', Date.now());
+  store.set('race', { at: Date.now(), who: aired, on: connected, race: race.save(), streaks: streaks(), counted: counted(), earned, givers: [...givers].slice(-500) });
+  store.set('viewersAt', Date.now()); store.set('reach', reach.save());
   if (text !== kept) { kept = text; store.set('viewers', now); }
 }
 setInterval(() => { if (connected) keep(); }, 2000);
@@ -1842,6 +1889,8 @@ function restore() {
   const d = store.get('race');
   if (!d || !recent(d.at) || !race.load(d.race)) return false;
   aired = d.who;
+  if (d.earned) Object.assign(earned, d.earned);
+  for (const [k, n] of d.givers ?? []) givers.set(k, n);
   resume(d.streaks); recount(d.counted);
   race.recall(store.get('viewers', []), true);
   if (d.on && !local && $('key').value && $('user').value) direct();
@@ -1856,7 +1905,7 @@ const euler = new EulerLink(live, status);
 addEventListener('online', () => euler.wake());
 document.addEventListener('visibilitychange', () => { if (!document.hidden) euler.wake(8000); });
 $('rawCopy').addEventListener('click', async () => {
-  const text = raw.join('\n');
+  const ways = Object.entries(roads).sort((a, b) => b[1] - a[1]).map(([w, n]) => `${w} ${n}`).join(', '), text = [...raw, ...(ways ? ['came by: ' + ways] : [])].join('\n');
   if (!text) { $('rawNote').textContent = 'لم تصل هدايا من البث بعد.'; return; }
   try { await navigator.clipboard.writeText(text); $('rawNote').textContent = 'انتسخ. الصقه في المحادثة.'; }
   catch { $('rawText').hidden = false; $('rawText').value = text; $('rawText').select(); $('rawNote').textContent = 'انسخ النص من المربع.'; }
@@ -1892,8 +1941,38 @@ function handTell(failed) {
 function handState() {
   const held = [...race.viewers].filter(([, v]) => v.country < 0 && v.pending > 0).reverse();
   return { k: 'state', boot: BOOT, n: ++handN, now: Date.now(), phase: race.phase, left: Math.max(0, Math.ceil(race.left)), live: connected, coin: settings.coin, sound: $('sound').checked, raceSeconds: settings.raceSeconds, autoNext: !!settings.autoNext,
+    air: onAir.state, airNote: onAir.note, reach: connected || reach.word ? reach.read(Date.now()) : { level: 'off' }, viewers: connected ? watching : null, coins: earned.coins, gifts: earned.gifts,
     row: race.ranking().map(i => [COUNTRIES[i].id, race.points[i], race.bank[i]]), held: held.slice(0, 20).map(([key, v]) => [key, v.name ?? '', v.pending]), more: Math.max(0, held.length - 20) };
 }
+/** The rest of what the second phone can change. It is sent when asked for, and again whenever any of it has changed, from either phone. */
+function handSetup() {
+  return { k: 'setup', engine: $('engine').checked, songsOn: $('songs').checked, icons: $('icons').checked, mix: { fx: mixed('fx'), song: mixed('song'), talk: mixed('talk') },
+    launch: settings.launch, comment: settings.comment, likesPerPoint: settings.likesPerPoint,
+    own: Object.fromEntries(Object.entries(songs.own).map(([id, s]) => [id, String(s.name ?? '')])),
+    gifts: Object.fromEntries(COUNTRIES.map((c, i) => [c.id, race.gifts[i]?.id]).filter(([, g]) => g)), seen: seen.map(g => [g.id, g.ar || g.name]) };
+}
+/** A file from the second phone comes in pieces, each one answered; a piece said twice is kept once. */
+const PIECES = 400, pieces = new Map();
+function handPart(m) {
+  const n = Math.round(+m.n), i = Math.round(+m.i);
+  if (typeof m.file !== 'string' || !(n >= 1 && n <= PIECES) || !(i >= 0 && i < n) || typeof m.data !== 'string' || m.data.length > 70000) return 'ملف غير صالح';
+  if (!pieces.has(m.file)) { for (const k of pieces.keys()) if (pieces.size >= 2) pieces.delete(k); pieces.set(m.file, Array(n).fill(null)); }      // one file at a time, or two: an abandoned one makes way
+  const list = pieces.get(m.file);
+  if (list.length !== n) return 'ملف غير صالح';
+  list[i] ??= Uint8Array.from(atob(m.data), ch => ch.charCodeAt(0));
+  return '';
+}
+/** The whole file, once every piece is here; null until then. It is handed over once. */
+function handFile(id, name, type = '') {
+  const list = pieces.get(id);
+  if (!list || list.some(p => !p)) return null;
+  pieces.delete(id);
+  return new File(list, String(name || 'song').slice(0, 80), { type: String(type).slice(0, 40) });
+}
+const clean = (t, n) => [...String(t ?? '').replace(/[\p{Cf}\p{Zl}\p{Zp}\p{Cc}]/gu, '').replace(/\s+/g, ' ').trim()].slice(0, n).join('');
+/** The gift of an entry in `given`, as the list knows it, or as the stream described it. */
+const giftSeen = l => allGifts().find(g => sameGift(g, { id: l.id, gift: l.gift })) ?? { id: l.id, name: l.gift, ar: l.gift };
+const handSay = text => hand?.send({ k: 'note', text });
 /** Does what the second phone asked. Returns '' when done, or why not, in words for the host. */
 function handDo(m) {
   const c = COUNTRIES.findIndex(x => x.id === m.country);
@@ -1903,17 +1982,55 @@ function handDo(m) {
     const coins = Math.round(+m.coins);
     if (c < 0 || !(coins >= 1 && coins <= 1e6)) return 'الدولة أو العدد غير صحيح';
     if (!connected && !aired) rehearse();          // off the air it is a rehearsal like any other: what it wins is taken back when a stream begins
-    const points = Math.round(coins * settings.coin);
-    where = []; race.add(c, points, { type: 'gift' }); const to = where.at(-1); where = null;
-    log.unshift({ ev: { gift: 'دعم يدوي', name: 'جوال التحكم', coins }, to, points }); log.length = Math.min(log.length, 40);
+    const points = Math.round(coins * settings.coin), mine = m.as === 'name', name = clean(m.name, 24), whose = giftLine(name, clean(m.text, 24), coins, givers.get(giver(name)) ?? 0);
+    if (mine && race.phase === 'podium') return 'انتظر حتى ينتهي عرض الفائز';      // nothing is written over it
+    where = []; race.add(c, points, { type: 'gift' }); const to = where.at(-1); where = null;      // with no name: the boards and the winner's supporters are for viewers, the host's words are in the line below
+    if (mine) { credit({ country: c, name: whose.name }, whose.says); if (whose.real) givers.set(giver(name), givers.get(giver(name)) - coins); }
+    log.unshift({ ev: { gift: 'دعم يدوي', name: mine ? whose.name : 'جوال التحكم', coins }, to, points }); log.length = Math.min(log.length, 40);
   } else if (m.do === 'assign') {                  // a viewer whose gifts wait for a country is given one
     if (c < 0) return 'الدولة غير معروفة';
     where = []; const held = race.assign(String(m.key), c), to = where.filter(d => d.type === 'gift').at(-1); where = null;
     if (!held) return 'هذا الدعم وصل دولته قبل';
     for (const l of log) if (!l.to && l.ev.user === m.key) l.to = { ...to, points: l.points };
+    if (to) for (const l of given) if (l.country < 0 && l.user === m.key) Object.assign(l, { country: c, book: bookOf(to) });
+  } else if (m.do === 'move') {                    // a viewer's own gifts went to a country they did not mean
+    const l = given.find(x => x.n === m.n);
+    if (c < 0 || !l) return 'هذا الدعم غير موجود الآن';
+    if (l.country === c) return 'دعمه في هذه الدولة أصلًا';
+    if (race.phase === 'podium') return 'انتظر حتى ينتهي عرض الفائز';
+    const from = l.country; let to;
+    where = []; quiet = true;
+    try { if (from < 0) race.assign(l.user, c); else race.shift(l.user, l.name, from, c, l.points, l.book); to = where.filter(d => d.type === 'gift').at(-1); } finally { where = null; quiet = false; }
+    if (!to) return 'هذا الدعم وصل دولته قبل';
+    for (const x of from < 0 ? given.filter(x => x.country < 0 && x.user === l.user) : [l]) Object.assign(x, { country: c, book: bookOf(to) });
+    for (const x of log) if (x.ev.user === l.user && (x.ev.gift ?? '') === l.gift && (from < 0 ? !x.to : x.to?.country === from)) x.to = { ...to, points: x.points };
+    credit({ country: c, name: l.name, user: l.user });
   } else if (m.do === 'set' && m.what === 'sound') { $('sound').checked = !!m.to; wake(); tellReady(); }
   else if (m.do === 'set' && m.what === 'autoNext') { settings.autoNext = $('autoNext').checked = !!m.to; store.set('settings', settings); }
   else if (m.do === 'set' && m.what === 'raceSeconds' && [...$('raceSeconds').options].some(o => +o.value === m.to)) { settings.raceSeconds = m.to; $('raceSeconds').value = m.to; store.set('settings', settings); }
+  // the rest goes the way of the panel itself: the switch is turned or the number written there, and what the panel does on a change is done
+  else if (m.do === 'set' && ['engine', 'songs', 'icons'].includes(m.what)) { if ($(m.what).checked !== !!m.to) $(m.what).click(); }
+  else if (m.do === 'set' && m.what === 'mix' && Object.hasOwn(MIX, m.key) && m.to >= 0 && m.to <= 100) setMix(m.key, Math.round(m.to));
+  else if (m.do === 'set' && m.what === 'launch' && [...$('launch').options].some(o => o.value === m.to)) { $('launch').value = m.to; $('launch').dispatchEvent(new Event('change')); }
+  else if (m.do === 'set' && ['comment', 'likesPerPoint', 'coin'].includes(m.what) && Number.isFinite(+m.to)) { $(m.what).value = Math.round(+m.to); $(m.what).dispatchEvent(new Event('change')); }
+  else if (m.do === 'gift') {                      // a country's own gift, or none: its name is enough then
+    const g = m.gift ? allGifts().find(x => x.id === String(m.gift)) : undefined;
+    if (c < 0 || (m.gift && !g)) return 'الدولة أو الهدية غير معروفة';
+    giveGift(c, g);
+  } else if (m.do === 'earned') { earned.coins = earned.gifts = 0; }      // the count of the stream's coins starts again
+  else if (m.do === 'part') { const why = handPart(m); if (why) return why; return ''; }
+  else if (m.do === 'song') {                      // every piece has come: the song is the country's from now on, cut and kept as one chosen on this phone is
+    const id = m.country === 'common' ? 'common' : COUNTRIES[c]?.id, file = id && handFile(m.file, m.name, m.type);
+    if (!id) return 'الدولة غير معروفة';
+    if (!file) return 'لم يصل الملف كاملاً. حاول مرة ثانية';
+    wake();
+    songs.keep(id, file, Math.max(0, Math.min(600, +m.from || 0)), audio).then(saved => { songNote(); handSay(saved ? '✓ انحفظت الأغنية في جوال البث' : '✓ الأغنية تعمل حتى تغلق اللعبة: المتصفح لم يسمح بالحفظ'); },
+      e => handSay(e?.message === 'silent' ? '✗ ما لقينا صوتاً في هذا الملف. جرّب ملف صوت مثل MP3' : '✗ تعذّر فتح هذا الملف في جوال البث. جرّب ملف صوت مثل MP3'));
+  } else if (m.do === 'songDrop') {
+    const id = m.country === 'common' ? 'common' : COUNTRIES[c]?.id;
+    if (!id || !songs.own[id]) return 'ما لها أغنية منك';
+    songs.drop(id).catch(() => {}).then(() => songNote());
+  }
   else return 'أمر غير معروف';
   if (aired) keep();
   if ($('panel').classList.contains('open')) showCame();
@@ -1925,8 +2042,22 @@ function handHear(m) {
     let why;
     try { why = handKit.timely(m) ? handDo(m) : 'ساعة أحد الجوالين غير مضبوطة'; } catch (e) { console.error(e); why = 'تعذّر التنفيذ'; }
     hand?.send({ k: 'ack', re: m.id, ok: !why, why });
+    if (m.do === 'part') return;                   // a file is many pieces: the race is not told again after each
   }
+  if (m.k === 'ask') { handSent.setup = handSent.given = ''; handSent.chat = Math.max(0, chatN - 30); }      // a phone that has just come: everything again
   hand?.send(handState());
+  handMore();
+}
+/** The setup when it is not what was last sent, and the comments that came since: only while the second phone listens. */
+const handSent = { setup: '', given: '', chat: 0 };
+function handMore() {
+  if (!hand || !handNear()) return;
+  const text = JSON.stringify(handSetup());
+  if (text !== handSent.setup) { handSent.setup = text; hand.send(JSON.parse(text)); }
+  const list = given.slice(0, 20).map(l => { const g = giftSeen(l); return [l.n, l.name, faces.get(l.user) ?? '', g.ar || g.name, g.img ?? pics[g.id] ?? l.pic, l.count, l.points, COUNTRIES[l.country]?.id ?? '']; }), paid = [...givers].slice(-200), row = JSON.stringify([list, paid]);
+  if (row !== handSent.given) { handSent.given = row; hand.send({ k: 'given', list, paid }); }
+  if (handSent.chat > chatN) handSent.chat = 0;
+  if (handSent.chat < chatN) { hand.send({ k: 'chat', list: chat.filter(l => l[0] > handSent.chat).slice(-12) }); handSent.chat = chatN; }
 }
 async function handOn() {
   if (hand || !far.on) return;
@@ -1934,11 +2065,11 @@ async function handOn() {
   if (hand || !far.on) return;
   if (!handKit.tidy(far.code)) { far.code = handKit.newCode(); store.set('remote', far); }
   const mine = hand = new handKit.Link({ code: far.code, role: 'game', brokers: handKit.relays(location), hear: handHear, tell: n => { if (hand === mine) { handUp = n; handTell(); } } });
-  handBeat = setInterval(() => { if (handNear()) mine.send(handState()); if ($('panel').classList.contains('open')) handTell(); }, 1000);
+  handBeat = setInterval(() => { if (handNear()) { mine.send(handState()); handMore(); } if ($('panel').classList.contains('open')) handTell(); }, 1000);
   handTell();
   await mine.open();
 }
-function handOff() { clearInterval(handBeat); hand?.close(); hand = null; handUp = handSeen = 0; handTell(); }
+function handOff() { clearInterval(handBeat); hand?.close(); hand = null; handUp = handSeen = 0; handSent.setup = handSent.given = ''; handTell(); }
 const handStart = () => handOn().catch(e => { console.error(e); handOff(); handTell(true); });
 if (!$('remoteOn')) { /* the page of an earlier version may still be on the phone for one visit: it has no such switch */ }
 else if (globalThis.ASSETS || window.claude) { $('remoteOn').disabled = true; $('remoteNo').hidden = false; }      // a try-out copy cannot open connections
@@ -1974,4 +2105,4 @@ saving.then(loadJets).then(() => {
   const loop = now => { requestAnimationFrame(loop); const s = (now - last) / 1000; last = now; frame(s); };
   requestAnimationFrame(loop);
 }).catch(err => { console.error(err); $('load').textContent = 'تعذّر تحميل اللعبة. حدّث الصفحة.'; });
-window.game = { take, race, jets, songs, camera, get dyed() { return dyed; }, get guard() { return guard; } };
+window.game = { take, live, status, earned, reach, roads, race, jets, songs, camera, get dyed() { return dyed; }, get guard() { return guard; } };

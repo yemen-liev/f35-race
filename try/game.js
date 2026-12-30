@@ -1568,7 +1568,7 @@ if (!CALM) (async () => {                              // the route comes alive 
 })().catch(() => {});
 if ($('under')) {                                    // the page of an earlier version may still be on the phone for one visit
   const under = cellar = below($('frame'), asset), note = t => { $('underNote').textContent = t; };
-  $('split').checked = store.get('split', false); under.turn($('split').checked);
+  $('split').checked = store.get('split', true); under.turn($('split').checked);
   $('split').addEventListener('change', () => { store.set('split', $('split').checked); under.turn($('split').checked); });
   $('underFilm').addEventListener('change', async () => {
     const file = $('underFilm').files[0]; if (!file) return;

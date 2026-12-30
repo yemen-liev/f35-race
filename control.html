@@ -5,118 +5,239 @@
 <title>لوحة التحكم · سباق الدول</title>
 <meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#2a1509">
+<meta name="theme-color" content="#0f0906">
 <link rel="apple-touch-icon" href="assets/icon.png">
 <style>
 @font-face{font-family:Lalezar;src:url(assets/Lalezar.ttf);font-display:swap}
 @font-face{font-family:Tajawal;src:url(assets/Tajawal-Bold.ttf);font-weight:700;font-display:swap}
-:root{color-scheme:light;--ink:#2a1509;--sand:#e9c79a;--paper:#fff8ee;--red:#c8102e;--line:#d9b98f;--soft:#f3dcb9;--green:#1f6b3a}
+/* One dark world, gold on espresso. The first page fits the phone without scrolling: the race, the stream's numbers, and a square for everything else. A square opens its own page under the same title bar. */
+:root{color-scheme:dark;--night:#0f0906;--panel:#1a110b;--raised:#271a11;--gold:#e6bd6a;--gold-hi:#ffe6ae;--gold-lo:#c2913d;--cream:#f7ecd9;--muted:#b39d83;--line:#e6bd6a3d;--hair:#ffffff14;--red:#e0334d;--green:#49c483;--amber:#ffb85c;--ink:#2a1708;
+  --display:Lalezar,Tajawal,sans-serif;--body:Tajawal,"Segoe UI",Tahoma,sans-serif}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
-html{background:var(--ink)}
-body{margin:0;background:var(--sand);color:var(--ink);font:700 16px/1.5 Tajawal,"Segoe UI",Tahoma,sans-serif;min-height:100dvh;-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
+html{background:var(--night);height:100%;overflow:hidden}
+body{margin:0;background:var(--night);color:var(--cream);font:700 16px/1.5 var(--body);height:100dvh;overflow:hidden;display:grid;grid-template-rows:auto minmax(0,1fr);-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
+body::before{content:"";position:fixed;inset:0;z-index:-1;background:radial-gradient(90% 46% at 85% 0,#3b2411 0,#0000 70%),radial-gradient(70% 40% at 0 100%,#24160c 0,#0000 70%)}
 button,input{font:inherit;color:inherit}
 button{border:0;margin:0;cursor:pointer;touch-action:manipulation}
-button:disabled{opacity:.45;cursor:default}
-:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:2px solid var(--gold-hi);outline-offset:2px}
 h1,h2,p,ol,ul{margin:0;padding:0}
 ol,ul{list-style:none}
 img{display:block}
 bdi{unicode-bidi:isolate}
 
-header{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--ink);color:#fff;padding:calc(env(safe-area-inset-top,0px) + 10px) 16px 8px}
-h1{font:400 26px/1.1 Lalezar,Tajawal,sans-serif;color:#ffe2a6}
-#link{display:flex;align-items:center;gap:7px;font-size:14px;padding:6px 12px 3px;border-radius:99px;background:#ffffff1f;white-space:nowrap}
-#link::before{content:"";width:10px;height:10px;margin-top:-3px;border-radius:50%;background:#b9a48d}
-#link.ok{background:var(--green)}#link.ok::before{background:#8dffb0}
-#link.bad::before{background:#ffb347}
+header{position:relative;z-index:2;border-bottom:1px solid var(--line);padding:calc(env(safe-area-inset-top,0px) + 10px) 16px 7px}
+header>div{display:flex;align-items:center;gap:10px;max-width:488px;margin:0 auto;min-height:44px}
+#back{width:44px;height:44px;margin-inline:-6px 0;flex:none;display:grid;place-items:center;border-radius:14px;background:var(--raised);border:1px solid var(--line)}
+#back::before{content:"";width:11px;height:11px;margin-inline-end:-4px;border:solid var(--gold-hi);border-width:2.5px 2.5px 0 0;transform:rotate(45deg)}
+h1{flex:1;min-width:0;font:400 27px/1.2 var(--display);color:var(--gold);background:linear-gradient(180deg,var(--gold-hi),var(--gold) 60%,var(--gold-lo));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+#link{display:flex;align-items:center;gap:8px;font-size:13.5px;padding:6px 13px 3px;border-radius:99px;border:1px solid var(--hair);background:#ffffff0a;color:var(--muted);white-space:nowrap}
+#link::before{content:"";width:9px;height:9px;margin-top:-3px;border-radius:50%;background:var(--muted)}
+#link.ok{color:var(--green);border-color:#49c48359}#link.ok::before{background:var(--green);box-shadow:0 0 0 4px #49c48326}
+#link.bad{color:var(--amber);border-color:#ffb85c4d}#link.bad::before{background:var(--amber)}
 
-main{max-width:520px;margin:0 auto;padding:12px 12px calc(env(safe-area-inset-bottom,0px) + 96px);display:grid;gap:12px}
-.card{background:var(--paper);border-radius:16px;padding:14px 14px 12px;box-shadow:0 1px 0 #0000001a}
-h2{font-size:17px;line-height:1.4;margin-bottom:10px;display:flex;align-items:baseline;gap:8px}
-h2 small{font-size:14px;opacity:.65}
-.hint{font-size:14px;line-height:1.6;opacity:.75;margin-bottom:10px}
-#alert{background:var(--ink);color:#fff;border-radius:16px;padding:12px 14px 9px;font-size:15px;line-height:1.7}
+#stage{position:relative;min-height:0}
+main,.page{position:absolute;inset:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+main{width:100%;max-width:520px;margin:0 auto;padding:12px 16px calc(env(safe-area-inset-bottom,0px) + 14px);display:flex;flex-direction:column;gap:10px}
+main>*{flex:none}
+.card{background:linear-gradient(165deg,#2a1b10,var(--panel) 62%);border:1px solid var(--line);border-radius:20px;padding:14px 16px 14px;box-shadow:0 14px 34px #0009,inset 0 1px 0 #ffffff12}
+h2{font-size:17.5px;line-height:1.4}
+.hint{font-size:14px;line-height:1.7;color:var(--muted);margin-bottom:12px}
+#alert{background:#2b1a09;border:1px solid #ffb85c59;color:#ffdcab;border-radius:16px;padding:12px 14px 9px;font-size:15px;line-height:1.7}
 
-.main{width:100%;min-height:60px;border-radius:14px;background:var(--red);color:#fff;font-size:21px;padding:6px 12px 2px}
-.main.sure{background:var(--ink)}
+.main{width:100%;min-height:62px;border-radius:16px;font-size:21px;padding:6px 12px 2px;color:var(--ink);background:linear-gradient(180deg,var(--gold-hi),var(--gold) 55%,var(--gold-lo));box-shadow:0 10px 24px #e6bd6a2e,inset 0 1px 0 #fff9}
+.main:active:not(:disabled){transform:translateY(1px)}
+.main.stop{background:var(--red);color:#fff;box-shadow:0 10px 24px #e0334d47,inset 0 1px 0 #fff4}      /* the second press: it stops */
+.main.stop.sure{background:#e0334d14;color:#ff8c9d;box-shadow:inset 0 0 0 1.5px #e0334d8c}             /* a race is on: the first press only asks */
 .busy{opacity:.6}
 
 /* the race */
-#stand{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:12px}
-#phase{font-size:18px}
-#clock{font:400 44px/1 Lalezar,Tajawal,sans-serif;direction:ltr;font-variant-numeric:tabular-nums;min-width:2ch;text-align:left}
-#onair{font-size:14px;opacity:.7;margin-top:10px;text-align:center}
+#raceCard{flex:1 0 auto;display:flex;flex-direction:column;justify-content:space-between;background:radial-gradient(120% 95% at 100% 0,#4b3017 0,#24170d 46%,var(--panel) 100%)}
+#stand{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:auto 0;padding-bottom:8px;min-height:54px}
+#phase{font-size:clamp(17px,2.9dvh,23px);line-height:1.4;text-wrap:balance}
+#clock{font:400 clamp(44px,10.5dvh,96px)/1 var(--display);direction:ltr;font-variant-numeric:tabular-nums;min-width:2ch;text-align:left;color:var(--gold-hi);text-shadow:0 0 26px #e6bd6a59}
+#onair{font-size:13.5px;color:var(--muted);margin-top:10px;text-align:center}
+
+/* what the stream brings, always in sight */
+#pulse{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#pulse div{background:var(--panel);border:1px solid var(--hair);border-radius:16px;padding:11px 6px 7px;text-align:center}
+#pulse b{display:block;font:400 27px/1.15 var(--display);color:var(--gold-hi);direction:ltr;font-variant-numeric:tabular-nums;white-space:nowrap}
+#pulse span{font-size:13px;color:var(--muted)}
+#onair.bad{color:var(--amber)}
+
+/* the squares */
+#tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.tile{position:relative;aspect-ratio:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;min-width:0;padding:4px 2px 0;border-radius:20px;border:1px solid var(--line);background:radial-gradient(110% 90% at 50% 0,#4a3019 0,#2a1b10 55%,var(--panel) 100%);box-shadow:0 8px 20px #0007,inset 0 1px 0 #ffffff1f;font-size:clamp(11.5px,3.25vw,14.5px);line-height:1.2;white-space:nowrap;transition:transform .12s}
+.tile:active{transform:scale(.95)}
+.tile svg{width:46%;height:auto;overflow:visible}
+.ico{fill:none;stroke:url(#gilt);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}.ico .f{fill:#e6bd6a38}.ico .s{fill:url(#gilt);stroke:none}
+.tile .mark{position:absolute;top:6px;inset-inline-start:6px;display:flex}
+#reachDot{width:13px;height:13px;border-radius:50%;background:#7d6a55;box-shadow:0 0 0 2px #1a110b}#reachTile.ok #reachDot{background:var(--green)}#reachTile.maybe #reachDot{background:var(--amber)}#reachTile.bad #reachDot{background:var(--red)}
+#reachTile.maybe{border-color:var(--amber)}#reachTile.bad{border-color:var(--red);box-shadow:0 0 0 1px var(--red),0 8px 20px #0007}
+#reachNow{text-align:center;padding:10px 0 14px}#reachWord{display:block;font:400 34px/1.3 var(--display);color:var(--cream)}#reachNow.ok b{color:var(--green)}#reachNow.maybe b{color:var(--amber)}#reachNow.bad b{color:#ff8c9d}#reachSay{margin:6px 0 0;line-height:1.7}
+#foldReach .line b{font:400 24px/1 var(--display);color:var(--gold-hi);direction:ltr}
+.mark img{width:24px;border-radius:3px;box-shadow:0 0 0 1px #0008,0 2px 6px #000a}
+#heldCount{min-width:25px;height:25px;display:grid;place-items:center;padding:3px 7px 0;border-radius:99px;background:var(--red);color:#fff;font-size:14px;font-variant-numeric:tabular-nums;box-shadow:0 2px 8px #000a}
+#heldCount:empty{display:none}
+
+/* the page of a square: what it changes, and where there is one thing to press it stays in sight at the bottom */
+.page{background:var(--night);animation:in .18s ease-out}
+.page>div{max-width:520px;margin:0 auto;padding:14px 16px calc(env(safe-area-inset-bottom,0px) + 90px)}
+.page>div>:first-child,#rows li:first-child,#rows li:first-child~li.none{border-top:0}
+.page>.foot{position:sticky;bottom:0;padding:10px 16px calc(env(safe-area-inset-bottom,0px) + 14px);background:linear-gradient(#0f090600,var(--night) 16px)}
+.page:has(.foot)>div:first-child{padding-bottom:10px;min-height:calc(100% - var(--foot,90px))}
+@keyframes in{from{opacity:0;transform:translateY(10px)}}
 
 /* the standing */
-#rows li{display:grid;grid-template-columns:22px 40px minmax(0,1fr) auto;align-items:center;gap:10px;min-height:46px;border-top:1px solid #0000001a}
-#rows li:first-child{border-top:0}
-#rows i{font-style:normal;text-align:center;opacity:.55;font-variant-numeric:tabular-nums}
-#rows img{width:40px;border-radius:4px;box-shadow:0 0 0 1px #0002}
+#rows li{display:grid;grid-template-columns:28px 42px minmax(0,1fr) auto;align-items:center;gap:10px;min-height:54px;border-top:1px solid var(--hair)}
+#rows i{font-style:normal;width:27px;height:27px;display:grid;place-items:center;padding-top:3px;border-radius:50%;background:#ffffff0f;color:var(--muted);font-size:14px;font-variant-numeric:tabular-nums}
+#rows.on li:nth-child(1) i{background:linear-gradient(180deg,var(--gold-hi),var(--gold-lo));color:var(--ink)}
+#rows.on li:nth-child(2) i{background:linear-gradient(180deg,#f4f4f4,#9aa1a8);color:#1c1c1c}
+#rows.on li:nth-child(3) i{background:linear-gradient(180deg,#eab083,#a55f2e);color:#24130a}
+#rows img{width:42px;border-radius:4px;box-shadow:0 0 0 1px #0007}
 #rows span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding-top:3px}
-#rows b{direction:ltr;font-variant-numeric:tabular-nums;font-size:18px;padding-top:3px}
-#rows b small{font-size:12px;opacity:.6;margin-inline-end:6px}
-.none{font-size:15px;opacity:.65;padding:4px 0}
+#rows b{direction:ltr;font-variant-numeric:tabular-nums;font-size:18px;padding-top:3px;color:var(--gold-hi)}
+#rows b small{font-size:12px;color:var(--muted);margin-inline-end:6px}
+.none{font-size:15px;color:var(--muted);padding:6px 0 2px}
+#rows li.none{display:block;min-height:0}
 
 /* support by hand */
 .flags{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
-.flags button{display:grid;justify-items:center;gap:4px;padding:8px 2px 3px;min-height:68px;border-radius:12px;background:#fff;border:2px solid var(--line);font-size:13px;line-height:1.3}
+.flags button{display:grid;justify-items:center;gap:5px;padding:9px 2px 3px;min-height:70px;border-radius:14px;background:var(--raised);border:1px solid var(--hair);font-size:13px;line-height:1.3}
 .flags button span{max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.flags img{width:42px;border-radius:4px;box-shadow:0 0 0 1px #0002}
-.flags button[aria-pressed=true]{border-color:var(--red);background:#fff1ee;box-shadow:inset 0 0 0 1px var(--red)}
-label{display:grid;gap:4px;font-size:15px;margin-top:12px}
-input{width:100%;min-height:50px;border:2px solid var(--line);border-radius:12px;background:#fff;padding:6px 12px 2px;font-size:18px}
+.flags img{width:42px;border-radius:4px;box-shadow:0 0 0 1px #0007}
+.flags button[aria-pressed=true]{border-color:var(--gold);background:#3a2611;box-shadow:0 0 0 1px var(--gold),0 8px 20px #e6bd6a2b;color:var(--gold-hi)}
+label{display:grid;gap:4px;font-size:14.5px;color:var(--muted);margin-top:14px}
+input{width:100%;min-height:52px;border:1px solid var(--line);border-radius:14px;background:#0f0906;color:var(--cream);padding:6px 14px 2px;font-size:18px}
+input::placeholder{color:#b39d8380}
+input:focus{outline:0;border-color:var(--gold);box-shadow:0 0 0 3px #e6bd6a2e}
 #found{display:grid;gap:6px;margin-top:8px}
-#found button{display:flex;align-items:center;gap:10px;min-height:48px;padding:4px 12px 0;border-radius:12px;background:#fff;border:2px solid var(--line);text-align:start}
+#found button{display:flex;align-items:center;gap:10px;min-height:50px;padding:4px 12px 0;border-radius:14px;background:var(--raised);border:1px solid var(--hair);text-align:start}
 #found img{width:36px;border-radius:4px}
-.coins{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;align-items:end;margin-top:12px}
+.coins{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;align-items:end;margin-top:14px}
 .coins label{margin:0}
-#coins{direction:ltr;text-align:center;font-size:24px;font-variant-numeric:tabular-nums}
-#worth{font-size:15px;padding-bottom:12px;white-space:nowrap}
+#coins{direction:ltr;text-align:center;font-size:25px;font-variant-numeric:tabular-nums;color:var(--gold-hi)}
+#worth{font-size:15px;padding-bottom:13px;white-space:nowrap;color:var(--muted)}
 .quick{grid-column:1/-1;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
-.quick button{min-height:46px;border-radius:10px;background:var(--soft);padding-top:3px;direction:ltr;font-variant-numeric:tabular-nums}
-#give{margin-top:12px}
+.quick button{min-height:46px;border-radius:12px;background:var(--raised);border:1px solid var(--hair);padding-top:3px;direction:ltr;font-variant-numeric:tabular-nums}
+.quick button[aria-pressed=true]{border-color:var(--gold);color:var(--gold-hi);background:#3a2611}
 
 /* support that waits for a country */
-#held>li{border-top:1px solid #0000001a}
-#held>li:first-child{border-top:0}
-#held .who{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:10px;width:100%;min-height:54px;background:none;text-align:start;padding:3px 0 0}
+#held>li{border-top:1px solid var(--hair)}
+#held .who{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:10px;width:100%;min-height:56px;background:none;text-align:start;padding:3px 0 0}
 #held .who bdi{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-#held .who b{direction:ltr;font-variant-numeric:tabular-nums;font-size:18px}
-#held .who::after{content:"اختر دولته";font-size:13px;background:var(--soft);border-radius:99px;padding:5px 12px 2px}
-#held li.open .who::after{content:"إلغاء"}
+#held .who b{direction:ltr;font-variant-numeric:tabular-nums;font-size:18px;color:var(--gold-hi)}
+#held .who::after{content:"اختر دولته";font-size:13px;color:var(--gold-hi);border:1px solid var(--line);border-radius:99px;padding:5px 12px 2px}
+#held li.open .who::after{content:"إلغاء";color:var(--muted);border-color:var(--hair)}
 #held .flags{padding:2px 0 14px}
 
 /* the switches */
-.switch{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;width:100%;min-height:54px;background:none;text-align:start;padding:3px 0 0;border-top:1px solid #0000001a}
-.switch:first-of-type{border-top:0}
-.switch::after{content:"";width:54px;height:32px;border-radius:99px;background:#cdb9a0 radial-gradient(circle at 16px 50%,#fff 0 12px,#0000 13px);transition:background-color .15s}
-.switch[aria-pressed=true]::after{background:var(--green) radial-gradient(circle at 38px 50%,#fff 0 12px,#0000 13px)}
-#long{border-top:1px solid #0000001a;padding-top:12px;margin-top:2px}
-#long p{font-size:16px;margin-bottom:8px}
+.switch{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;width:100%;min-height:56px;background:none;text-align:start;padding:3px 0 0;border-top:1px solid var(--hair)}
+.switch::after{content:"";width:54px;height:32px;border-radius:99px;background:#3a2a1c radial-gradient(circle at 16px 50%,#cdbba4 0 12px,#0000 13px);transition:background-color .15s}
+.switch[aria-pressed=true]::after{background:var(--gold) radial-gradient(circle at 38px 50%,var(--ink) 0 12px,#0000 13px)}
+#long{border-top:1px solid var(--hair);padding:14px 0}
+#long p{font-size:16px;margin-bottom:10px}
 #long div{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
-#long button{min-height:48px;border-radius:10px;background:var(--soft);font-size:15px;padding-top:3px}
-#long button[aria-pressed=true]{background:var(--ink);color:#fff}
+#long button{min-height:50px;border-radius:12px;background:var(--raised);border:1px solid var(--hair);font-size:15px;padding-top:3px}
+#long button[aria-pressed=true]{background:linear-gradient(180deg,var(--gold-hi),var(--gold));border-color:#0000;color:var(--ink)}
 
-footer{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:14px;padding:2px 6px}
-footer b{direction:ltr;font-family:ui-monospace,Menlo,Consolas,monospace;letter-spacing:.04em}
-footer button{background:none;text-decoration:underline;min-height:44px;padding:0 4px}
+/* a number, a choice, a slider */
+.line{display:grid;grid-template-columns:minmax(0,1fr) 118px;align-items:center;gap:12px;margin:0;padding:8px 0;border-top:1px solid var(--hair);font-size:16px;color:var(--cream)}
+.line input,.line select{min-height:46px;text-align:center}.line:has(select){grid-template-columns:minmax(0,1fr) 158px}
+select{font:inherit;width:100%;min-height:52px;border:1px solid var(--line);border-radius:14px;background:#0f0906;color:var(--cream);padding:4px 10px 0;font-size:16px}
+.level{border-top:1px solid var(--hair);padding:12px 0 10px}
+.level p{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.level p b{direction:ltr;color:var(--gold-hi);font-variant-numeric:tabular-nums;margin-inline-start:auto}
+.mute{min-height:40px;padding:4px 14px 1px;border-radius:99px;background:none;border:1px solid var(--line);color:var(--gold-hi);font-size:14px}
+.mute[aria-pressed=true]{background:#e0334d26;border-color:#e0334d8c;color:#ffa3b0}
+input[type=range]{margin:0;-webkit-appearance:none;appearance:none;min-height:40px;padding:0;border:0;background:none;box-shadow:none;direction:ltr}
+input[type=range]::-webkit-slider-runnable-track{height:8px;border-radius:9px;background:linear-gradient(90deg,var(--gold) var(--at,50%),#3a2a1c var(--at,50%))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;margin-top:-10px;border-radius:50%;background:linear-gradient(180deg,#fff,var(--gold-hi));box-shadow:0 2px 8px #000a}
 
-/* joining the two phones */
-#pair{display:grid;gap:12px}
-#pair p{font-size:15px;line-height:1.8}
-#code{direction:ltr;text-align:center;font:700 26px/1.2 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.08em;text-transform:uppercase;min-height:60px}
-#pairNote{color:var(--red);min-height:1.5em}
+/* the host's own gift */
+#hostWho{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}#hostWho label{margin:0}
+.file{position:absolute;inset:0;opacity:0;min-height:0;padding:0;cursor:pointer;font-size:0}
+.gem{width:44px;height:44px;object-fit:contain;display:grid;place-items:center;font:normal 32px/1 "Apple Color Emoji","Noto Color Emoji",sans-serif}
+#hostMuch{margin-top:12px}#hostMuch label{display:block;margin:0 0 4px}#hostWorth{color:var(--gold-hi)}#hostMuch>div{display:grid;grid-template-columns:minmax(74px,1fr) auto;gap:6px}
+#hostMany.quick{grid-column:auto;grid-template-columns:repeat(5,46px)}#hostMany button{min-height:52px;font-size:15px}
+#hostCount{direction:ltr;text-align:center;padding-inline:6px;font-size:22px;font-variant-numeric:tabular-nums;color:var(--gold-hi)}
+.cap{font-size:14.5px;color:var(--muted);margin:12px 0 4px}#hostSeek{margin-top:8px}
+#lately p{font-size:13.5px;color:var(--muted);margin-bottom:8px}
+#given{display:flex;gap:8px;overflow-x:auto;margin:0 -16px 14px;padding:2px 16px 6px;scrollbar-width:none}#given::-webkit-scrollbar{display:none}
+#given button{flex:none;width:104px;display:grid;justify-items:center;gap:3px;padding:10px 6px 6px;border-radius:16px;background:var(--raised);border:1px solid var(--hair);font-size:13px;line-height:1.35}
+#given button[aria-pressed=true]{border-color:var(--gold);background:#3a2611;box-shadow:0 0 0 1px var(--gold)}
+#given .who{width:44px;height:44px;border-radius:50%;object-fit:cover;background:#4b3017;display:grid;place-items:center;font-size:19px;color:var(--gold-hi)}
+#given bdi{max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#given small{display:flex;align-items:center;gap:4px;font-size:12.5px;color:var(--muted)}#given small .gem{width:20px;height:20px;font-size:16px}#given small>img:last-child{width:20px;border-radius:2px}
+#hostShow{display:flex;align-items:center;gap:8px;min-height:46px;padding:4px 14px;margin:0 0 10px;border-radius:16px;background:linear-gradient(165deg,#5b7fa8,#b98f63);color:#fff;text-shadow:0 1px 2px #1a0c04,0 0 8px #1a0c04;white-space:nowrap}
+#hostShow img{width:28px;border-radius:3px;flex:none}#hostShow bdi{color:#ffd977;overflow:hidden;text-overflow:ellipsis}#hostShow span{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.small{font-size:13.5px;line-height:1.7;color:var(--muted);margin-top:10px}
 
-#toast{position:fixed;inset-inline:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 14px);z-index:3;max-width:496px;margin:0 auto;border-radius:14px;padding:13px 16px 9px;background:var(--ink);color:#fff;font-size:16px;text-align:center;box-shadow:0 6px 20px #0005;transition:opacity .2s,transform .2s}
-#toast.ok{background:var(--green)}
+/* the comments */
+#talk li{border-top:1px solid var(--hair);padding:9px 0 6px;overflow-wrap:anywhere}
+#talk li:first-child{border:0}
+#talk bdi{display:block;text-align:right}#talk bdi:first-child{color:var(--gold);font-size:14px}
+
+/* songs and the countries' gifts */
+.pickOne{display:flex;align-items:center;gap:12px;padding:12px 0 8px}
+.pickOne img{width:46px;border-radius:4px;box-shadow:0 0 0 1px #0007}
+.pickOne img.gem{box-shadow:none;border-radius:0}.pickOne p{min-width:0}.pickOne small{display:block;color:var(--muted);font-size:14px;overflow-wrap:anywhere}
+.results{display:grid;gap:6px;margin-top:8px}
+.results button{display:flex;align-items:center;gap:10px;min-height:50px;padding:4px 12px 0;border-radius:14px;background:var(--raised);border:1px solid var(--hair);text-align:start}
+.results img{width:36px;border-radius:4px}
+.main.pick{position:relative;display:grid;place-items:center;margin:0;font-size:19px;color:var(--ink);cursor:pointer;overflow:hidden}
+.main.pick.off{opacity:.45;pointer-events:none}
+#songBar{height:8px;border-radius:9px;background:#3a2a1c;margin-top:12px;overflow:hidden}#songBar i{display:block;height:100%;width:0;background:var(--gold)}
+.ghost.red{color:#ff8c9d;box-shadow:inset 0 0 0 1px #e0334d73;margin-top:10px}
+#mineSongs li,#giftList li button{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;border-top:1px solid var(--hair);background:none;text-align:start;padding:0}
+#mineSongs img,#giftList li img:first-child{width:36px;border-radius:4px;flex:none}
+#mineSongs span{min-width:0;flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}#mineSongs small{color:var(--muted);font-size:13px}
+#giftList li button>span{flex:1;padding-top:3px}#giftList .gem{width:34px;height:34px;font-size:25px}
+
+/* the money */
+#money{text-align:center;padding:6px 0 12px}
+#money b{display:block;font:400 46px/1.1 var(--display);color:var(--gold-hi);direction:ltr}
+#money p{color:var(--muted);font-size:14.5px}
+
+/* the link between the two phones */
+#codeRow{display:flex;align-items:baseline;justify-content:space-between;gap:12px;border-top:1px solid var(--hair);padding:14px 0 10px;color:var(--muted);font-size:15px}
+#mine{direction:ltr;font:700 21px/1.2 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.06em;color:var(--gold-hi)}
+.ghost{width:100%;min-height:52px;border-radius:14px;background:none;box-shadow:inset 0 0 0 1px var(--line);color:var(--gold-hi);font-size:16px;padding-top:3px}
+#pair{display:grid;gap:14px}
+#pair h2{font:400 24px/1.3 var(--display);color:var(--gold-hi)}
+#pair p{font-size:15px;line-height:1.8;color:var(--muted)}
+#pair .hint{margin:0}
+#code{direction:ltr;text-align:center;font:700 26px/1.2 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.08em;text-transform:uppercase;min-height:62px;color:var(--gold-hi)}
+#pair #pairNote{color:#ff8c9d;min-height:1.5em}
+
+#toast{position:fixed;inset-inline:16px;bottom:calc(env(safe-area-inset-bottom,0px) + 14px);z-index:3;max-width:488px;margin:0 auto;border-radius:16px;padding:13px 16px 9px;background:#2b1b10;border:1px solid var(--line);color:var(--cream);font-size:16px;text-align:center;box-shadow:0 10px 30px #000a;transition:opacity .2s,transform .2s}
+#toast.ok{background:#14532f;border-color:#49c48380;color:#fff}
 #toast:empty{opacity:0;transform:translateY(12px);pointer-events:none}
-@media (max-width:350px){.flags button{font-size:11.5px}.flags{gap:6px}}
-@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+@media (min-height:730px){#stand{flex-direction:column;justify-content:center;gap:2px}#phase,#clock{text-align:center}}
+@media (max-height:640px){header{padding-bottom:3px}header>div{min-height:38px}#back{height:38px}main{gap:7px;padding-top:7px;padding-bottom:calc(env(safe-area-inset-bottom,0px) + 8px)}.card{padding:8px 12px}#raceCard .main{min-height:46px}#stand{min-height:42px;padding-bottom:3px}#pulse div{padding:6px 6px 2px}#pulse b{font-size:22px}#onair{margin-top:5px;font-size:12.5px;line-height:1.3}}
+@media (max-width:350px){.flags button{font-size:11.5px}.flags{gap:6px}#clock{font-size:48px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
 </style>
 </head>
 <body>
-<header><h1>لوحة التحكم</h1><p id="link" role="status">غير مربوط</p></header>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="gilt" gradientUnits="userSpaceOnUse" x1="4" y1="2" x2="18" y2="22"><stop stop-color="#fff0c9"/><stop offset=".5" stop-color="#e6bd6a"/><stop offset="1" stop-color="#b9822f"/></linearGradient>
+<symbol id="i-gift" viewBox="0 0 24 24"><path class="f" d="M4.5 11h15v8.2a1.3 1.3 0 0 1-1.3 1.3H5.8a1.3 1.3 0 0 1-1.3-1.3z"/><path d="M3.8 7.5h16.4a.8.8 0 0 1 .8.8V11H3V8.300a.8.8 0 0 1 .8-.8zM12 7.500v13M12 7.500C9.800 7.500 7 6.900 7 4.900 7 3.600 8 3 9 3c1.900 0 3 2.300 3 4.500zM12 7.500c2.200 0 5-.6 5-2.600C17 3.600 16 3 15 3c-1.900 0-3 2.300-3 4.500z"/></symbol>
+<symbol id="i-coin" viewBox="0 0 24 24"><circle class="f" cx="10.500" cy="13" r="7.500"/><path d="M10.500 9.700v6.600M7.200 13h6.600"/><path d="M15 3.300a7.500 7.500 0 0 1 5.700 5.700"/></symbol>
+<symbol id="i-podium" viewBox="0 0 24 24"><path class="f" d="M8.700 8.500h6.600V20.500H8.700z"/><path d="M2.800 13h5.900v7.500H2.800zM15.300 15h5.900v5.500h-5.900z"/><path class="s" d="M12 1.800l1.100 2.200 2.400.4-1.700 1.700.4 2.400L12 7.400 9.800 8.500l.4-2.400L8.500 4.400l2.400-.4z" transform="translate(0 -.6) scale(1 .95)"/></symbol>
+<symbol id="i-wait" viewBox="0 0 24 24"><path class="f" d="M7 3.500h10v3.200c0 2.600-3.200 3.700-3.200 5.300s3.200 2.700 3.200 5.300v3.200H7v-3.200C7 14.700 10.200 13.600 10.200 12S7 9.300 7 6.700z"/><path d="M5.200 3.500h13.600M5.200 20.500h13.600"/><path class="s" d="M8.800 19.300c.4-1.900 1.900-2.700 3.200-2.700s2.800.8 3.200 2.700z"/></symbol>
+<symbol id="i-talk" viewBox="0 0 24 24"><path class="f" d="M5.500 4h13A2.500 2.500 0 0 1 21 6.500v8a2.500 2.500 0 0 1-2.500 2.500H12l-4.500 3.800V17h-2A2.500 2.500 0 0 1 3 14.500v-8A2.500 2.500 0 0 1 5.500 4z"/><path d="M7.500 8.700h9M7.500 12.300h5.500"/></symbol>
+<symbol id="i-money" viewBox="0 0 24 24"><circle class="f" cx="12" cy="12" r="9"/><path d="M12 6.300v11.400M15 9.200c-.3-1.100-1.500-1.700-3-1.700-1.700 0-3 .8-3 2.200 0 3.100 6.100 1.500 6.100 4.600 0 1.400-1.400 2.200-3.100 2.200-1.600 0-2.900-.7-3.200-1.900"/></symbol>
+<symbol id="i-sound" viewBox="0 0 24 24"><path class="f" d="M3.200 9.500h3.600L11.800 5v14l-5-4.500H3.200z"/><path d="M15.200 9.200a4 4 0 0 1 0 5.600M18 6.500a7.800 7.800 0 0 1 0 11"/></symbol>
+<symbol id="i-mute" viewBox="0 0 24 24"><path class="f" d="M3.200 9.500h3.600L11.800 5v14l-5-4.500H3.200z"/><path d="M15.700 9.500l5 5M20.700 9.500l-5 5"/></symbol>
+<symbol id="i-song" viewBox="0 0 24 24"><ellipse class="f" cx="6.300" cy="17.700" rx="3.100" ry="2.600"/><ellipse class="f" cx="16.900" cy="15.700" rx="3.100" ry="2.600"/><path d="M9.400 17.700V6.300L20 4v11.700M9.400 9.800L20 7.500"/></symbol>
+<symbol id="i-heart" viewBox="0 0 24 24"><path class="f" d="M12 20.300C6.500 16.500 3 13.200 3 9.200 3 6.400 5.100 4.300 7.700 4.300c1.800 0 3.400 1 4.300 2.600.9-1.600 2.500-2.600 4.300-2.600 2.600 0 4.700 2.100 4.700 4.900 0 4-3.500 7.300-9 11.100z"/><path d="M9.300 15.400V8.600c1.800-.9 3.600.8 5.700 0v4c-2.100.8-3.900-.9-5.700 0"/></symbol>
+<symbol id="i-keys" viewBox="0 0 24 24"><path d="M3.500 7h7.300M16.200 7h4.300M3.500 17h4.300M13.200 17h7.300"/><circle class="f" cx="13.500" cy="7" r="2.700"/><circle class="f" cx="10.500" cy="17" r="2.700"/></symbol>
+<symbol id="i-eye" viewBox="0 0 24 24"><path class="f" d="M2.300 12C4.600 7.700 8 5.500 12 5.500s7.400 2.200 9.700 6.500c-2.300 4.300-5.700 6.500-9.700 6.500S4.600 16.300 2.300 12z"/><circle cx="12" cy="12" r="3.200"/></symbol>
+<symbol id="i-link" viewBox="0 0 24 24"><rect class="f" x="2.700" y="4.500" width="7.300" height="15" rx="1.900"/><rect class="f" x="14" y="4.500" width="7.300" height="15" rx="1.900"/><path d="M5.600 16.800h1.500M16.900 16.800h1.500M8 11h8M14.300 9.200L16.200 11l-1.900 1.800M9.700 9.200L7.800 11l1.900 1.800"/></symbol>
+</defs></svg>
+<header><div><button id="back" type="button" aria-label="رجوع" hidden></button><h1 id="title">لوحة التحكم</h1><p id="link" role="status">غير مربوط</p></div></header>
+<div id="stage">
 <main>
 <section class="card" id="pair" hidden>
   <h2>اربط هذا الجوال باللعبة</h2>
@@ -132,13 +253,45 @@ footer button{background:none;text-decoration:underline;min-height:44px;padding:
   <button id="go" class="main" type="button" disabled>ابدأ السباق</button>
   <p id="onair"></p>
 </section>
-<div id="live" hidden style="display:contents">
-<section class="card">
-  <h2>الترتيب</h2>
-  <ol id="rows"></ol>
+<section id="pulse" aria-label="أرقام البث" hidden>
+  <div><b id="viewers">—</b><span>يشاهدون الآن</span></div>
+  <div><b id="coinsIn">0</b><span>عملات الدعم</span></div>
+  <div><b id="share">$0</b><span>لك تقريبًا</span></div>
 </section>
-<section class="card">
-  <h2>دعم يدوي</h2>
+<nav id="tiles" aria-label="أقسام اللوحة">
+  <button class="tile more" type="button" data-open="foldHost" data-own="1"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-gift"/></svg><span>إرسال هدية</span></button>
+  <button class="tile" type="button" data-open="foldGive" data-own="1"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-coin"/></svg><span>دعم يدوي</span></button>
+  <button class="tile" type="button" data-open="foldHeld" data-own="1"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-wait"/></svg><span>ينتظر دولة</span><span class="mark"><b id="heldCount"></b></span></button>
+  <button class="tile more" type="button" data-open="foldMoney" data-own="1"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-money"/></svg><span>قيمة الدعم</span></button>
+  <button class="tile" type="button" data-open="foldRows" data-own="1"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-podium"/></svg><span>الترتيب</span><span class="mark" id="rowsMark"></span></button>
+  <button class="tile more" type="button" data-open="foldTalk" data-own="1"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-talk"/></svg><span>التعليقات</span></button>
+  <button class="tile more" type="button" data-open="foldSound" data-own="1"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-sound"/></svg><span>الصوت</span></button>
+  <button class="tile more" type="button" data-open="foldSongs" data-own="1"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-song"/></svg><span>الأغاني</span></button>
+  <button class="tile more" type="button" data-open="foldGifts" data-own="1"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-heart"/></svg><span>هدايا الدول</span></button>
+  <button class="tile" type="button" data-open="foldKeys" data-own="1"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-keys"/></svg><span>الإعدادات</span></button>
+  <button class="tile" type="button" data-open="foldLink" data-own="1"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-link"/></svg><span>ربط الجوالين</span></button>
+  <button class="tile" type="button" id="reachTile" data-open="foldReach" data-own="1"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-eye"/></svg><span>الظهور</span><span class="mark"><i id="reachDot"></i></span></button>
+</nav>
+</div>
+</main>
+<div id="pages">
+<section class="page" id="foldHost" aria-label="إرسال هدية" hidden><div>
+  <div id="lately" hidden><p>آخر الداعمين. اضغط على واحد يعبّي لك كل شي</p><div id="given"></div></div>
+  <div id="hostWho">
+    <label for="hostName">الاسم<input id="hostName" type="text" maxlength="24" autocomplete="off" placeholder="المذيع"></label>
+    <label for="hostText">النص بعد الاسم<input id="hostText" type="text" maxlength="24" autocomplete="off" placeholder="المذيع، عكس، أو أي نص"></label>
+  </div>
+  <div id="hostMuch"><label for="hostCount">عدد العملات <span id="hostWorth"></span></label><div><input id="hostCount" type="number" inputmode="numeric" min="1" max="100000" value="1"><div class="quick" id="hostMany"></div></div></div>
+  <p class="cap">الدولة</p>
+  <div class="flags" id="hostPicks"></div>
+  <input id="hostSeek" type="search" autocomplete="off" placeholder="أو اكتب اسم دولة ثانية" aria-label="ابحث عن دولة">
+  <div class="results" id="hostFound"></div>
+  <p class="small" id="hostNote"></p>
+</div><div class="foot">
+  <div id="hostShow" role="img" aria-label="هكذا تظهر على البث"></div>
+  <button id="hostGive" class="main" type="button" data-own="1" disabled>اختر دولة</button>
+</div></section>
+<section class="page" id="foldGive" aria-label="دعم يدوي" hidden><div>
   <p class="hint">ينحسب مثل هدية بنفس عدد العملات.</p>
   <div class="flags" id="picks"></div>
   <label for="seek">أو اكتب اسم أي دولة<input id="seek" type="search" autocomplete="off" placeholder="البرازيل"></label>
@@ -148,23 +301,79 @@ footer button{background:none;text-decoration:underline;min-height:44px;padding:
     <p id="worth"></p>
     <div class="quick" id="quick"></div>
   </div>
+</div><div class="foot">
   <button id="give" class="main" type="button" data-own="1" disabled>اختر دولة</button>
-</section>
-<section class="card">
-  <h2>دعم ينتظر دولة <small id="heldCount"></small></h2>
+</div></section>
+<section class="page" id="foldRows" aria-label="الترتيب" hidden><div>
+  <ol id="rows"></ol>
+</div></section>
+<section class="page" id="foldHeld" aria-label="دعم ينتظر دولة" hidden><div>
   <p class="hint">مشاهدون أرسلوا هدايا ولم يكتبوا اسم دولتهم. اختر المشاهد ثم دولته، فينحسب دعمه لها فورًا وما يرسله بعدها.</p>
   <ul id="held"></ul>
-</section>
-<section class="card">
-  <h2>مفاتيح</h2>
-  <button class="switch" id="sound" type="button" aria-pressed="false">صوت اللعبة</button>
+</div></section>
+<section class="page" id="foldTalk" aria-label="التعليقات" hidden><div>
+  <ol id="talk"></ol>
+  <p class="small">للقراءة من هنا. الرد على المشاهدين يكون من تطبيق تيك توك نفسه.</p>
+</div></section>
+<section class="page" id="foldMoney" aria-label="الدعم وقيمته" hidden><div>
+  <div id="money"><b id="moneyNow">$0</b><p id="moneyOf"></p></div>
+  <label class="line" for="rate">نسبتك من تيك توك %<input id="rate" type="number" inputmode="decimal" min="1" max="100" step="any"></label>
+  <label class="line" for="price">سعر 100 عملة بالدولار<input id="price" type="number" inputmode="decimal" min="0.01" max="100" step="any"></label>
+  <p class="small">رقم تقريبي من هدايا البث التي وصلت للعبة فقط. الرقم الأكيد في رصيدك داخل تيك توك.</p>
+  <button id="earnedZero" class="ghost red" type="button">ابدأ العد من الصفر</button>
+</div></section>
+<section class="page" id="foldReach" aria-label="ظهور البث" hidden><div>
+  <div id="reachNow"><b id="reachWord"></b><p id="reachSay"></p></div>
+  <p class="line">يدخلون الآن في الدقيقة<b id="reachRate">—</b></p>
+  <p class="line">المعتاد في الدقيقة<b id="reachUsual">—</b></p>
+  <p class="line">منهم من صفحة «لك»<b id="reachFeed">—</b></p>
+  <p class="small">«عليك تقييد» لا تظهر هنا إلا بإعلان رسمي وصل من تيك توك. وتيك توك قد يرسله لتطبيقه فقط، فراجع إشعاراته أيضًا.</p>
+</div></section>
+<section class="page" id="foldSound" aria-label="الصوت" hidden><div>
+  <button class="switch" id="sound" type="button" aria-pressed="false">كل أصوات اللعبة</button>
+  <button class="switch" id="engine" type="button" aria-pressed="false">صوت محركات الطائرات</button>
+  <div id="levels"></div>
+</div></section>
+<section class="page" id="foldSongs" aria-label="الأغاني" hidden><div>
+  <button class="switch" id="songs" type="button" aria-pressed="false">أغنية الدولة المتقدمة</button>
+  <ul id="mineSongs"></ul>
+  <label for="songSeek">أضف أو غيّر أغنية دولة<input id="songSeek" type="search" autocomplete="off" placeholder="اكتب اسم الدولة"></label>
+  <div class="results" id="songFound"></div>
+  <div id="songBox" hidden>
+    <div class="pickOne" id="songOf"></div>
+    <label class="line" for="songFrom">تبدأ من الثانية<input id="songFrom" type="number" inputmode="numeric" min="0" max="600" value="0"></label>
+    <label class="main pick" id="songPick"><span id="songPickText">اختر ملف الأغنية</span><input class="file" id="songFile" type="file" accept="audio/*,video/*" aria-label="اختر ملف الأغنية"></label>
+    <div id="songBar" hidden><i></i></div>
+    <button id="songDrop" class="ghost red" type="button">احذف أغنيتي لهذه الدولة</button>
+  </div>
+</div></section>
+<section class="page" id="foldGifts" aria-label="هدايا الدول" hidden><div>
+  <button class="switch" id="icons" type="button" aria-pressed="false">صورة الهدية تحت علم الدولة</button>
+  <label for="giftSeek">غيّر هدية دولة<input id="giftSeek" type="search" autocomplete="off" placeholder="اكتب اسم الدولة"></label>
+  <div class="results" id="giftFound"></div>
+  <div id="giftBox" hidden>
+    <div class="pickOne" id="giftOf"></div>
+    <select id="giftPick" aria-label="الهدية"></select>
+    <p class="small" id="giftNote">إذا كانت الهدية لدولة ثانية تتبادل الدولتان.</p>
+  </div>
+  <ul id="giftList"></ul>
+</div></section>
+<section class="page" id="foldKeys" aria-label="إعدادات السباق" hidden><div>
   <button class="switch" id="autoNext" type="button" aria-pressed="false">سباق جديد تلقائيًا</button>
   <div id="long"><p>مدة السباق</p><div></div></div>
-</section>
+  <div class="more" id="counts">
+    <label class="line" for="launch">ينطلق السباق<select id="launch"><option value="support">عند أول دعم</option><option value="off">بدون انتظار</option></select></label>
+    <label class="line" for="comment">نقاط كتابة اسم الدولة<input id="comment" type="number" inputmode="numeric" min="0" max="1000"></label>
+    <label class="line" for="likesPerPoint">إعجابات لكل نقطة<input id="likesPerPoint" type="number" inputmode="numeric" min="1" max="1000"></label>
+    <label class="line" for="coin">نقاط كل عملة<input id="coin" type="number" inputmode="numeric" min="1" max="1000"></label>
+  </div>
+</div></section>
+<section class="page" id="foldLink" aria-label="ربط الجوالين" hidden><div>
+  <p id="codeRow">الكود <b id="mine"></b></p>
+  <button id="change" class="ghost" type="button">تغيير الكود</button>
+</div></section>
 </div>
-<footer><span>الكود <b id="mine"></b></span><button id="change" type="button">تغيير الكود</button></footer>
 </div>
-</main>
 <p id="toast" role="status"></p>
 <script type="module" src="control.js"></script>
 </body>

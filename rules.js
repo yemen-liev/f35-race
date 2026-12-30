@@ -156,6 +156,15 @@ export function findCountry(text, list) {
 /** True when a comment is nothing but that country: its name, its flag or both, with no other word. */
 export const bare = (text, country) => { const said = read(text); return said.length > 0 && said.every(c => c === country); };
 
+/**
+ * The two lines of a gift the host sends by name: the name, and the host's own words under it. `paid`: the coins somebody of that name really gave in
+ * this stream and has not had turned round yet. For a gift that was really paid the words stand as written; any other must not pass for one, so where
+ * the words do not say it is a correction, or the host's, the game says it is the host's.
+ */
+export function giftLine(name, text, coins, paid = 0) {
+  const real = !!name && paid >= coins, honest = /مذيع|عكس|تصحيح|صحح|تحويل|حول|نقل|رجع|رجوع|ارجاع|ترجيع|استرجاع|تعديل|بالغلط/.test(normalize(text));
+  return { name: name || 'المذيع', says: real ? text || 'دعم' : honest && name ? text : !name ? (honest || !text ? 'دعم' : text) : text ? 'المذيع · ' + text : 'المذيع', real };
+}
 export class Race {
   /** `starters`: the countries (as indexes in `list`) on the course when a race begins. */
   constructor(list, settings = {}, notify = () => {}, starters = list.map((_, i) => i).slice(0, MAX)) {
@@ -277,6 +286,22 @@ export class Race {
     return held;
   }
 
+
+  /**
+   * A viewer's support went to a country they did not mean: the host moves it to the right one, and the viewer with it. `book`: the list of
+   * supporters it was written in (`fans` or `nextFans` then); what belongs to a race that is over stays there. Returns the points taken back.
+   */
+  shift(user, name, from, to, pts, book) {
+    if (!this.list[to] || from === to || !(pts > 0)) return 0;
+    const id = user + '|' + from, now = this.phase === 'race' && (book === this.fans || (book === this.nextFans && !book.has(id))) && this.fans.has(id);
+    const at = now ? this.fans : book === this.nextFans && book.has(id) ? book : null, sums = now ? this.points : this.bank, f = at?.get(id);
+    const took = f ? Math.min(pts, f.points, sums[from]) : 0;
+    if (took) { sums[from] -= took; if (f.points > took) at.set(id, { ...f, points: f.points - took }); else at.delete(id); }
+    const v = this.viewer(user);
+    v.country = to; v.gave = true;
+    this.add(to, pts, { type: 'gift', user, name });
+    return took;
+  }
 
   /** A real stream begins: nothing from the rehearsal counts in it. */
   forget() {
