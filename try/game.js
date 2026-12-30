@@ -99,7 +99,7 @@ function mayRehearse() {
   if (!confirm('نقاط البث ما زالت في السباق، والتجربة تمسحها. تبدأ التجربة؟')) return false;
   aired = '';
   store.set('race', null);
-  race.forget();
+  race.forget(); alone();
   return true;
 }
 let connected = false, bots = false, rehearsed = false;
@@ -550,7 +550,7 @@ function onRace(kind, d) {
     if (!makeJet || !race.active.includes(d.country)) return;
     const j = jetOf(d.country), gift = d.type === 'gift';
     j.boost = Math.min(3, j.boost + (gift ? .9 : .3) + Math.log10(1 + d.points) * .5);
-    if (gift) { applause(d.country); credit(d); cellar?.cheer(); if (BEASTS) breathe(j, 1.3); }
+    if (gift) { applause(d.country); credit(d); if (BEASTS) breathe(j, 1.3); }
     const coins = gift ? d.points / race.settings.coin : 0;
     if (gift && race.phase === 'race' && race.ranking()[0] === d.country) {      // only the one in front fires: more support for it sends a pair of missiles off, a great deal sends all six
       j.charge = (j.charge || 0) + coins;
@@ -580,14 +580,14 @@ function onRace(kind, d) {
 // Who has just supported whom: up to three lines on the left, under the aircraft. A streak of gifts is one line that stays.
 const credits = [];
 let quiet = false;                                  // a line of its own is about to say it
-let cellar = null;                                  // the room under the game: its fireworks go off for a gift
+let cellar = null;                                  // the room under the game (under.js)
 if (!$('feed')) $('stage').append(el('div', { id: 'feed' }));        // the page of an earlier version may still be on the phone for one visit
 function credit(d, says = 'دعم') {              // `says`: the host's words, for one the second phone sends by name (giftLine in rules.js); it looks like any other
   if (!d.name || quiet || race.phase === 'podium') return;
   const key = d.country + ' ' + (d.user ?? d.name) + (says === 'دعم' ? '' : ' ' + says); let c = credits.find(x => x.key === key);
   if (!c) {
     c = { key, p: el('p', { className: says === 'دعم' ? '' : 'said' }, flag(d.country), el('bdi', { textContent: d.name }), el('span', { textContent: says + ' ' + COUNTRIES[d.country].name })) };
-    credits.push(c); $('feed').append(c.p); if (credits.length > 3) drop(credits[0]);
+    credits.push(c); $('feed').append(c.p); while (credits.length > (cellar?.on ? 1 : 3)) drop(credits[0]);      // over the frame there is room for one line
   }
   clearTimeout(c.timer); c.timer = setTimeout(drop, 5000, c);
 }
@@ -621,6 +621,22 @@ function person(f, i) {
   };
   return [seen, line, fit];
 }
+// The one who has given most in this race, for whichever country: large, in the golden frame of Blender over the stars of the room below, the picture inside it
+// and the name on its plate. It stays until somebody else is ahead; before the first support there are only the stars.
+const star = { key: '', at: 0 };
+function patron() {
+  if (!cellar?.on || Math.abs(clock - star.at) < .7) return;
+  star.at = clock;
+  const all = new Map();
+  for (const f of race.fans.values()) { const s = all.get(f.user) ?? { user: f.user, name: f.name, points: 0, most: 0 }; s.points += f.points; if (f.points > s.most) { s.most = f.points; s.country = f.country; } all.set(f.user, s); }
+  let top = null; for (const s of all.values()) if (s.points >= WORTH && s.points > (top?.points ?? 0)) top = s;
+  const key = top && [top.user, top.name, faces.get(top.user)].join('|');
+  if (!top || key === star.key) return;
+  star.key = key;
+  const [seen, line, fit] = person(top, top.country), gilt = (kind, cls) => el('img', { className: cls, src: asset(`../assets/face_${kind}0.webp`), alt: '' }), box = el('div', { className: 'face' }, ...seen, gilt('frame', 'frame'), gilt('shine', 'frame shine'), line);
+  $('star').replaceChildren(box); fit(box);
+}
+function alone() { star.key = ''; $('star')?.replaceChildren(); }
 // The camera sways a little: the leader follows it slowly, so its nose stays at the very top wherever it flies.
 function atTop(dt) {
   const j = jets[lead];
@@ -1460,7 +1476,7 @@ function frame(real) {
     const behind = v3.z > 1;                       // passed by the camera during a close look: nothing to point at
     j.sx = behind ? -999 : (v3.x + 1) / 2 * W; j.sy = (1 - v3.y) / 2 * H;
   });
-  atTop(dt);
+  atTop(dt); patron();
   beside(dt);
   // one row above the aircraft: every flag, the country's gift and its points
   const seated = race.active.join();
@@ -1816,13 +1832,13 @@ function status({ state, user, message }) {
   if (connected && !before) { trial = 0; $('trial').value = '0';                      // on air: the pretend audience and its points go
     hush();
     $('bots').checked = bots = false;
-    if (rehearsed) { rehearsed = false; race.forget(); [...credits].forEach(drop); }
+    if (rehearsed) { rehearsed = false; race.forget(); alone(); [...credits].forEach(drop); }
     came.comment = came.like = came.gift = log.length = given.length = 0;
     const real = store.get('real');
     if (real) { setRecord(real.wins, real.xp ?? {}); store.set('real', null); keepWins(); tally(); }
     const who = String(user || $('user').value || '?').toLowerCase();
     if (aired !== who) givers.clear();
-    if (aired && aired !== who) { race.forget(); earned.coins = earned.gifts = 0; chat.length = 0; }     // another account: another audience
+    if (aired && aired !== who) { race.forget(); alone(); earned.coins = earned.gifts = 0; chat.length = 0; }     // another account: another audience
     aired = who;
     race.recall(store.get('viewers', []), recent(store.get('viewersAt', 0)));         // whoever named a country in an earlier broadcast need not do it again
   }

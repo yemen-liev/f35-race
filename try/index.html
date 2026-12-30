@@ -26,11 +26,15 @@ body{margin:0;background:var(--sand);color:var(--ink);font:700 16px/1.5 Tajawal,
 .wrap{display:grid;place-items:center;height:100%}
 #frame{position:relative;overflow:hidden;container-type:size;height:min(100dvh,177.78vw);aspect-ratio:9/16;max-width:100%;user-select:none;touch-action:manipulation}
 #stage{position:absolute;inset:0;overflow:hidden;container-type:size;background:#8fb8d8}
-/* the room under the game: fireworks over the stars on the left, a picture until somebody gives, and on the right the host's film (under.js) */
+/* the room under the game: on the left the stars, and over them the one who has given most, in the golden frame; on the right the host's film (under.js) */
 .split #stage{bottom:29%}
 #under{position:absolute;inset:71% 0 0;display:flex;direction:ltr;background:#2a1260}#under[hidden]{display:none}
-#under img,#under video{height:100%;object-fit:cover;display:block;min-width:0}#under img{width:62%}#under video{width:38%;background:#2a1260}
-#under .sky{position:absolute;left:0;top:0;width:62%;opacity:0;transition:opacity .5s}#under .sky.on{opacity:1}
+#under>*{height:100%;min-width:0}#under>img,#under video{object-fit:cover;display:block}#under>img{width:62%}#under video{width:38%;background:#2a1260}
+#star{position:absolute;left:0;top:0;width:62%;display:grid;place-items:end center;pointer-events:none}
+.face{grid-area:1/1;position:relative;--w:min(60cqw,30.2cqh - 4.6cqw);width:var(--w);aspect-ratio:1;animation:come .5s ease-out both}@keyframes come{from{opacity:0;transform:scale(.9)}}
+.face>*{position:absolute}.face .frame{inset:0;width:100%;height:100%}.face .shine{animation:wander 3.4s ease-in-out infinite alternate}@keyframes wander{from{opacity:0}}      /* two photographs of the frame, the light standing elsewhere in each */
+.face .who,.face span{left:26%;top:22.8%;width:48%;height:48%;border-radius:50%}.face span{display:grid;place-items:center;color:#fff;font-size:calc(var(--w)*.24);line-height:1;text-shadow:0 0 .6cqw #1a0c04}
+.face p{margin:0;left:26%;width:48%;top:75%;height:11%;display:flex;align-items:center;justify-content:center;overflow:hidden;white-space:nowrap;color:#fff;font:700 calc(var(--w)*.1*var(--fit,1))/1 Tajawal,sans-serif;padding-top:.8%;text-shadow:0 .15cqw .3cqw #000}
 #view{position:absolute;inset:0;width:100%;height:100%;display:block}
 #stage>*:not(#view),#gear{position:absolute}
 #veil{inset:0;background:#24121a;opacity:0;pointer-events:none}
@@ -199,7 +203,7 @@ button:disabled{opacity:.5;cursor:default}
 #tally li{display:flex;gap:8px;align-items:center;padding:3px 0;break-inside:avoid}
 #tally img{width:27px}#tally b{margin-inline-start:auto}
 #close{display:none;width:auto;margin:0}
-#under #feed{position:absolute;top:3cqw}
+#under #feed{position:absolute;height:auto;top:.7cqw;left:2cqw;width:58cqw}#under #feed p{max-width:58cqw}
 /* a phone held upright: the picture is the whole screen */
 @media(max-width:760px) and (max-aspect-ratio:3/4){#frame{width:100vw;height:100dvh;aspect-ratio:auto}}
 @media(max-width:760px){html,body{background:#cb9c72}html:has(.won),html:has(.won) body{background:#6b4a5c}body{grid-template-columns:minmax(0,1fr)}aside{position:fixed;inset:auto 0 0;width:auto;height:auto;max-height:78%;border-radius:18px 18px 0 0;box-shadow:0 -6px 0 #2a150933;z-index:5}aside:not(.open){display:none}#close{display:block}}
@@ -212,7 +216,7 @@ body.clean #gear{opacity:0}body.clean #gear:hover,body.clean #gear:focus-visible
 .split .reel{-webkit-mask-image:linear-gradient(#0000,#000 8%,#000 92%,#0000),linear-gradient(90deg,#0000,#000 13%,#000 87%,#0000);mask-image:linear-gradient(#0000,#000 8%,#000 92%,#0000),linear-gradient(90deg,#0000,#000 13%,#000 87%,#0000);-webkit-mask-composite:source-in;mask-composite:intersect}
 .split #pad{--row:min(9.2cqw,(80cqh - var(--top))/var(--n))}
 .split .seal{padding:21cqw 0 0}.split .stand{margin:0 0 -40cqw;transform:scale(.9);transform-origin:50% 0}@container (min-aspect-ratio:84/100){.split .stand{transform:scale(.7)}}
-@media(prefers-reduced-motion:reduce){#pad .gift{animation:none!important}.pop{animation-duration:.01s;animation-delay:1.2s}.crown,.card,.also,.seal,.seal *,#count .gold{animation:none}}
+@media(prefers-reduced-motion:reduce){#pad .gift{animation:none!important}.pop{animation-duration:.01s;animation-delay:1.2s}.crown,.card,.also,.seal,.seal *,.face,.face *,#count .gold{animation:none}}
   #ready { white-space: pre-line; }
   #film { position: fixed; left: 0; bottom: 0; width: 2px; height: 2px; opacity: .01; pointer-events: none; }
 </style>
@@ -243,7 +247,7 @@ body.clean #gear{opacity:0}body.clean #gear:hover,body.clean #gear:focus-visible
     <div id="wait" class="big"><span id="load">سباق الدول<br>جاري تجهيز الطائرات</span>
       <div id="keep" hidden><progress id="kept" max="1" value="0"></progress><b id="keptNote"></b><small>تتحمّل مرة واحدة وتنحفظ في جوالك</small><button id="skip" type="button" hidden>ادخل الآن والباقي يكمل لحاله</button></div></div>
   </div>
-  <div id="under" hidden><img alt=""><video muted loop playsinline></video><video class="sky" muted loop playsinline></video></div>
+  <div id="under" hidden><img alt=""><div id="star"></div><video muted loop playsinline></video></div>
   <button id="gear" type="button">الإعدادات</button>
   </div>
 </main>
@@ -286,7 +290,7 @@ body.clean #gear{opacity:0}body.clean #gear:hover,body.clean #gear:focus-visible
   <p>تتوقف التجربة تلقائياً عند الاتصال بالبث، فلا يُحسب إلا تشجيع المشاهدين.</p>
   </div></details>
   <details class="fold" name="fold"><summary>الفيديو تحت اللعبة</summary><div>
-  <label class="check" for="split"><input type="checkbox" id="split">مساحة تحت اللعبة: ألعاب نارية وفيديو يتكرر</label>
+  <label class="check" for="split"><input type="checkbox" id="split">مساحة تحت اللعبة: أول داعم وفيديو يتكرر</label>
   <label for="underFilm">اختر الفيديو من جوالك<input id="underFilm" type="file" accept="video/*"></label>
   <button id="underOwn" type="button">رجّع فيديو اللعبة</button>
   <p id="underNote" role="status"></p>
