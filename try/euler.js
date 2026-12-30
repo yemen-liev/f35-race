@@ -1,8 +1,9 @@
 // Reads a TikTok LIVE straight from the browser through Euler Stream's WebSocket service,
 // for phones, where server.js cannot run. The viewer's own API key stays on their device.
-import { fromComment, fromGift, fromLike, fromRoom } from './events.js';
+import { fromComment, fromGift, fromLike, fromMember, fromPenalty, fromRoom } from './events.js';
 
-const MAP = { WebcastChatMessage: fromComment, WebcastLikeMessage: fromLike, WebcastGiftMessage: fromGift, WebcastRoomUserSeqMessage: fromRoom };
+const MAP = { WebcastChatMessage: fromComment, WebcastLikeMessage: fromLike, WebcastGiftMessage: fromGift, WebcastRoomUserSeqMessage: fromRoom, WebcastMemberMessage: fromMember,
+  WebcastControlMessage: fromPenalty, WebcastPerceptionMessage: fromPenalty, WebcastAccessRecallMessage: fromPenalty };
 // close code -> [message, seconds before trying again, or 0 to stop]
 const CODES = {
   4005: ['انتهى البث.', 20],
@@ -26,6 +27,7 @@ function note(d, ev) {
   if (raw.length > 300) raw.shift();
 }
 
+const LIGHT = new Set(['WebcastMemberMessage', 'WebcastControlMessage', 'WebcastPerceptionMessage', 'WebcastAccessRecallMessage']);      // not remembered: they would push the gifts out of the memory below
 const seen = new Set();   // ids of messages already counted: a reconnect may send some again
 export function fresh(data) {
   const id = String(data?.common?.msgId ?? data?.msgId ?? '');
@@ -50,7 +52,7 @@ export function readFrame(text) {
     try {
       if (!MAP[m?.type]) return null;
       const numbered = m.type === 'WebcastGiftMessage' && !/^0?$/.test(m.data?.groupId ?? '') && Number((m.data.gift ?? m.data.giftDetails)?.type ?? 1) === 1;      // a numbered streak is told apart by its own count
-      const ev = numbered || fresh(m.data) ? MAP[m.type](m.data ?? {}) : null;
+      const ev = numbered || LIGHT.has(m.type) || fresh(m.data) ? MAP[m.type](m.data ?? {}) : null;
       if (m.type === 'WebcastGiftMessage') try { note(m.data ?? {}, ev); } catch { /* only a record: the gift counts all the same */ }
       return ev;
     } catch (e) { console.error(e); return null; }               // one odd message must not lose the rest of its bundle

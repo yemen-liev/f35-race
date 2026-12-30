@@ -44,10 +44,28 @@ export function fromLike(data) {
   return w && count > 0 && Number.isFinite(count) ? { type: 'like', ...w, count } : null;
 }
 
-/** How many are watching now: TikTok says so every few seconds. Not an event of the race. */
+/** How many are watching now, and how many have come in altogether: TikTok says so every few seconds. Not an event of the race. */
 export function fromRoom(data) {
   const n = Number(data.viewerCount ?? data.total);
-  return Number.isFinite(n) && n >= 0 ? { type: 'room', viewers: Math.round(n) } : null;
+  return Number.isFinite(n) && n >= 0 ? { type: 'room', viewers: Math.round(n), ...(Number(data.totalUser) > 0 && { total: Number(data.totalUser) }) } : null;
+}
+
+/** Somebody came in, and from where: the For You page (true), anywhere else (false), or not told (null). */
+export function fromMember(data) {
+  if (![undefined, 0, 1, 'MEMBER_MESSAGE_ACTION_UNKNOWN', 'MEMBER_MESSAGE_ACTION_ENTER'].includes(data.action)) return null;
+  const from = String(data.clientEnterSource ?? '').toLowerCase();
+  return { type: 'join', from, feed: !from ? null : /follow/.test(from) ? false : /hot|for_?you|recommend|live_merge|feed/.test(from) };
+}
+
+// what TikTok can do to a stream, by its number and by its name
+const PENALTY = { 1: 'stop', 3: 'hidden', 4: 'ban', 70: 'few' }, NAMED = [[/INTERRUPT_ROOM/, 'stop'], [/(^|_|ID)NR$/, 'hidden'], [/BAN_WEBCAST/, 'ban'], [/VIEWER_LIMIT/, 'few']];
+/** TikTok's own word about a penalty: its kind, its reason, and when it ends (ms; 0: not told). Or that the stream was suspended. */
+export function fromPenalty(data) {
+  const p = data.punishInfo, id = p?.punishTypeId, action = data.action;
+  const kind = p && (PENALTY[id] ?? NAMED.find(([r]) => r.test(String(id)))?.[1] ?? (Number(id) > 0 || p.punishReason || p.showReason ? 'other' : ''));
+  if (!kind) return action === 4 || /SUSPENDED/.test(String(action)) ? { type: 'penalty', kind: 'stop', reason: '', end: 0 } : null;
+  const when = [p.endTimeV2, p.endTime].map(Number).find(n => n > 1e9) ?? 0, long = Number(p.duration);
+  return { type: 'penalty', kind, reason: String(p.showReason || p.punishReason || '').slice(0, 160), end: when ? (when > 1e12 ? when : when * 1000) : long > 0 && long < 1e8 ? Date.now() + long * 1000 : 0 };
 }
 
 /** A streak repeats with a growing count, so only the new gifts in it are passed on. */

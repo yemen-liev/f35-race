@@ -30,6 +30,9 @@ body{margin:0;background:var(--sand);color:var(--ink);font:700 16px/1.5 Tajawal,
 .split #stage{bottom:29%}
 #under{position:absolute;inset:71% 0 0;display:flex;direction:ltr;background:#2a1260}#under[hidden]{display:none}
 #under>*{height:100%;min-width:0}#under>img,#under video{object-fit:cover;display:block}#under>img{width:62%}#under video{width:38%;background:#2a1260}
+#under>#cam,#under>#camKey,#under>#camNote{position:absolute;right:0}#under #cam{top:0;transform:scaleX(-1)}#under #cam[hidden],#camNote[hidden]{display:none}
+#under>#camKey{height:auto;bottom:2.4cqw;right:19%;transform:translateX(50%);white-space:nowrap;min-height:40px;padding:5px 14px 2px;border:0;border-radius:99px;background:#140a06c7;color:#ffe6ae;font:700 max(14px,3.5cqw)/1.2 Tajawal,sans-serif;opacity:0;pointer-events:none;transition:opacity .25s}#under>#camKey.seen,#under:not(.air)>#camKey.shut{opacity:1;pointer-events:auto}
+#under>#camNote{height:auto;width:38%;top:0;margin:0;padding:2cqw 2cqw 1.6cqw;box-sizing:border-box;direction:rtl;text-align:center;background:#140a06db;color:#fff;font:700 max(12.5px,3cqw)/1.5 Tajawal,sans-serif}
 #star{position:absolute;left:0;top:0;width:62%;display:grid;place-items:end center;pointer-events:none}
 .face{grid-area:1/1;position:relative;--w:min(60cqw,30.2cqh - 4.6cqw);width:var(--w);aspect-ratio:1;animation:come .5s ease-out both}@keyframes come{from{opacity:0;transform:scale(.9)}}
 .face>*{position:absolute}.face .frame{inset:0;width:100%;height:100%}.face .shine{animation:wander 3.4s ease-in-out infinite alternate}@keyframes wander{from{opacity:0}}      /* two photographs of the frame, the light standing elsewhere in each */

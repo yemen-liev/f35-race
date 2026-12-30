@@ -7,6 +7,7 @@ import { Songs } from './songs.js';
 import { keepAll } from './store.js';
 import { LAST, LAUNCH, PODIUM, SALUTE, need, step, levelOf, ahead, strung, apart, COUNTRIES as ALL, DEFAULTS, MAX, Race, GIFTS, sameGift, giftLine, findCountry, bare, lineup, normalize } from './rules.js';
 import { room as below } from './under.js';
+import { Reach } from './reach.js';
 
 const $ = id => document.getElementById(id);
 const store = {
@@ -110,6 +111,7 @@ const came = { comment: 0, like: 0, gift: 0 }, log = [];
 const given = [];                                  // the latest gifts of viewers, one entry to a streak: whose, what, and where it went
 const earned = { coins: 0, gifts: 0 }, chat = [], onAir = { state: 'idle', note: '' };
 let watching = null, chatN = 0, givenN = 0;
+const reach = new Reach(store.get('reach')), roads = {};      // whether TikTok still brings new people (reach.js), and the ways they came by, as TikTok names them
 const givers = new Map(), giver = name => String(name ?? '').replace(/[\p{Cf}\s@]/gu, '').toLowerCase();      // who has given in this stream, by name, and how many coins
 let where = null;
 function take(ev) {
@@ -1828,7 +1830,7 @@ function status({ state, user, message }) {
   const before = connected;
   onAir.state = state; onAir.note = state === 'connected' || state === 'idle' ? '' : String(message || text || '');
   if (state !== 'connected') watching = null;
-  connected = state === 'connected' || (connected && (state === 'retrying' || state === 'connecting'));
+  connected = state === 'connected' || (connected && (state === 'retrying' || state === 'connecting')); cellar?.air(connected);
   if (connected && !before) { trial = 0; $('trial').value = '0';                      // on air: the pretend audience and its points go
     hush();
     $('bots').checked = bots = false;
@@ -1839,7 +1841,7 @@ function status({ state, user, message }) {
     const who = String(user || $('user').value || '?').toLowerCase();
     if (aired !== who) givers.clear();
     if (aired && aired !== who) { race.forget(); alone(); earned.coins = earned.gifts = 0; chat.length = 0; }     // another account: another audience
-    aired = who;
+    aired = who; reach.begin(who, Date.now());
     race.recall(store.get('viewers', []), recent(store.get('viewersAt', 0)));         // whoever named a country in an earlier broadcast need not do it again
   }
   view();
@@ -1863,7 +1865,9 @@ $('leave').addEventListener('click', () => {
 });
 const local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
 const live = ev => {
-  if (ev.type === 'room') { watching = ev.viewers; return; }
+  if (ev.type === 'room') { watching = ev.viewers; reach.room(ev.viewers, ev.total, Date.now()); return; }
+  if (ev.type === 'join') { reach.join(ev.feed, Date.now()); if (ev.from && (roads[ev.from] || Object.keys(roads).length < 40)) roads[ev.from] = (roads[ev.from] ?? 0) + 1; return; }
+  if (ev.type === 'penalty') { reach.official(ev); return; }
   take(ev); learn(ev);
   if (ev.type === 'gift') { earned.coins += ev.coins; earned.gifts += Math.max(1, Math.round(ev.coins / (ev.price || ev.coins || 1))); }
   else if (ev.type === 'comment') { chat.push([++chatN, ev.name, ev.text.slice(0, 140)]); if (chat.length > 40) chat.shift(); }
@@ -1874,7 +1878,7 @@ function keep() {                                  // the race and its viewers' 
   if (!aired) return;
   const now = race.choices().slice(-3000), text = JSON.stringify(now);
   store.set('race', { at: Date.now(), who: aired, on: connected, race: race.save(), streaks: streaks(), counted: counted(), earned, givers: [...givers].slice(-500) });
-  store.set('viewersAt', Date.now());
+  store.set('viewersAt', Date.now()); store.set('reach', reach.save());
   if (text !== kept) { kept = text; store.set('viewers', now); }
 }
 setInterval(() => { if (connected) keep(); }, 2000);
@@ -1901,7 +1905,7 @@ const euler = new EulerLink(live, status);
 addEventListener('online', () => euler.wake());
 document.addEventListener('visibilitychange', () => { if (!document.hidden) euler.wake(8000); });
 $('rawCopy').addEventListener('click', async () => {
-  const text = raw.join('\n');
+  const ways = Object.entries(roads).sort((a, b) => b[1] - a[1]).map(([w, n]) => `${w} ${n}`).join(', '), text = [...raw, ...(ways ? ['came by: ' + ways] : [])].join('\n');
   if (!text) { $('rawNote').textContent = 'لم تصل هدايا من البث بعد.'; return; }
   try { await navigator.clipboard.writeText(text); $('rawNote').textContent = 'انتسخ. الصقه في المحادثة.'; }
   catch { $('rawText').hidden = false; $('rawText').value = text; $('rawText').select(); $('rawNote').textContent = 'انسخ النص من المربع.'; }
@@ -1937,7 +1941,7 @@ function handTell(failed) {
 function handState() {
   const held = [...race.viewers].filter(([, v]) => v.country < 0 && v.pending > 0).reverse();
   return { k: 'state', boot: BOOT, n: ++handN, now: Date.now(), phase: race.phase, left: Math.max(0, Math.ceil(race.left)), live: connected, coin: settings.coin, sound: $('sound').checked, raceSeconds: settings.raceSeconds, autoNext: !!settings.autoNext,
-    air: onAir.state, airNote: onAir.note, viewers: connected ? watching : null, coins: earned.coins, gifts: earned.gifts,
+    air: onAir.state, airNote: onAir.note, reach: connected || reach.word ? reach.read(Date.now()) : { level: 'off' }, viewers: connected ? watching : null, coins: earned.coins, gifts: earned.gifts,
     row: race.ranking().map(i => [COUNTRIES[i].id, race.points[i], race.bank[i]]), held: held.slice(0, 20).map(([key, v]) => [key, v.name ?? '', v.pending]), more: Math.max(0, held.length - 20) };
 }
 /** The rest of what the second phone can change. It is sent when asked for, and again whenever any of it has changed, from either phone. */
@@ -2101,4 +2105,4 @@ saving.then(loadJets).then(() => {
   const loop = now => { requestAnimationFrame(loop); const s = (now - last) / 1000; last = now; frame(s); };
   requestAnimationFrame(loop);
 }).catch(err => { console.error(err); $('load').textContent = 'تعذّر تحميل اللعبة. حدّث الصفحة.'; });
-window.game = { take, live, status, earned, race, jets, songs, camera, get dyed() { return dyed; }, get guard() { return guard; } };
+window.game = { take, live, status, earned, reach, roads, race, jets, songs, camera, get dyed() { return dyed; }, get guard() { return guard; } };

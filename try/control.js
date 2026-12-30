@@ -106,6 +106,7 @@ function paint() {
   const cut = ['ended', 'failed', 'retrying'].includes(s.air);
   $('onair').textContent = cut && s.airNote ? s.airNote : s.live ? 'اللعبة متصلة ببث تيك توك' : 'اللعبة غير متصلة ببث: ما تفعله هنا تجربة';
   $('onair').classList.toggle('bad', cut);
+  paintReach(s.reach, cut);
 
   const rows = racing() ? s.row : s.row.slice().sort((a, b) => b[2] - a[2]), first = rows.find(r => of(r[0]));
   part('rowsMark', first, () => $('rowsMark').replaceChildren(...(first ? [flag(of(first[0]))] : [])));      // the square itself says who leads
@@ -160,6 +161,32 @@ function paint() {
   $('moneyOf').textContent = `نصيبك التقريبي من ${num(s.coins ?? 0)} عملة`;
   if (setup) paintSetup(setup);
   lock();
+}
+
+/* ---------- whether TikTok still shows the stream to new people: its own word, and beside it bare numbers, never a guess (reach.js) ---------- */
+const PENALTY = { stop: 'أوقف البث', hidden: 'أوقف ظهور البث للناس الجدد', few: 'حدّد عدد المشاهدين', ban: 'منع الحساب من البث المباشر' };
+const why = r => (r.reason ? ` السبب: ${r.reason}.` : '') + (r.end ? ` ينتهي: ${new Date(r.end).toLocaleString('ar-u-nu-latn-ca-gregory', { weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' })}.` : '');
+const NONE = 'لم يصل إعلان تقييد من تيك توك.';
+const REACH = {
+  off: ['', 'غير متصل', () => 'تظهر الأرقام عندما تتصل اللعبة ببثك.'],
+  none: ['', 'لا يوجد إعلان تقييد', () => NONE],
+  seen: ['ok', 'البث ظاهر', () => 'يدخل ناس الآن من صفحة «لك». ' + NONE],
+  drop: ['maybe', 'نزل الدخول', r => (r.why === 'feed' ? 'توقف الدخول من صفحة «لك». ' : `يدخل ${r.rate} في الدقيقة، والمعتاد ${r.usual}. `) + NONE],
+  word: ['maybe', 'تنبيه من تيك توك', r => 'وصل تنبيه رسمي على البث.' + why(r)],
+  sure: ['bad', 'عليك تقييد', r => `إعلان رسمي: تيك توك ${PENALTY[r.kind] ?? 'قيّد البث'}.` + why(r)],
+  cut: ['bad', 'البث موقوف', r => 'إعلان رسمي: تيك توك أوقف البث.' + why(r)],
+};
+let reachWas = '';
+function paintReach(r, cut) {
+  $('reachTile').hidden = !r;                          // a game of an earlier version does not tell it
+  if (!r) return;
+  const [cls, word, text] = REACH[r.level] ?? REACH.off, warn = cls === 'maybe' || cls === 'bad', number = n => Number.isFinite(n) ? num(n) : '—';
+  $('reachTile').className = 'tile ' + cls; $('reachNow').className = cls;
+  $('reachWord').textContent = word; $('reachSay').textContent = text(r);
+  $('reachRate').textContent = number(r.rate); $('reachUsual').textContent = number(r.usual); $('reachFeed').textContent = Number.isFinite(r.feed) ? r.feed + '%' : '—';
+  if (warn && !cut) { $('onair').textContent = word + ': اضغط «الظهور» للتفاصيل'; $('onair').classList.add('bad'); }      // seen without opening anything
+  if (warn && reachWas && reachWas !== r.level) say(word, false, 6000);
+  reachWas = r.level;
 }
 
 /* ---------- the money: what a coin is worth and the host's part of it, kept on this phone ---------- */

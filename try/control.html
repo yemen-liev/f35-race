@@ -73,6 +73,10 @@ h2{font-size:17.5px;line-height:1.4}
 .tile svg{width:46%;height:auto;overflow:visible}
 .ico{fill:none;stroke:url(#gilt);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}.ico .f{fill:#e6bd6a38}.ico .s{fill:url(#gilt);stroke:none}
 .tile .mark{position:absolute;top:6px;inset-inline-start:6px;display:flex}
+#reachDot{width:13px;height:13px;border-radius:50%;background:#7d6a55;box-shadow:0 0 0 2px #1a110b}#reachTile.ok #reachDot{background:var(--green)}#reachTile.maybe #reachDot{background:var(--amber)}#reachTile.bad #reachDot{background:var(--red)}
+#reachTile.maybe{border-color:var(--amber)}#reachTile.bad{border-color:var(--red);box-shadow:0 0 0 1px var(--red),0 8px 20px #0007}
+#reachNow{text-align:center;padding:10px 0 14px}#reachWord{display:block;font:400 34px/1.3 var(--display);color:var(--cream)}#reachNow.ok b{color:var(--green)}#reachNow.maybe b{color:var(--amber)}#reachNow.bad b{color:#ff8c9d}#reachSay{margin:6px 0 0;line-height:1.7}
+#foldReach .line b{font:400 24px/1 var(--display);color:var(--gold-hi);direction:ltr}
 .mark img{width:24px;border-radius:3px;box-shadow:0 0 0 1px #0008,0 2px 6px #000a}
 #heldCount{min-width:25px;height:25px;display:grid;place-items:center;padding:3px 7px 0;border-radius:99px;background:var(--red);color:#fff;font-size:14px;font-variant-numeric:tabular-nums;box-shadow:0 2px 8px #000a}
 #heldCount:empty{display:none}
@@ -229,6 +233,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;heigh
 <symbol id="i-song" viewBox="0 0 24 24"><ellipse class="f" cx="6.300" cy="17.700" rx="3.100" ry="2.600"/><ellipse class="f" cx="16.900" cy="15.700" rx="3.100" ry="2.600"/><path d="M9.400 17.700V6.300L20 4v11.700M9.400 9.800L20 7.500"/></symbol>
 <symbol id="i-heart" viewBox="0 0 24 24"><path class="f" d="M12 20.300C6.500 16.500 3 13.200 3 9.200 3 6.400 5.100 4.300 7.700 4.300c1.800 0 3.400 1 4.300 2.600.9-1.600 2.500-2.600 4.300-2.600 2.600 0 4.700 2.100 4.700 4.900 0 4-3.500 7.300-9 11.100z"/><path d="M9.300 15.400V8.600c1.800-.9 3.600.8 5.700 0v4c-2.100.8-3.900-.9-5.700 0"/></symbol>
 <symbol id="i-keys" viewBox="0 0 24 24"><path d="M3.500 7h7.300M16.200 7h4.300M3.500 17h4.300M13.200 17h7.300"/><circle class="f" cx="13.500" cy="7" r="2.700"/><circle class="f" cx="10.500" cy="17" r="2.700"/></symbol>
+<symbol id="i-eye" viewBox="0 0 24 24"><path class="f" d="M2.300 12C4.600 7.700 8 5.500 12 5.500s7.400 2.200 9.700 6.500c-2.300 4.300-5.700 6.500-9.700 6.500S4.600 16.300 2.300 12z"/><circle cx="12" cy="12" r="3.200"/></symbol>
 <symbol id="i-link" viewBox="0 0 24 24"><rect class="f" x="2.700" y="4.500" width="7.300" height="15" rx="1.900"/><rect class="f" x="14" y="4.500" width="7.300" height="15" rx="1.900"/><path d="M5.600 16.800h1.500M16.900 16.800h1.500M8 11h8M14.300 9.200L16.200 11l-1.900 1.800M9.700 9.200L7.800 11l1.900 1.800"/></symbol>
 </defs></svg>
 <header><div><button id="back" type="button" aria-label="رجوع" hidden></button><h1 id="title">لوحة التحكم</h1><p id="link" role="status">غير مربوط</p></div></header>
@@ -265,6 +270,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;heigh
   <button class="tile more" type="button" data-open="foldGifts" data-own="1"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-heart"/></svg><span>هدايا الدول</span></button>
   <button class="tile" type="button" data-open="foldKeys" data-own="1"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-keys"/></svg><span>الإعدادات</span></button>
   <button class="tile" type="button" data-open="foldLink" data-own="1"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-link"/></svg><span>ربط الجوالين</span></button>
+  <button class="tile" type="button" id="reachTile" data-open="foldReach" data-own="1"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-eye"/></svg><span>الظهور</span><span class="mark"><i id="reachDot"></i></span></button>
 </nav>
 </div>
 </main>
@@ -315,6 +321,13 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;heigh
   <label class="line" for="price">سعر 100 عملة بالدولار<input id="price" type="number" inputmode="decimal" min="0.01" max="100" step="any"></label>
   <p class="small">رقم تقريبي من هدايا البث التي وصلت للعبة فقط. الرقم الأكيد في رصيدك داخل تيك توك.</p>
   <button id="earnedZero" class="ghost red" type="button">ابدأ العد من الصفر</button>
+</div></section>
+<section class="page" id="foldReach" aria-label="ظهور البث" hidden><div>
+  <div id="reachNow"><b id="reachWord"></b><p id="reachSay"></p></div>
+  <p class="line">يدخلون الآن في الدقيقة<b id="reachRate">—</b></p>
+  <p class="line">المعتاد في الدقيقة<b id="reachUsual">—</b></p>
+  <p class="line">منهم من صفحة «لك»<b id="reachFeed">—</b></p>
+  <p class="small">«عليك تقييد» لا تظهر هنا إلا بإعلان رسمي وصل من تيك توك. وتيك توك قد يرسله لتطبيقه فقط، فراجع إشعاراته أيضًا.</p>
 </div></section>
 <section class="page" id="foldSound" aria-label="الصوت" hidden><div>
   <button class="switch" id="sound" type="button" aria-pressed="false">كل أصوات اللعبة</button>
