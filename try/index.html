@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>تجربة التحكم من جوال ثاني · سباق الدول</title>
+<meta name="robots" content="noindex">
+<meta name="claude:search" content="Live air race game in Arabic for a TikTok LIVE stream. Up to ten F-35 jets painted as national flags, from any country of the world, race over a desert course in 3D, and viewers push their country ahead with comments, likes and gifts. A phone-shaped screen shows the race, points, timer and winner, beside a control panel for the host. Also called a country battle or flag race.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="../assets/icon.png">
+<meta name="apple-mobile-web-app-title" content="سباق الدول">
+<style>
+@font-face{font-family:Lalezar;src:url(../assets/Lalezar.ttf);font-display:swap}
+@font-face{font-family:Tajawal;src:url(../assets/Tajawal-Bold.ttf);font-weight:700;font-display:swap}
+:root{color-scheme:light;--ink:#2a1509;--sand:#e9c79a;--paper:#fff8ee;--red:#c8102e;--line:#d9b98f;--air:env(safe-area-inset-top,0px);
+  --top:max(var(--air) + 1.5cqw,22.8cqw - var(--strip,0px))}      /* --top: where the words begin. The stream shows the whole screen of the phone, and TikTok's two rows of buttons cover it down to 22.2% of its width;
+  --air is the part of that under the clock which the picture runs into, --strip the part a browser keeps for itself */
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--sand);color:var(--ink);font:700 16px/1.5 Tajawal,"Segoe UI",Tahoma,sans-serif;overflow:hidden;
+  display:grid;grid-template-columns:minmax(0,1fr) auto;justify-content:center}
+[hidden]{display:none!important}
+/* the broadcast picture: always 9:16, sized in cqw so it looks the same at any size */
+.wrap{display:grid;place-items:center;height:100%}
+#frame{position:relative;overflow:hidden;container-type:size;height:min(100dvh,177.78vw);aspect-ratio:9/16;max-width:100%;user-select:none;touch-action:manipulation}
+#stage{position:absolute;inset:0;overflow:hidden;container-type:size;background:#8fb8d8}
+/* the room under the game: a film on the left, and on the right fireworks over the stars (under.js) */
+.split #stage{bottom:29%}
+#under{position:absolute;inset:71% 0 0;display:flex;flex-direction:row-reverse;direction:ltr;background:#2a1260}#under[hidden]{display:none}
+#under img,#under video{height:100%;object-fit:cover;display:block;min-width:0}#under img{width:62%}#under video{width:38%;background:#2a1260}
+#under .sky{position:absolute;right:0;top:0;width:62%;opacity:0}#under .sky.on{opacity:1}      /* fireworks: until they play, the picture under them stands */
+#view{position:absolute;inset:0;width:100%;height:100%;display:block}
+#stage>*:not(#view),#gear{position:absolute}
+#veil{inset:0;background:#24121a;opacity:0;pointer-events:none}
+.big{font-family:Lalezar,Tajawal,sans-serif;font-weight:400;line-height:1.05}
+#pops{inset:0;direction:ltr;pointer-events:none}
+/* What viewers see is this picture under TikTok's own: two rows of buttons on top, comments from the right over the lower part.
+   The flags stand right below the buttons, then one line of news; the results take their place. */
+.top{top:var(--top);inset-inline:2.5cqw;display:grid;gap:.8cqw;text-align:center;color:#fff;pointer-events:none}
+/* boards rendered in Blender: enamel in a brass frame, stretched from their middle */
+#banner{border-style:solid;border-color:transparent;border-image:var(--board) 54 fill/var(--rim)/0 stretch;border-width:calc(var(--rim)*.5)}
+.gold{display:block;width:auto}
+/* no board: only the flag, the gift and the points over the picture */
+/* a small column on the right, whoever leads on top: level and flag, beside them the gift and the points. The rows change places as the race does */
+#pad{--row:min(9.2cqw,(57cqh - var(--top))/var(--n));top:var(--top);right:1.6cqw;width:24cqw;direction:ltr;font-variant-numeric:tabular-nums;color:#fff}
+#pad button{all:unset;position:absolute;top:0;right:0;transform:translateY(calc(var(--at,0)*var(--row)));transition:transform .5s cubic-bezier(.3,1.2,.5,1);display:grid;grid-template:"points gift level" "points gift flag"/auto auto 5.6cqw;align-items:center;justify-items:center;column-gap:.8cqw;font-size:3.4cqw;line-height:1;text-shadow:0 .2cqw .3cqw #1a0c04,0 0 .5cqw #1a0c04,0 0 1.2cqw #1a0c04;cursor:pointer}
+#pad .lv{grid-area:level}#pad img:not(.gift){grid-area:flag}#pad .gift{grid-area:gift}#pad b:last-child{grid-area:points;padding-top:.4cqw;white-space:nowrap}
+#pad .first b:last-child{color:#ffd977}
+.gift{font:normal 4.4cqw/1.15 "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;text-shadow:none}
+img.gift{width:4.6cqw;height:4.6cqw;object-fit:contain}
+#pad button:focus-visible{outline:.4cqw solid #ffd98a}
+#pad img{display:block}
+#pad img:not(.gift){width:5.6cqw}#pad .gift{font-size:3.6cqw;filter:drop-shadow(0 .2cqw .4cqw #1a0c0499)}#pad img.gift{width:4.2cqw;height:4.2cqw}
+
+/* flags of silk in a light wind and gifts that sink and glow: small looping pictures made in Remotion (gift/src/Signs.tsx). Until one is here the still picture stands, and a gift without one does the same by itself */
+#pad img.moves:not(.gift){width:7.2cqw;margin:-.8cqw}#pad img.gift.moves{width:5.6cqw;height:5.6cqw;margin:-.7cqw;filter:none}#spot img.moves{width:8.4cqw;border:0;margin:-.8cqw}
+#pad .gift:not(.moves){animation:glow 1s ease-in-out infinite alternate}@keyframes glow{from{transform:scale(.72);filter:brightness(.88)}to{transform:scale(1.12);filter:brightness(1.3)}}
+.lv{font:700 2.3cqw/1.35 Tajawal,sans-serif;color:#2b1200;text-shadow:none;border-radius:1.4cqw;padding:.3cqw 1.1cqw 0;white-space:nowrap;background:linear-gradient(#f0b07c,#b86a35);box-shadow:0 .2cqw .5cqw #1a0c0499}
+.lv.silver{background:linear-gradient(#fff,#aeb8c4)}.lv.goldlv{background:linear-gradient(#ffeb94,#eaa612)}.lv.royal{color:#fff;background:linear-gradient(#c77bff,#6a1fc0)}.lv.legend{color:#ffd86b;background:linear-gradient(#4a3a12,#0d0a05);box-shadow:0 0 0 .3cqw #ffd86b}
+.lv.up{animation:up .5s 3}@keyframes up{50%{transform:scale(1.5)}}
+#banner .lv{font-size:1em;padding:.2cqw 1.6cqw 0;display:inline-block}
+/* over a flag the level is letters alone, in the metal of its rank */
+#pad .lv{padding:0;border-radius:0;box-shadow:none;font:400 3.2cqw/1.15 Lalezar,Tajawal,sans-serif;letter-spacing:.02em;color:transparent;background:linear-gradient(#ffe3c4 18%,#f3a765 52%,#c8712f 86%);-webkit-background-clip:text;background-clip:text;filter:drop-shadow(0 0 .2cqw #1a0c04) drop-shadow(0 .25cqw .25cqw #1a0c04)}
+#pad .lv.silver{background-image:linear-gradient(#fff 25%,#cfd9e6 55%,#8f9db0 88%)}#pad .lv.goldlv{background-image:linear-gradient(#fff6c2 18%,#ffd04a 52%,#e39a0c 86%)}#pad .lv.royal{background-image:linear-gradient(#f6e2ff 18%,#cf8dff 52%,#9a45f0 86%)}#pad .lv.legend{background-image:linear-gradient(100deg,#ffd86b 20%,#fffbe6 48%,#ffd86b 60%,#ff9d2e)}
+.climb{margin:.3cqw 0 0}
+/* the level: a winged shield at each end, and between them a glass tube that fills with gold */
+.climb .lane{display:flex;direction:ltr;align-items:center}
+.climb .lane>:not(.bar){flex:none}
+.rank{position:relative;display:block;width:11.5cqw;aspect-ratio:520/272;background:var(--rank) center/contain no-repeat;filter:drop-shadow(0 .4cqw .5cqw #1a0c04b0)}
+.rank b{position:absolute;inset:18% 0 26%;display:grid;place-items:center;font:400 3cqw/1 Lalezar,Tajawal,sans-serif;color:#fff;-webkit-text-stroke:.42cqw #1a0c04;paint-order:stroke fill}
+.climb .lane>:last-child:not(.peak) .rank{filter:brightness(.72) saturate(.75) drop-shadow(0 .6cqw .7cqw #1a0c04b0)}
+.climb .bar{position:relative;z-index:-1;flex:1;margin:0 -3.5cqw .6cqw;height:3cqw;border-radius:3cqw;box-sizing:border-box;border:.3cqw solid #e9b04a;border-block-color:#ffe9b0 #a8641a;box-shadow:inset 0 .6cqw 1cqw #000c;background:#160b06e0;display:grid;place-items:center;overflow:hidden}
+.climb .bar::before{content:"";position:absolute;inset:0 auto 0 0;width:calc(2cqw + (100% - 4cqw)*var(--part,0));background:linear-gradient(#fff3b8,#ffc53d 38%,#e07c06 80%,#ffae2e);box-shadow:0 0 1.6cqw #ffd35a,inset -.5cqw 0 .3cqw #fff8}
+.climb .bar::after{content:"";position:absolute;inset:.2cqw 1cqw auto;height:.7cqw;border-radius:1cqw;background:linear-gradient(#fff9,#fff1)}
+.climb bdi{position:relative;white-space:nowrap;font:700 1.9cqw/1 Tajawal,sans-serif;color:#fff;-webkit-text-stroke:.45cqw #1a0c04;paint-order:stroke fill;padding-top:.5cqw;font-variant-numeric:tabular-nums}
+.climb p{margin:-.2cqw 0 0;text-align:center;font-weight:700;font-size:2.4cqw;line-height:1.3;color:#f6e7cf}.climb p b{color:#ffd977;font-size:2.7cqw}
+.rank.up{animation:up .6s 2}
+.card .lv{font-size:1.9cqw;padding:.2cqw .8cqw 0}.rise{display:flex;align-items:center;gap:.8cqw}.rise small{font-size:2.3cqw;color:#7df0a6;font-weight:700;padding-top:.2cqw}
+#tally .lv{font-size:13px;border-radius:8px;padding:2px 8px 0;margin-inline-start:8px;box-shadow:none}
+#ways{font-size:3.7cqw;text-shadow:0 .3cqw 1cqw #1a0c04,0 0 .4cqw #1a0c04;display:flex;justify-content:center;gap:4cqw;padding-right:20cqw}
+#ways span{display:flex;align-items:center;gap:1.4cqw}
+#ways img{width:5.4cqw}
+#pad.plain .gift{display:none}
+#gifts label span{display:flex;align-items:center;gap:8px}#gifts img{width:30px}#gifts .row{grid-template-columns:minmax(0,1fr) 205px}#gifts select{text-overflow:ellipsis}
+/* who has just supported, on the left: the stream's comments are written from the right */
+#feed{left:3cqw;top:78cqh;direction:rtl;display:grid;gap:1.1cqw;justify-items:end;pointer-events:none;color:#fff;font-size:3.4cqw;font-weight:700;line-height:1.5;text-shadow:0 .2cqw .3cqw #1a0c04,0 0 .5cqw #1a0c04,0 0 1.2cqw #1a0c04}
+#feed p{margin:0;display:flex;align-items:center;gap:1.2cqw;max-width:56cqw;animation:credit .3s ease-out both}
+#feed img{width:4.8cqw;flex:none;border-radius:.4cqw}#feed span{flex:none}#feed bdi{color:#ffd977;max-width:26cqw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@keyframes credit{from{opacity:0;transform:translateX(-6cqw)}}
+/* the route to the finish line, on the left */
+#route{left:4.2cqw;top:calc(var(--top) + 28.5cqw);--long:max(20cqh,72cqh - 28.5cqw - var(--top));height:var(--long);width:1.1cqw;direction:ltr;border-radius:1cqw;border:.3cqw solid #1a0c04;background:linear-gradient(0deg,#f6c453 calc(var(--p)*100%),#fff9 0);box-sizing:content-box;pointer-events:none}
+#route::before{content:"";position:absolute;left:50%;bottom:calc(100% + 1.6cqw);width:5.25cqw;height:3.5cqw;transform:translateX(-50%);border:.3cqw solid #1a0c04;background:repeating-conic-gradient(#1a0c04 0 25%,#fff 0 50%) 0 0/1.75cqw 1.75cqw}
+#spot{position:absolute;left:50%;bottom:calc(var(--p)*100%);transform:translate(-50%,50%);display:grid;justify-items:center;color:#fff;font-size:3.4cqw;line-height:1.3;font-variant-numeric:tabular-nums;text-shadow:0 .3cqw 1cqw #1a0c04,0 0 .4cqw #1a0c04}
+#spot img{width:6.2cqw;box-sizing:border-box;border:.4cqw solid #f6c453;border-radius:.5cqw;display:block}
+#spot b{padding-top:.6cqw}
+/* the same once its looping pictures are here (gift/src/Route.tsx): a small runway, light streaming up it to the leader, the chequered flag in the wind */
+#route.alive{width:2.5cqw;border:0;background:none;margin-left:-.4cqw}#route.alive::before{display:none}#route>img,#route>i{position:absolute}
+#route .rail{inset:0 -.65cqw;width:3.8cqw;height:100%}#route>i{left:-.65cqw;width:3.8cqw;bottom:0;height:calc(var(--p)*100%);overflow:hidden}#route>i img{position:absolute;left:0;bottom:0;width:100%;height:var(--long)}
+#route .end{left:50%;bottom:calc(100% + .6cqw);width:8cqw;transform:translateX(-50%)}#route.alive #spot{z-index:1}
+.digits{display:inline-flex;direction:ltr;align-items:center}
+.hole span,.who{left:26%;top:22.8%;width:48%;height:48%;border-radius:50%}.who{object-fit:cover}
+.hole span{display:grid;place-items:center;color:#fff;font-size:calc(var(--s)*.24cqw);line-height:1;text-shadow:0 0 .6cqw #1a0c04}
+.spot>p{margin:0;left:26%;width:48%;top:75%;height:11%;display:flex;align-items:center;justify-content:center;overflow:hidden;white-space:nowrap;color:#fff;font:700 calc(var(--s)*.1cqw*var(--fit,1))/1 Tajawal,sans-serif;padding-top:.8%;text-shadow:0 .15cqw .3cqw #000}
+.pop{position:absolute;white-space:nowrap;color:#fff;font-size:3cqw;-webkit-text-stroke:.6cqw var(--ink);paint-order:stroke fill;animation:rise 1.5s ease-out forwards;pointer-events:none}
+.pop.bonus{font-size:3.8cqw}
+@keyframes rise{from{transform:translate(-50%,0)}70%{opacity:1}to{transform:translate(-50%,-11cqw);opacity:0}}
+/* the line of news, left of the column of flags; while a race waits, the countries it begins with */
+#slot{display:grid;place-items:center;height:7cqw}#slot>*{grid-area:1/1}
+/* one plain line while the aircraft wait for the first support */
+#count{inset:calc(var(--top) + 25.5cqw) 0 auto;display:grid;place-items:center;pointer-events:none;filter:drop-shadow(0 2cqw 2cqw #1a0c04a0)}
+#count .gold{height:27cqw;animation:stamp .9s cubic-bezier(.2,1.6,.4,1) both}
+@keyframes stamp{from{transform:scale(2.4);opacity:0}30%{opacity:1}}
+/* news takes the place of the invitation for its moment: the space below belongs to the leader */
+#banner{--board:var(--red-board);--rim:2.2cqw;left:6.5cqw;right:26cqw;margin:auto;width:fit-content;max-width:67.5cqw;box-sizing:border-box;white-space:nowrap;top:calc(var(--top) + .6cqw);color:#ffe2a6;text-align:center;font-size:3.8cqw;padding:.7cqw 2cqw .1cqw;pointer-events:none;filter:drop-shadow(0 1.4cqw 1.4cqw #1a0c0480)}
+#banner img{height:3.8cqw;vertical-align:-.6cqw;margin-inline:1cqw}
+/* the win: one small board on the left, clear of the aircraft; the results open inside it */
+#podium{inset:0;pointer-events:none;text-align:center}
+#podium>*{position:absolute}
+.crown{top:calc(var(--air) + 25cqw);left:2.6cqw;width:45cqw;box-sizing:border-box;padding:1.3cqw 1.8cqw 1.2cqw;color:#fff;border-radius:2.8cqw;border:.25cqw solid #e9b04a8f;background:linear-gradient(#1d100ad1,#120904bd);box-shadow:0 .8cqw 2.2cqw #0000005c,inset 0 .2cqw 0 #ffe9b026;animation:drop .6s var(--wait,0s) cubic-bezier(.2,1.3,.4,1) both}
+.crown h1{margin:0 0 .2cqw;display:flex;align-items:center;gap:1.2cqw}.crown h1 .digits{margin-right:auto}
+.crown .gold{height:4.1cqw}
+.crown .digits .gold{height:3.1cqw}
+.crown h1>img:not(.gold){width:4.6cqw;border-radius:.5cqw}
+.crown h1>.cup{width:3.4cqw}
+.crown>b{display:block;font-size:2.8cqw;font-weight:700}
+/* supporters: a line of plain text over the sky */
+/* the second and the third fly a light show each, under their names */
+.also{top:calc(var(--air) + 25cqw);inset-inline:0;display:flex;justify-content:center;align-items:center;gap:2.4cqw;color:#fff;text-shadow:0 .2cqw .3cqw #1a0c04,0 0 .8cqw #1a0c04,0 0 2cqw #1a0c04;animation:off .4s ease-out reverse both}
+.also>img{width:11cqw}.also p{margin:0;font-size:3.6cqw;line-height:1.3;text-align:start}.also b{display:flex;align-items:center;gap:1.6cqw;font-size:6cqw;line-height:1.2;color:#ffe2a8}.also b img{width:6.4cqw;border-radius:.7cqw}
+/* the last page, after the results: a film of the three frames (gift/src/Seal.tsx, the same measures), and in each its supporter's picture, name and country, by the game; each .42 s after its --at the frame rests */
+.seal{inset:0;box-sizing:border-box;padding:24cqw 0 62cqw;display:flex;flex-direction:column;align-items:center;background:#07030c;overflow:hidden}
+.seal.on,.seal.rest{animation:off .3s ease-in 6.25s forwards}
+.stand{position:relative;width:100cqw;height:109cqw;flex:none;margin:auto 0}.stand>*{position:absolute}
+.reel{left:0;top:calc(50% - 88.89cqw);width:100cqw;height:177.78cqw;-webkit-mask-image:linear-gradient(#0000,#000 8%,#000 92%,#0000);mask-image:linear-gradient(#0000,#000 8%,#000 92%,#0000)}
+.spot{--s:42;width:calc(var(--s)*1cqw);aspect-ratio:1;top:61cqw}.at1{--s:52;left:24cqw;top:0}.at2{left:55cqw}.at3{left:3cqw}.of1 .at1{top:26cqw}.of2 .at2{left:29cqw}
+.spot>*{position:absolute;opacity:0}.on .spot>*{animation:lit .5s ease-out calc(var(--at) + .75s) forwards}.on .spot>p,.on .spot>small{animation-delay:calc(var(--at) + 1.05s)}.rest .spot>*{opacity:1}@keyframes lit{to{opacity:1}}
+.hole{inset:0;-webkit-mask-size:100% 100%;mask-size:100% 100%}.hole>*{position:absolute}
+.spot>small{inset-inline:-4cqw;top:97.5%;display:flex;align-items:center;justify-content:center;gap:1.1cqw;color:#fff3df;font-size:3.5cqw;line-height:1.2;white-space:nowrap}
+.spot small img{width:4.4cqw}.spot small img:last-child{border-radius:.5cqw}
+@keyframes off{to{opacity:0}}
+.card{margin-top:1cqw;padding-top:1cqw;border-top:.2cqw solid #e9b04a4d;color:#fff3df;animation:fade .5s both}
+.card ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;align-items:center;gap:.8cqw 1.1cqw;font-size:2.7cqw;font-weight:700;line-height:1.3;text-align:start}
+.card li{display:contents}
+.card li img{width:3.5cqw;border-radius:.4cqw}
+.card li div{min-width:0;line-height:1.25}.card li div span{display:block}
+.card bdi{display:block;color:#ffd98a;font-size:2.2cqw;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right}.card bdi:empty{display:none}
+.card footer{font-size:2.2cqw;margin:.9cqw 0 0;color:#fff3dfb3}
+@keyframes fade{from{opacity:0}}
+#banner bdi{display:inline-block;max-width:20cqw;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom}
+#keyHelp a{display:inline-block;padding:12px 4px;margin:-12px -4px}
+.won .top,.won #pad,.won #banner{display:none}
+@keyframes drop{from{transform:translateY(-60cqh)}}
+#demo{inset-inline-start:3cqw;bottom:max(3cqh,env(safe-area-inset-bottom));background:#fff;color:var(--ink);font-size:2.9cqw;padding:.8cqw 2cqw .3cqw;border-radius:1cqw}
+button{font:inherit;color:inherit;cursor:pointer;border:0}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+#talkBar{inset-inline:4cqw;bottom:max(11cqh,calc(env(safe-area-inset-bottom) + 64px));display:grid;gap:2px;background:var(--paper);color:var(--ink);border-radius:18px;padding:8px 14px 10px;font-size:15px;z-index:3}#talkBar[hidden]{display:none}#talkBar label{display:grid;grid-template-columns:72px 1fr;align-items:center;gap:10px}#talkBar input{width:100%;min-width:0;height:34px;margin:0}#talkBar button{min-height:40px;padding:2px 16px 0;margin-top:4px}
+#gear{bottom:max(2.2cqh,env(safe-area-inset-bottom));inset-inline-end:3cqw;background:var(--paper);border-radius:22px;min-height:44px;padding:4px 16px 0;font-size:15px}
+#wait{inset:0;display:grid;place-items:center;background:var(--sand);font-size:5cqw;text-align:center;padding:6cqw;align-content:center;gap:4cqw}
+#keep{display:grid;justify-items:center;gap:2.4cqw}#keep[hidden]{display:none}#keep progress{width:62cqw;height:2.6cqw;accent-color:var(--red)}#keep small{font-size:3.4cqw}#keep button{font-size:3.6cqw;margin:2cqw 0 0}
+/* host panel */
+aside{width:340px;height:100%;overflow-y:auto;background:var(--paper);padding:20px 20px 32px}
+aside header{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+aside h1{font-size:30px;margin:0}
+#clean{background:var(--ink);color:#fff;font-size:18px;min-height:52px;margin:4px 0 18px}
+/* everything else is folded away, one open at a time */
+.fold{border:2px solid var(--line);border-radius:12px;background:#fffdf8;margin-bottom:8px;scroll-margin-top:12px}
+.fold summary{display:flex;align-items:center;gap:8px;min-height:50px;padding:5px 14px 0;font-size:17px;cursor:pointer;list-style:none}
+.fold summary::-webkit-details-marker{display:none}
+.fold summary::after{content:'';width:9px;height:9px;margin:-6px auto 0 0;margin-inline:auto 4px;border:solid var(--red);border-width:0 3px 3px 0;transform:rotate(45deg)}
+.fold[open] summary::after{transform:translateY(5px) rotate(225deg)}
+.fold[open] summary{border-bottom:2px solid var(--line)}
+.fold>div{padding:14px 14px 6px}
+#picked{font-size:14px;opacity:.7}
+aside p{margin:0 0 10px;font-size:15px}
+label{display:grid;gap:4px;font-size:15px;margin-bottom:12px}
+#log{list-style:none;margin:0;padding:0;font-size:15px}#log li{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid #0002}#log span{min-width:0;overflow-wrap:anywhere}#log b{flex:none}
+label.row{grid-template-columns:minmax(0,1fr) 150px;align-items:center}
+label.check{grid-template-columns:24px 1fr;align-items:center;min-height:44px;margin:0}
+input,select{font:700 16px Tajawal,sans-serif;color:var(--ink);background:#fff;border:2px solid var(--line);border-radius:8px;min-height:44px;padding:4px 10px;width:100%}
+input[type=range]{accent-color:var(--red)}
+input[type=checkbox]{width:22px;min-height:22px;accent-color:var(--red)}
+aside button{background:#f3dcb9;border-radius:8px;min-height:46px;padding:6px 16px 2px;width:100%;margin-bottom:8px}
+aside button.main{background:var(--red);color:#fff;font-size:19px}
+#status{background:#f3dcb9;border-radius:8px;padding:10px 12px 6px}
+#status.ok{background:#1f6b3a;color:#fff}#status.bad{background:var(--ink);color:#fff}
+#remoteCode{display:block;font:700 27px/1.5 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.06em}#remoteNote{background:#f3dcb9;border-radius:8px;padding:10px 12px 6px;white-space:pre-line}#remoteNote.ok{background:#1f6b3a;color:#fff}
+.trio{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.trio button{padding-inline:2px;font-size:14px}
+#guestNote:empty{display:none}
+#teams{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:10px;max-height:330px;overflow-y:auto;overscroll-behavior:contain}
+#teams button[hidden]{display:none}
+#teams button{margin:0;padding:6px 2px 2px;display:grid;justify-items:center;gap:3px;font-size:13px;line-height:1.3;background:#fff;border:2px solid var(--line);opacity:.62}
+#teams button[aria-pressed=true]{border-color:var(--red);opacity:1}
+#teams img{width:34px}
+button:disabled{opacity:.5;cursor:default}
+#tally{list-style:none;margin:0;padding:0;columns:2;font-size:15px}
+#tally li{display:flex;gap:8px;align-items:center;padding:3px 0;break-inside:avoid}
+#tally img{width:27px}#tally b{margin-inline-start:auto}
+#close{display:none;width:auto;margin:0}
+#under #feed{position:absolute;top:3cqw}
+/* a phone held upright: the picture is the whole screen */
+@media(max-width:760px) and (max-aspect-ratio:3/4){#frame{width:100vw;height:100dvh;aspect-ratio:auto}}
+@media(max-width:760px){html,body{background:#cb9c72}html:has(.won),html:has(.won) body{background:#6b4a5c}body{grid-template-columns:minmax(0,1fr)}aside{position:fixed;inset:auto 0 0;width:auto;height:auto;max-height:78%;border-radius:18px 18px 0 0;box-shadow:0 -6px 0 #2a150933;z-index:5}aside:not(.open){display:none}#close{display:block}}
+body.clean aside{display:none}
+/* where the panel is always open its button has nothing to do */
+@media(min-width:761px){body:not(.clean) #gear{display:none}}
+/* a low picture: the button stays clear of the boards */
+@container (max-height:600px){#gear{min-height:0;font-size:11px;padding:3px 9px 0}}
+body.clean #gear{opacity:0}body.clean #gear:hover,body.clean #gear:focus-visible{opacity:1}
+.split .reel{-webkit-mask-image:linear-gradient(#0000,#000 8%,#000 92%,#0000),linear-gradient(90deg,#0000,#000 13%,#000 87%,#0000);mask-image:linear-gradient(#0000,#000 8%,#000 92%,#0000),linear-gradient(90deg,#0000,#000 13%,#000 87%,#0000);-webkit-mask-composite:source-in;mask-composite:intersect}
+.split #pad{--row:min(9.2cqw,(80cqh - var(--top))/var(--n))}
+.split .seal{padding:21cqw 0 0}.split .stand{margin:0 0 -40cqw;transform:scale(.9);transform-origin:50% 0}@container (min-aspect-ratio:84/100){.split .stand{transform:scale(.7)}}
+@media(prefers-reduced-motion:reduce){#pad .gift{animation:none!important}.pop{animation-duration:.01s;animation-delay:1.2s}.crown,.card,.also,.seal,.seal *,#count .gold{animation:none}}
+  #ready { white-space: pre-line; }
+  #film { position: fixed; left: 0; bottom: 0; width: 2px; height: 2px; opacity: .01; pointer-events: none; }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <div id="frame">
+  <div id="stage">
+    <canvas id="view" aria-label="سباق الطائرات"></canvas>
+    <div id="veil"></div>
+    <div id="pops"></div>
+    <div class="top">
+      <div id="slot"><div id="ways" hidden></div></div>
+    </div>
+    <div id="pad" aria-label="نقاط الدول"></div>
+    <div id="feed" aria-live="off"></div>
+    <div id="route" aria-label="المسار إلى خط النهاية" hidden><div id="spot"></div></div>
+    <div id="count" class="big" hidden></div>
+    <div id="banner" class="big" hidden></div>
+    <section id="podium" hidden></section>
+    <div id="talkBar" hidden>
+      <label>الطائرات<input data-mix="fx" type="range" min="0" max="100"></label>
+      <label>الأغنية<input data-mix="song" type="range" min="0" max="100"></label>
+      <label>المعلّق<input data-mix="talk" type="range" min="0" max="100"></label>
+      <button id="talkStop" type="button">إيقاف التجربة</button>
+    </div>
+    <div id="demo" hidden>تجربة: مشاهدون وهميون</div>
+    <div id="wait" class="big"><span id="load">سباق الدول<br>جاري تجهيز الطائرات</span>
+      <div id="keep" hidden><progress id="kept" max="1" value="0"></progress><b id="keptNote"></b><small>تتحمّل مرة واحدة وتنحفظ في جوالك</small><button id="skip" type="button" hidden>ادخل الآن والباقي يكمل لحاله</button></div></div>
+  </div>
+  <div id="under" hidden><img alt=""><video muted loop playsinline></video><video class="sky" muted loop playsinline></video></div>
+  <button id="gear" type="button">الإعدادات</button>
+  </div>
+</main>
+<aside id="panel" aria-label="لوحة المذيع">
+  <header><h1 class="big">الإعدادات</h1><button id="close" type="button">إغلاق</button></header>
+  <div id="link">
+    <p id="status">غير متصل</p>
+    <p id="ready">✗ المس الشاشة مرة ليعمل الصوت وتبقى الشاشة شغالة</p>
+    <form id="join"><label for="user">اسم حسابك في تيك توك<input id="user" dir="ltr" autocomplete="off" spellcheck="false" placeholder="username"></label>
+    <label for="key" id="keyRow" hidden>مفتاح Euler Stream<input id="key" type="password" dir="ltr" autocomplete="off" spellcheck="false"></label>
+    <p id="keyHelp" hidden>احصل على مفتاح مجاني من <a href="https://www.eulerstream.com" target="_blank" rel="noopener">eulerstream.com</a>. يُحفظ في جهازك فقط. اتصل قبل مشاركة الشاشة حتى لا يظهر شيء من هذه اللوحة.</p>
+    <button id="connect" class="main">اتصل بالبث</button></form>
+    <button id="leave" type="button" hidden>قطع الاتصال</button>
+  </div>
+  <p id="nolink" hidden>هذه نسخة للتجربة، ولا يمكنها قراءة تعليقات البث. للبث الحقيقي افتح اللعبة من رابطها في Safari.</p>
+  <button id="clean" type="button">شاشة كاملة للبث</button>
+  <p>هذه نسخة لتجربة التحكم من جوال ثاني. صفحة البث الأصلية لم تتغير.</p>
+  <div id="folds">
+  <details class="fold" name="fold"><summary>السباق</summary><div>
+  <button id="go" class="main" type="button">ابدأ السباق</button>
+  <label class="row" for="raceSeconds">مدة السباق<select id="raceSeconds"><option value="60">دقيقة</option><option value="120">دقيقتان</option><option value="180">3 دقائق</option><option value="300">5 دقائق</option></select></label>
+  <label class="row" for="launch">ينطلق السباق<select id="launch"><option value="support">عند أول دعم</option><option value="off">بدون انتظار</option></select></label>
+  <label class="row" for="comment">نقاط كتابة اسم الدولة<input id="comment" type="number" min="0" max="1000"></label>
+  <label class="row" for="likesPerPoint">إعجابات لكل نقطة<input id="likesPerPoint" type="number" min="1" max="1000"></label>
+  <label class="row" for="coin">نقاط كل عملة هدية<input id="coin" type="number" min="1" max="1000"></label>
+  <label class="check" for="autoNext"><input type="checkbox" id="autoNext">سباق جديد تلقائياً</label>
+  </div></details>
+  <details class="fold" name="fold"><summary>طائرات البداية <span id="picked"></span></summary><div>
+  <p>يبدأ أول سباق بهذه الطائرات. وأي مشاهد يكتب اسم دولته لحاله، بدون كلام معه، تدخل طائرتها وتبقى في السباقات التالية، حتى 7 طائرات. يكتبه مرة واحدة، وبعدها إعجاباته وهداياه لدولته. وكل مرة يكتب اسمها لحاله تنحسب نقاط، وأي كلام ثاني ما ينحسب. وإذا اكتمل العدد وجاءت دولة جديدة، تنسحب دولة ليس لها دعم في هذا السباق وتدخل الجديدة مكانها. وإذا كانت السبع كلها مدعومة، تدخل في السباق التالي.</p>
+  <label for="teamSeek">كل دول العالم موجودة. ابحث عن دولة<input id="teamSeek" type="search" autocomplete="off" placeholder="البرازيل"></label>
+  <div id="teams"></div>
+  <button id="apply" type="button" disabled>اعتمد طائرات البداية</button>
+  </div></details>
+  <details class="fold" name="fold"><summary>التجربة قبل البث</summary><div>
+  <form id="guest"><label for="guestText">جرّب كأنك مشاهد. اكتب اسم دولة<input id="guestText" autocomplete="off" placeholder="مصر"></label>
+    <div class="trio"><button value="comment">تعليق</button><button value="likes">100 تكبيسة</button><button value="own">هدية الدولة</button><button value="gift">هدية 10 عملات</button></div>
+    <p id="guestNote" role="status"></p></form>
+  <label class="check" for="bots"><input type="checkbox" id="bots">مشاهدون وهميون</label>
+  <label class="check" for="taps"><input type="checkbox" id="taps" checked>التشجيع بلمس الأعلام</label>
+  <p>تتوقف التجربة تلقائياً عند الاتصال بالبث، فلا يُحسب إلا تشجيع المشاهدين.</p>
+  </div></details>
+  <details class="fold" name="fold"><summary>الفيديو تحت اللعبة</summary><div>
+  <label class="check" for="split"><input type="checkbox" id="split">مساحة تحت اللعبة: ألعاب نارية وفيديو يتكرر</label>
+  <label for="underFilm">اختر الفيديو من جوالك<input id="underFilm" type="file" accept="video/*"></label>
+  <button id="underOwn" type="button">رجّع فيديو اللعبة</button>
+  <p id="underNote" role="status"></p>
+  </div></details>
+  <details class="fold" name="fold"><summary>الصوت</summary><div>
+  <label class="check" for="sound"><input type="checkbox" id="sound" checked>الصوت</label>
+  <label class="check" for="engine"><input type="checkbox" id="engine" checked>صوت محركات الطائرات</label>
+  <button id="soundTry" type="button">جرّب الصوت</button>
+  <p id="soundNote" role="status"></p>
+  <label class="row" for="mixFx">صوت الطائرات واللعبة<input id="mixFx" data-mix="fx" type="range" min="0" max="100"></label>
+  <label class="row" for="mixSong">صوت الأغنية<input id="mixSong" data-mix="song" type="range" min="0" max="100"></label>
+  <label class="row" for="mixTalk">صوت المعلّق في التجربة<input id="mixTalk" data-mix="talk" type="range" min="0" max="100"></label>
+  <p>إذا كان صوتك ما ينسمع في البث، نزّل الطائرات والأغنية. صوتك الحقيقي يجي من مايك الجوال عن طريق تيك توك، وشريط المعلّق للتجربة فقط.</p>
+  <button id="talkTry" type="button">جرّب صوت المعلّق مع اللعبة</button>
+  </div></details>
+  <details class="fold" name="fold"><summary>أغاني الدول</summary><div>
+  <label class="check" for="songs"><input type="checkbox" id="songs" checked>أغنية الدولة المتقدمة</label>
+  <p>لتضع أغنيتك، اختر الدولة ثم ملف الصوت أو الفيديو، ونأخذ من الفيديو صوته فقط. ولتغيير موسيقى الدول اللي ما لها نشيد، اختر «باقي الدول» آخر القائمة. تُحفظ الأغنية كاملة (إلى 7 دقائق) في جهازك فقط، وتشتغل لآخرها ثم تعيد ما دامت الدولة في الصدارة.</p>
+  <label for="songSeek">ابحث عن دولة<input id="songSeek" type="search" autocomplete="off" placeholder="البرازيل"></label>
+  <label class="row" for="songOf">الدولة<select id="songOf"></select></label>
+  <label class="row" for="songFrom">تبدأ من الثانية<input id="songFrom" type="number" min="0" max="600" value="0"></label>
+  <label for="songFile">ملف الأغنية (صوت أو فيديو)<input id="songFile" type="file"></label>
+  <p id="songNote" role="status"></p>
+  <button id="songDrop" type="button" hidden>احذف أغنيتي</button>
+  <p>الأغاني المسجّلة لها حقوق، وقد يكتم تيك توك البث بسببها. استخدم ما تملك حق بثه.</p>
+  </div></details>
+  <details class="fold" id="giftBox" name="fold"><summary>هدايا الدول</summary><div>
+  <p>22 دولة لكل واحدة منها هدية بعملة واحدة، وبقية دول العالم تدخل بكتابة اسمها أو علمها. وتقدر تعطي أي دولة هدية من هنا. من يرسل هدية الدولة تدخل طائرة الدولة، وما تروح إلا لها. وبقية هدايا الداعم تروح للدولة اللي كتب اسمها، وإذا ما كتب اسم، فأول هدية دولة يرسلها تثبّت دولته.</p>
+  <p>تيك توك يعرض هدايا مختلفة حسب البلد. إذا ما لقيت هدية عندك، غيّرها من هنا. وأي هدية بعملة واحدة تصل في بثك تنضاف للقائمة.</p>
+  <label class="check" for="icons"><input type="checkbox" id="icons" checked>إظهار صورة الهدية تحت علم الدولة</label>
+  <label for="giftSeek">ابحث عن دولة<input id="giftSeek" type="search" autocomplete="off" placeholder="البرازيل"></label><div id="gifts"></div>
+  </div></details>
+  <details class="fold" name="fold"><summary>سجل الهدايا</summary><div>
+  <p id="came" role="status">لم يصل شيء بعد.</p>
+  <ul id="log"></ul>
+    <p>إذا هدية ما انحسبت صح، انسخ سجل تيك توك وأرسله لمن يصلح اللعبة. ما فيه أسماء.</p>
+    <button id="rawCopy" type="button">نسخ سجل تيك توك</button><p id="rawNote" role="status"></p><textarea id="rawText" readonly hidden rows="4"></textarea>
+  </div></details>
+  <details class="fold" name="fold"><summary>ليفل الدول والفوز</summary><div>
+  <p>نقاط أول ثلاث دول في كل سباق تُضاف إلى ليفلها، والزائد ينتقل معها إلى الليفل التالي. باقي الدول يبقى ليفلها كما هو ولا ينزل أبدًا. الليفل 1 يحتاج 600 نقطة، ثم 1200، ثم 1800، وكل ليفل أصعب من الذي قبله حتى ليفل 40. الليفل محفوظ من بث إلى بث، ولا يرجع من البداية إلا إذا ضغطت زر التصفير.</p>
+  <ol id="tally"></ol>
+  <label class="row" for="trial">شوف مميزات الليفل<select id="trial"><option value="0">بدون</option><option value="10">10: دخان بألوان العلم</option><option value="20">20: طائرتا حراسة</option><option value="30">30: لهب ملكي</option><option value="40">40: كل المميزات</option></select></label>
+  <p>للتجربة قبل البث فقط: كل الطائرات تلبس الميزة، ولا يتغير الليفل المحفوظ. كل ليفل يحتفظ بمميزات الذي قبله.</p>
+  <button id="reset" type="button">تصفير الفوز والليفل</button>
+  </div></details>
+  <details class="fold" name="fold"><summary>التحكم من جوال ثاني</summary><div>
+  <p>تتحكم باللعبة من جوال ثاني وأنت على البث، ولا يظهر شيء على الشاشة: تبدأ السباق وتوقفه، وتعطي أي دولة دعمًا، وتوزّع دعم من لم يكتب اسم دولته. اربط الجوالين قبل البث.</p>
+  <label class="check" for="remoteOn"><input type="checkbox" id="remoteOn">تشغيل التحكم من جوال ثاني</label>
+  <div id="remoteBox" hidden>
+  <p id="remoteNote" role="status"></p>
+  <p>الكود <b id="remoteCode" dir="ltr"></b></p>
+  <button id="remoteCopy" type="button">انسخ رابط صفحة التحكم</button><textarea id="remoteLink" dir="ltr" readonly hidden rows="3"></textarea>
+  <p>افتح الرابط في الجوال الثاني، أو افتح صفحة التحكم هناك واكتب الكود. يبقى الكود محفوظًا في الجوالين، فتربطهما مرة واحدة.</p>
+  <button id="remoteNew" type="button">كود جديد</button>
+  <p>«كود جديد» يفصل أي جوال مربوط بالكود الحالي.</p>
+  </div>
+  <p id="remoteNo" hidden>هذه نسخة للتجربة، والتحكم من جوال ثاني لا يعمل فيها. يعمل في اللعبة من رابطها في Safari.</p>
+  </div></details>
+  </div>
+</aside>
+<script type="module" src="game.js"></script>
+</body>
+</html>

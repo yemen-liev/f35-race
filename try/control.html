@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>لوحة التحكم · سباق الدول</title>
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2a1509">
+<link rel="apple-touch-icon" href="../assets/icon.png">
+<style>
+@font-face{font-family:Lalezar;src:url(../assets/Lalezar.ttf);font-display:swap}
+@font-face{font-family:Tajawal;src:url(../assets/Tajawal-Bold.ttf);font-weight:700;font-display:swap}
+:root{color-scheme:light;--ink:#2a1509;--sand:#e9c79a;--paper:#fff8ee;--red:#c8102e;--line:#d9b98f;--soft:#f3dcb9;--green:#1f6b3a}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{background:var(--ink)}
+body{margin:0;background:var(--sand);color:var(--ink);font:700 16px/1.5 Tajawal,"Segoe UI",Tahoma,sans-serif;min-height:100dvh;-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
+button,input{font:inherit;color:inherit}
+button{border:0;margin:0;cursor:pointer;touch-action:manipulation}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+h1,h2,p,ol,ul{margin:0;padding:0}
+ol,ul{list-style:none}
+img{display:block}
+bdi{unicode-bidi:isolate}
+
+header{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--ink);color:#fff;padding:calc(env(safe-area-inset-top,0px) + 10px) 16px 8px}
+h1{font:400 26px/1.1 Lalezar,Tajawal,sans-serif;color:#ffe2a6}
+#link{display:flex;align-items:center;gap:7px;font-size:14px;padding:6px 12px 3px;border-radius:99px;background:#ffffff1f;white-space:nowrap}
+#link::before{content:"";width:10px;height:10px;margin-top:-3px;border-radius:50%;background:#b9a48d}
+#link.ok{background:var(--green)}#link.ok::before{background:#8dffb0}
+#link.bad::before{background:#ffb347}
+
+main{max-width:520px;margin:0 auto;padding:12px 12px calc(env(safe-area-inset-bottom,0px) + 96px);display:grid;gap:12px}
+.card{background:var(--paper);border-radius:16px;padding:14px 14px 12px;box-shadow:0 1px 0 #0000001a}
+h2{font-size:17px;line-height:1.4;margin-bottom:10px;display:flex;align-items:baseline;gap:8px}
+h2 small{font-size:14px;opacity:.65}
+.hint{font-size:14px;line-height:1.6;opacity:.75;margin-bottom:10px}
+#alert{background:var(--ink);color:#fff;border-radius:16px;padding:12px 14px 9px;font-size:15px;line-height:1.7}
+
+.main{width:100%;min-height:60px;border-radius:14px;background:var(--red);color:#fff;font-size:21px;padding:6px 12px 2px}
+.main.sure{background:var(--ink)}
+.busy{opacity:.6}
+
+/* the race */
+#stand{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:12px}
+#phase{font-size:18px}
+#clock{font:400 44px/1 Lalezar,Tajawal,sans-serif;direction:ltr;font-variant-numeric:tabular-nums;min-width:2ch;text-align:left}
+#onair{font-size:14px;opacity:.7;margin-top:10px;text-align:center}
+
+/* the standing */
+#rows li{display:grid;grid-template-columns:22px 40px minmax(0,1fr) auto;align-items:center;gap:10px;min-height:46px;border-top:1px solid #0000001a}
+#rows li:first-child{border-top:0}
+#rows i{font-style:normal;text-align:center;opacity:.55;font-variant-numeric:tabular-nums}
+#rows img{width:40px;border-radius:4px;box-shadow:0 0 0 1px #0002}
+#rows span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding-top:3px}
+#rows b{direction:ltr;font-variant-numeric:tabular-nums;font-size:18px;padding-top:3px}
+#rows b small{font-size:12px;opacity:.6;margin-inline-end:6px}
+.none{font-size:15px;opacity:.65;padding:4px 0}
+
+/* support by hand */
+.flags{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.flags button{display:grid;justify-items:center;gap:4px;padding:8px 2px 3px;min-height:68px;border-radius:12px;background:#fff;border:2px solid var(--line);font-size:13px;line-height:1.3}
+.flags button span{max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.flags img{width:42px;border-radius:4px;box-shadow:0 0 0 1px #0002}
+.flags button[aria-pressed=true]{border-color:var(--red);background:#fff1ee;box-shadow:inset 0 0 0 1px var(--red)}
+label{display:grid;gap:4px;font-size:15px;margin-top:12px}
+input{width:100%;min-height:50px;border:2px solid var(--line);border-radius:12px;background:#fff;padding:6px 12px 2px;font-size:18px}
+#found{display:grid;gap:6px;margin-top:8px}
+#found button{display:flex;align-items:center;gap:10px;min-height:48px;padding:4px 12px 0;border-radius:12px;background:#fff;border:2px solid var(--line);text-align:start}
+#found img{width:36px;border-radius:4px}
+.coins{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;align-items:end;margin-top:12px}
+.coins label{margin:0}
+#coins{direction:ltr;text-align:center;font-size:24px;font-variant-numeric:tabular-nums}
+#worth{font-size:15px;padding-bottom:12px;white-space:nowrap}
+.quick{grid-column:1/-1;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+.quick button{min-height:46px;border-radius:10px;background:var(--soft);padding-top:3px;direction:ltr;font-variant-numeric:tabular-nums}
+#give{margin-top:12px}
+
+/* support that waits for a country */
+#held>li{border-top:1px solid #0000001a}
+#held>li:first-child{border-top:0}
+#held .who{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:10px;width:100%;min-height:54px;background:none;text-align:start;padding:3px 0 0}
+#held .who bdi{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#held .who b{direction:ltr;font-variant-numeric:tabular-nums;font-size:18px}
+#held .who::after{content:"اختر دولته";font-size:13px;background:var(--soft);border-radius:99px;padding:5px 12px 2px}
+#held li.open .who::after{content:"إلغاء"}
+#held .flags{padding:2px 0 14px}
+
+/* the switches */
+.switch{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;width:100%;min-height:54px;background:none;text-align:start;padding:3px 0 0;border-top:1px solid #0000001a}
+.switch:first-of-type{border-top:0}
+.switch::after{content:"";width:54px;height:32px;border-radius:99px;background:#cdb9a0 radial-gradient(circle at 16px 50%,#fff 0 12px,#0000 13px);transition:background-color .15s}
+.switch[aria-pressed=true]::after{background:var(--green) radial-gradient(circle at 38px 50%,#fff 0 12px,#0000 13px)}
+#long{border-top:1px solid #0000001a;padding-top:12px;margin-top:2px}
+#long p{font-size:16px;margin-bottom:8px}
+#long div{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+#long button{min-height:48px;border-radius:10px;background:var(--soft);font-size:15px;padding-top:3px}
+#long button[aria-pressed=true]{background:var(--ink);color:#fff}
+
+footer{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:14px;padding:2px 6px}
+footer b{direction:ltr;font-family:ui-monospace,Menlo,Consolas,monospace;letter-spacing:.04em}
+footer button{background:none;text-decoration:underline;min-height:44px;padding:0 4px}
+
+/* joining the two phones */
+#pair{display:grid;gap:12px}
+#pair p{font-size:15px;line-height:1.8}
+#code{direction:ltr;text-align:center;font:700 26px/1.2 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.08em;text-transform:uppercase;min-height:60px}
+#pairNote{color:var(--red);min-height:1.5em}
+
+#toast{position:fixed;inset-inline:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 14px);z-index:3;max-width:496px;margin:0 auto;border-radius:14px;padding:13px 16px 9px;background:var(--ink);color:#fff;font-size:16px;text-align:center;box-shadow:0 6px 20px #0005;transition:opacity .2s,transform .2s}
+#toast.ok{background:var(--green)}
+#toast:empty{opacity:0;transform:translateY(12px);pointer-events:none}
+@media (max-width:350px){.flags button{font-size:11.5px}.flags{gap:6px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header><h1>لوحة التحكم</h1><p id="link" role="status">غير مربوط</p></header>
+<main>
+<section class="card" id="pair" hidden>
+  <h2>اربط هذا الجوال باللعبة</h2>
+  <p>في جوال البث افتح الإعدادات، ثم «التحكم من جوال ثاني»، وشغّله. اكتب هنا الكود الذي يظهر هناك.</p>
+  <form id="pairForm"><input id="code" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCDE-FGHJK" aria-label="الكود">
+  <p id="pairNote" role="status"></p>
+  <button class="main">اربط</button></form>
+</section>
+<div id="board" hidden style="display:contents">
+<p id="alert" role="status" hidden></p>
+<section class="card" id="raceCard" hidden>
+  <div id="stand"><p id="phase">…</p><b id="clock"></b></div>
+  <button id="go" class="main" type="button" disabled>ابدأ السباق</button>
+  <p id="onair"></p>
+</section>
+<div id="live" hidden style="display:contents">
+<section class="card">
+  <h2>الترتيب</h2>
+  <ol id="rows"></ol>
+</section>
+<section class="card">
+  <h2>دعم يدوي</h2>
+  <p class="hint">ينحسب مثل هدية بنفس عدد العملات.</p>
+  <div class="flags" id="picks"></div>
+  <label for="seek">أو اكتب اسم أي دولة<input id="seek" type="search" autocomplete="off" placeholder="البرازيل"></label>
+  <div id="found"></div>
+  <div class="coins">
+    <label for="coins">عدد العملات<input id="coins" type="number" inputmode="numeric" min="1" max="1000000" value="10"></label>
+    <p id="worth"></p>
+    <div class="quick" id="quick"></div>
+  </div>
+  <button id="give" class="main" type="button" data-own="1" disabled>اختر دولة</button>
+</section>
+<section class="card">
+  <h2>دعم ينتظر دولة <small id="heldCount"></small></h2>
+  <p class="hint">مشاهدون أرسلوا هدايا ولم يكتبوا اسم دولتهم. اختر المشاهد ثم دولته، فينحسب دعمه لها فورًا وما يرسله بعدها.</p>
+  <ul id="held"></ul>
+</section>
+<section class="card">
+  <h2>مفاتيح</h2>
+  <button class="switch" id="sound" type="button" aria-pressed="false">صوت اللعبة</button>
+  <button class="switch" id="autoNext" type="button" aria-pressed="false">سباق جديد تلقائيًا</button>
+  <div id="long"><p>مدة السباق</p><div></div></div>
+</section>
+</div>
+<footer><span>الكود <b id="mine"></b></span><button id="change" type="button">تغيير الكود</button></footer>
+</div>
+</main>
+<p id="toast" role="status"></p>
+<script type="module" src="control.js"></script>
+</body>
+</html>
