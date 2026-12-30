@@ -55,12 +55,39 @@ export function wrong(text) {
       open.length = was;
     } else if (!VOID.has(name) && name[0] !== '!' && text[at - 1] !== '/') {
       open.push({ name, line: line(i) });
-      if (name === 'style' || name === 'script') { const e = text.slice(at).search(new RegExp('</' + name, 'i')); if (e < 0) return { line: line(i), say: `ما سكّرت ${name}` }; i = at + e; continue; }
+      if (name === 'style' || name === 'script') { const e = text.slice(at).search(new RegExp('</' + name, 'i')); if (e < 0) return { line: line(i), say: `ما سكّرت ${name}` }; const bad = name === 'style' && styled(text.slice(at + 1, at + e)); if (bad) return { line: line(at + 1 + bad.at), say: bad.say }; i = at + e; continue; }
     }
     i = at + 1;
   }
   const left = open.find(o => !['html', 'head', 'body'].includes(o.name));
   return left ? { line: left.line, say: `ما سكّرت ${left.name}` } : null;
+}
+
+/** The same for what stands in a style: a bracket, a colon or a semicolon that is missing, and a colour that is none. */
+function styled(css) {
+  const s = css.replace(/\/\*[\s\S]*?(\*\/|$)|"[^"\n]*"|'[^'\n]*'|\([^()]*\)/g, m => m.replace(/[^\n]/g, '_')), open = [];
+  let from = 0;
+  const said = to => {                            // one «name: value», without its semicolon
+    const d = s.slice(from, to), at = from + d.search(/\S|$/);
+    if (!d.trim()) return null;
+    const m = /^\s*([-\w]+)\s*(:?)\s*([\s\S]*)$/.exec(d);
+    if (!m || /^_+$/.test(m[1])) return null;
+    if (!m[2]) return { at, say: `تنقصه : بعد ${m[1]}` };
+    if (!m[3].trim()) return { at, say: `${m[1]} ما كتبت قيمته` };
+    if (m[3].includes(':')) return { at, say: 'تنقصه ; في آخره' };
+    const hex = /#([^\s,;]*)/.exec(m[3]);
+    if (hex && !/^([\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$/i.test(hex[1])) return { at, say: 'رقم اللون بعد # لازم 6: من 0 إلى 9 ومن a إلى f' };
+    return /color$|^background$/.test(m[1]) && /^(?=.*\d)[\da-f]{6}\s*$/i.test(m[3]) ? { at, say: 'تنقصه # قبل رقم اللون' } : null;
+  };
+  for (let i = 0; i < s.length; i++) {
+    if (s[i] === '{') { open.push(i); from = i + 1; }
+    else if (s[i] === '}' || s[i] === ';') {
+      if (s[i] === '}' && !open.length) return { at: i, say: 'فيه } زايدة' };
+      const bad = open.length ? said(i) : null; if (bad) return bad;
+      if (s[i] === '}') open.pop(); from = i + 1;
+    }
+  }
+  return open.length ? { at: open[0], say: 'ما سكّرت القوس {' } : null;
 }
 
 /** The iPhone's keyboard turns straight quotes into curly ones and two dashes into one long: put back, since code wants them straight. */

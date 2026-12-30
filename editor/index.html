@@ -42,6 +42,7 @@ header .main{background:var(--gold);color:#2a1708}
 #keys{display:flex;direction:ltr;gap:6px;padding:7px 10px;overflow-x:auto;background:var(--panel);border-block:1px solid var(--hair);scrollbar-width:none;touch-action:pan-x}
 #keys::-webkit-scrollbar{display:none}
 #keys button{flex:none;min-width:44px;height:44px;padding:0 10px;border-radius:10px;background:var(--raised);font:500 19px/1 var(--code)}
+#undo{order:-2}#keys.css .css{order:-1}
 #keys button:active{background:var(--gold);color:#2a1708}
 #keys button:disabled{opacity:.35}
 #keys svg{width:22px;height:22px;display:block;margin:auto;fill:none;stroke:currentColor;stroke-width:2.200;stroke-linecap:round;stroke-linejoin:round}
@@ -83,11 +84,12 @@ dialog .act.main{background:var(--gold);color:#2a1708}
   <button class="act" id="shut" type="button">رجوع</button>
 </dialog>
 <script type="module">
-import { LESSONS } from './lessons.js';
-import { painted, wrong, straight } from './code.js';
+import { LESSONS } from './lessons.js?v=2';
+import { painted, wrong, straight } from './code.js?v=2';
 const $ = id => document.getElementById(id), text = $('text'), app = $('app'), HUB = 'https://github.com/yemen-liev/f35-race/', FILE = 'my/index.html';
 const keep = { get: k => { try { return localStorage.getItem('f35race.editor.' + k); } catch { return null; } }, set: (k, v) => { try { v === null ? localStorage.removeItem('f35race.editor.' + k) : localStorage.setItem('f35race.editor.' + k, v); } catch { /* a private window: nothing is kept */ } } };
 text.value = keep.get('text') ?? '';
+const iso = s => s.replace(/<\/?\w+>|-->|[<>{}]/g, '\u2066$&\u2069');      // a bracket among Arabic words would be drawn turned round
 
 /* ---------- what is typed ---------- */
 let past = [], last = { v: text.value, at: text.value.length }, when = 0, soon, later, fault = null;
@@ -102,14 +104,17 @@ function changed(remember = true) {
   clearTimeout(later); if (fault && !wrong(text.value)) check(); else later = setTimeout(check, 1300);      // said once the hand rests, taken back at once
 }
 function paint() { $('paint').innerHTML = painted(text.value); if (fault) $('paint').children[fault.line - 1]?.classList.add('bad'); }
-function check() { fault = wrong(text.value); $('hint').textContent = fault ? `سطر ${fault.line}: ${fault.say}` : ''; paint(); }
+function check() { fault = wrong(text.value); $('hint').textContent = fault ? iso(`سطر ${fault.line}: ${fault.say}`) : ''; paint(); }
 function put(s) {
   const a = text.selectionStart, b = text.selectionEnd; when = 0;
   text.setRangeText(s, a, b, 'end'); changed();
 }
 text.addEventListener('input', () => changed());
 $('undo').addEventListener('click', () => { const p = past.pop(); if (!p) return; text.value = p.v; text.setSelectionRange(p.at, p.at); when = 0; changed(false); });
-for (const k of ['<', '>', '/', '"', '=', '-', '!', '#', ':', ';', '{', '}', '(', ')', "'", '.', '_']) { const b = document.createElement('button'); b.type = 'button'; b.textContent = k; b.addEventListener('click', () => put(k)); $('keys').append(b); }
+for (const k of ['<', '>', '/', '"', '=', '-', '!', '#', ':', ';', '{', '}', '(', ')', "'", '.', '_']) { const b = document.createElement('button'); b.type = 'button'; b.textContent = k; if ('{}:;#-'.includes(k)) b.className = 'css'; b.addEventListener('click', () => put(k)); $('keys').append(b); }
+// Inside a style its own symbols come first.
+document.addEventListener('selectionchange', near); text.addEventListener('input', near);
+function near() { if (document.activeElement !== text) return; const s = text.value.slice(0, text.selectionStart), on = s.lastIndexOf('<style') > s.lastIndexOf('</style'); if ($('keys').classList.toggle('css', on) !== near.was) { near.was = on; $('keys').scrollLeft = 0; } }
 $('keys').addEventListener('mousedown', e => e.preventDefault());      // the keyboard stays up
 
 /* ---------- the lesson: the first line of it that is not there yet ---------- */
@@ -117,9 +122,9 @@ function lesson() {
   const s = text.value.replace(/<!--[\s\S]*?(-->|$)/g, ''), l = LESSONS.find(l => l.steps.some(p => !p.ok.test(s))), all = LESSONS.at(-1);
   const i = l ? l.steps.findIndex(p => !p.ok.test(s)) : -1, p = l?.steps[i];
   $('step').classList.toggle('done', !l);
-  $('count').textContent = l ? `${i + 1} من ${l.steps.length}` : '';
+  $('count').textContent = l ? `${l.name.split(':')[0]} · ${i + 1} من ${l.steps.length}` : '';
   $('type').textContent = p?.type ?? ''; $('type').hidden = !p?.type; $('count').hidden = !p?.type;
-  const why = p ? p.say ?? p.why : `✓ خلّصت ${all.name}. ارفعها وشوف صفحتك.`;
+  const why = iso(p ? p.say ?? p.why : `✓ خلّصت ${all.name}. ارفعها وشوف صفحتك.`);
   if ($('why').textContent !== why) $('why').textContent = why;
 }
 

@@ -1,5 +1,7 @@
 // The lessons, one after the other. A step is a line to type, what it does, and how it is known to be there.
 // `ok` may find what is written with other words or spaces: what matters is the tag, not the sentence in it.
+// A rule of the style is there when its colour is written to the end, up to its ; or its }.
+const rule = (tag, what) => new RegExp(`<style>(?:[\\s\\S]*[\\s}])?${tag}\\s*\\{(?:[^}]*[\\s;])?${what}\\s*:\\s*(?:#[\\da-f]{3,8}|[a-z]{3,})\\s*[;}][\\s\\S]*</style>`, 'i');
 export const LESSONS = [
   {
     name: 'الدرس 1: أول صفحة',
@@ -13,6 +15,17 @@ export const LESSONS = [
       { type: '<p>أول صفحة أكتبها بيدي</p>', why: 'سطر كلام عادي.', ok: /<p>[^<]*\S[^<]*<\/p>/i },
       { type: '</html>', why: 'تنتهي الصفحة. العلامة / معناها: سكّر اللي فتحته.', ok: /<\/html\s*>/i },
       { say: 'تمرين: زد سطر <p> ثاني قبل </html> واكتب فيه اسمك.', ok: /(<p>[^<]*\S[^<]*<\/p>[\s\S]*){2}/i },
+    ],
+  },
+  {
+    name: 'الدرس 2: الألوان',
+    steps: [
+      { type: '<style>', why: 'هنا نكتب الألوان. حطه في سطر جديد تحت <title>.', ok: /<style>/i },
+      { type: '</style>', why: 'سكّره في السطر اللي تحته. الباقي كله نكتبه بينهم.', ok: /<style>[\s\S]*<\/style>/i },
+      { type: 'body { background: #0f0906; }', why: 'اكتبه بين الاثنين. body الصفحة كلها، و background لون الخلفية.', ok: rule('body', 'background(?:-color)?') },
+      { type: 'color: #f7ecd9;', why: 'اختفى الكلام لأنه أسود على غامق. color لون الكلام، زده قبل } في سطر body.', ok: rule('body', 'color') },
+      { type: 'h1 { color: #e6bd6a; }', why: 'في سطر جديد تحته. h1 العنوان، وخلّيناه ذهبي.', ok: rule('h1', 'color') },
+      { say: 'تمرين: اكتب لحالك سطر يخلي p لونه أخضر. رقم الأخضر #5fd39a', ok: rule('p', 'color') },
     ],
   },
 ];
