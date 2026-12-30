@@ -88,13 +88,13 @@ function paint() {
   $('pair').hidden = paired; $('board').hidden = !paired;
   $('link').textContent = !paired ? 'غير مربوط' : on ? 'متصل باللعبة' : up ? 'اللعبة لا تجيب' : 'جاري الاتصال…';
   $('link').className = paired && on ? 'ok' : paired ? 'bad' : '';
-  if (!paired) return;
+  if (!paired) return open('');
   $('mine').textContent = grouped(code);
   $('alert').hidden = on;
   $('alert').textContent = up ? 'اللعبة لا تجيب. تأكد أن اللعبة مفتوحة في جوال البث، وأن «التحكم من جوال ثاني» مشغّل في إعداداتها بنفس الكود.' : 'هذا الجوال لم يتصل بخط التحكم بعد. تأكد من الإنترنت.';
-  const lock = () => { for (const b of document.querySelectorAll('#board button:not(#change)')) if (!b.dataset.own) b.disabled = !on; };      // nothing can be pressed that would not arrive
-  $('raceCard').hidden = $('live').hidden = $('pulse').hidden = !state;        // until the game has spoken there is nothing to show
-  for (const e of document.querySelectorAll('.more')) e.hidden = !setup;      // a game of an earlier version does not know these
+  const lock = () => { for (const b of document.querySelectorAll('#board button, #pages button:not(#change)')) if (!b.dataset.own) b.disabled = !on; };      // nothing can be pressed that would not arrive
+  $('raceCard').hidden = $('pulse').hidden = !state;                          // until the game has spoken there is nothing to show
+  for (const e of document.querySelectorAll('.tile, .more')) e.hidden = e.dataset.open !== 'foldLink' && (!state || e.classList.contains('more') && !setup);      // a game of an earlier version does not know the ones marked `more`
   if (!state) return lock();
   const s = state, ids = s.row.map(r => r[0]);
 
@@ -108,7 +108,7 @@ function paint() {
   $('onair').classList.toggle('bad', cut);
 
   const rows = racing() ? s.row : s.row.slice().sort((a, b) => b[2] - a[2]), first = rows.find(r => of(r[0]));
-  part('rowsSay', [first, racing()], () => $('rowsSay').replaceChildren(...(first ? [flag(of(first[0])), el('span', { textContent: of(first[0]).name }), el('b', { textContent: num(racing() ? first[1] : first[2]) })] : [])));      // a closed fold still says who leads
+  part('rowsMark', first, () => $('rowsMark').replaceChildren(...(first ? [flag(of(first[0]))] : [])));      // the square itself says who leads
   part('rows', [s.row, racing()], () => {
     $('rows').classList.toggle('on', racing());
     $('rows').replaceChildren(...rows.map(([id, points, bank], i) => {
@@ -132,10 +132,8 @@ function paint() {
   $('give').disabled = !on || !fine || !of(target);
   $('give').textContent = of(target) ? `ادعم ${of(target).name}` : 'اختر دولة';
   for (const b of $('quick').children) pressed(b, +b.textContent === coins);
-  part('giveSay', target, () => $('giveSay').replaceChildren(...(of(target) ? [flag(of(target)), el('span', { textContent: of(target).name })] : [])));
 
   $('heldCount').textContent = s.held.length ? num(s.held.length + s.more) : '';
-  $('heldNone').hidden = s.held.length > 0;
   if (!s.held.some(h => h[0] === openKey)) openKey = '';
   part('held', [s.held, s.more, openKey, ids], () => {
     $('held').replaceChildren(...s.held.map(([key, name, points]) => {
@@ -152,14 +150,13 @@ function paint() {
     if (!s.held.length) $('held').replaceChildren(el('li', { className: 'none', textContent: 'لا يوجد دعم ينتظر.' }));
   });
 
-  $('keysSay').textContent = [LONG.find(l => l[0] === s.raceSeconds)?.[1], s.autoNext ? 'تلقائي' : ''].filter(Boolean).join(' · ');
-  $('soundSay').textContent = s.sound ? 'شغّال' : 'مطفأ';
+  part('soundMark', s.sound, () => document.querySelector('[data-open=foldSound] use').setAttribute('href', s.sound ? '#i-sound' : '#i-mute'));
   pressed($('sound'), s.sound);
   pressed($('autoNext'), s.autoNext);
   for (const b of $('long').querySelectorAll('button')) pressed(b, +b.value === s.raceSeconds);
   $('viewers').textContent = Number.isFinite(s.viewers) ? num(s.viewers) : '—';
   $('coinsIn').textContent = num(s.coins ?? 0);
-  $('share').textContent = $('moneyNow').textContent = $('moneySay').textContent = dollars((s.coins ?? 0) * money.price / 100 * money.rate / 100);
+  $('share').textContent = $('moneyNow').textContent = dollars((s.coins ?? 0) * money.price / 100 * money.rate / 100);
   $('moneyOf').textContent = `نصيبك التقريبي من ${num(s.coins ?? 0)} عملة`;
   if (setup) paintSetup(setup);
   lock();
@@ -230,12 +227,10 @@ function paintSetup(u) {
   for (const [id, v] of [['launch', u.launch], ['comment', u.comment], ['likesPerPoint', u.likesPerPoint], ['coin', s.coin]]) if (document.activeElement !== $(id) && +$(id).value !== v) $(id).value = v;
 
   // the comments, the newest first
-  $('talkSay').textContent = talk.length ? `${talk.at(-1)[1]}: ${talk.at(-1)[2]}` : 'لا يوجد';
   part('talk', talk.at(-1)?.[0] ?? 0, () => $('talk').replaceChildren(...(talk.length ? talk.toReversed().map(([, name, text]) => el('li', {}, el('bdi', { textContent: name || 'مشاهد' }), el('bdi', { textContent: text }))) : [el('li', { className: 'none', textContent: 'تظهر التعليقات هنا أول ما تصل من البث.' })])));
 
   // songs
   const own = Object.entries(u.own), called = id => (id === 'common' ? COMMON : of(id))?.name ?? id;
-  $('songsSay').textContent = !u.songsOn ? 'مطفأة' : own.length ? `${num(own.length)} من عندك` : 'الأناشيد';
   part('mineSongs', own, () => $('mineSongs').replaceChildren(...own.map(([id, name]) => {
     const change = el('button', { type: 'button', className: 'mute', textContent: 'تعديل' });
     change.dataset.own = 1; change.addEventListener('click', () => { song = id; paint(); $('songBox').scrollIntoView({ block: 'nearest' }); });
@@ -249,7 +244,6 @@ function paintSetup(u) {
 
   // the countries' gifts
   const all = gifts(), giftOf = id => all.find(g => g.id === u.gifts[id]), having = COUNTRIES.filter(c => u.gifts[c.id]);
-  $('giftsSay').textContent = `${num(having.length)} دولة`;
   part('giftList', [u.gifts, all.length], () => $('giftList').replaceChildren(...having.map(c => {
     const g = giftOf(c.id), b = el('button', { type: 'button' }, flag(c), el('span', { textContent: c.name }), g?.ar || g?.name || '', gem(g));
     b.dataset.own = 1; b.addEventListener('click', () => { gifted = c.id; paint(); $('giftBox').scrollIntoView({ block: 'center' }); });
@@ -277,11 +271,10 @@ function paintSetup(u) {
     return b;
   })); $('given').scrollLeft = was; });
   $('hostWho').hidden = !!r;                  // a real gift is what it is: only its country is chosen
-  $('hostCount').closest('.coins').hidden = !!r;
+  $('hostMuch').hidden = !!r;
   for (const b of $('hostMany').children) pressed(b, +b.value === mine.many);
   if (document.activeElement !== $('hostCount') && +$('hostCount').value !== mine.many) $('hostCount').value = mine.many;
   $('hostWorth').textContent = mine.many >= 1 ? `= ${num(mine.many * s.coin)} نقطة` : '';
-  $('hostSay').replaceChildren(el('span', { textContent: line.name }));
   const to = of(target);
   part('hostShow', [line, target], () => $('hostShow').replaceChildren(...(to ? [flag(to)] : []), el('bdi', { textContent: line.name }), el('span', { textContent: `${line.says} ${to ? to.name : '…'}` })));      // as the stream shows it, among the others
   $('hostNote').textContent = r ? 'هذا دعمه الحقيقي: ينتقل بنقاطه من الدولة الغلط إلى الدولة التي تختارها.'
@@ -356,17 +349,20 @@ $('long').querySelector('div').append(...LONG.map(([v, text]) => { const b = el(
 for (const id of ['sound', 'autoNext']) $(id).addEventListener('click', () => press($(id), { do: 'set', what: id, to: !isPressed($(id)) }));
 // any country of the game, found as it is typed: part of a name, Arabic or English
 finder('seek', 'found', aim);
-// The folds: one open at a time, and the phone remembers which. Opening one brings it into view.
-const folds = [...document.querySelectorAll('details.fold')], began = Date.now();
-for (const d of folds) {
-  if (d.id === store.get('fold')) d.open = true;
-  d.addEventListener('toggle', () => {
-    if (!d.open) { if (store.get('fold') === d.id) store.set('fold', ''); return; }
-    for (const other of folds) if (other !== d) other.open = false;
-    store.set('fold', d.id);
-    if (Date.now() - began > 1000) d.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-  });
+// The squares: each opens its own page under the title bar. Back is the arrow there, or the phone's own way back.
+let opened = '';
+function open(id) {
+  if (id === opened) return;
+  const was = opened; opened = id;
+  for (const p of $('pages').children) p.hidden = p.id !== id;
+  document.querySelector('main').inert = !!id; $('back').hidden = !id;
+  $('title').textContent = id ? $(id).getAttribute('aria-label') : 'لوحة التحكم';
+  if (id) $(id).scrollTop = 0; (id ? $('back') : document.querySelector(`[data-open=${was}]`))?.focus({ preventScroll: true });
 }
+for (const b of $('tiles').children) b.addEventListener('click', () => { open(b.dataset.open); history.pushState({ page: opened }, ''); });
+$('back').addEventListener('click', () => { if (history.state?.page) history.back(); setTimeout(open, 60, ''); });
+addEventListener('popstate', e => open(e.state?.page ?? ''));
+if (history.state?.page) history.replaceState(null, '');      // opened again, it begins at the first page
 $('pairForm').addEventListener('submit', e => {
   e.preventDefault();
   const next = tidy($('code').value);

@@ -26,11 +26,11 @@ body{margin:0;background:var(--sand);color:var(--ink);font:700 16px/1.5 Tajawal,
 .wrap{display:grid;place-items:center;height:100%}
 #frame{position:relative;overflow:hidden;container-type:size;height:min(100dvh,177.78vw);aspect-ratio:9/16;max-width:100%;user-select:none;touch-action:manipulation}
 #stage{position:absolute;inset:0;overflow:hidden;container-type:size;background:#8fb8d8}
-/* the room under the game: a film on the left, and on the right fireworks over the stars (under.js) */
+/* the room under the game: fireworks over the stars on the left, a picture until somebody gives, and on the right the host's film (under.js) */
 .split #stage{bottom:29%}
-#under{position:absolute;inset:71% 0 0;display:flex;flex-direction:row-reverse;direction:ltr;background:#2a1260}#under[hidden]{display:none}
+#under{position:absolute;inset:71% 0 0;display:flex;direction:ltr;background:#2a1260}#under[hidden]{display:none}
 #under img,#under video{height:100%;object-fit:cover;display:block;min-width:0}#under img{width:62%}#under video{width:38%;background:#2a1260}
-#under .sky{position:absolute;right:0;top:0;width:62%;opacity:0}#under .sky.on{opacity:1}      /* fireworks: until they play, the picture under them stands */
+#under .sky{position:absolute;left:0;top:0;width:62%;opacity:0;transition:opacity .5s}#under .sky.on{opacity:1}
 #view{position:absolute;inset:0;width:100%;height:100%;display:block}
 #stage>*:not(#view),#gear{position:absolute}
 #veil{inset:0;background:#24121a;opacity:0;pointer-events:none}

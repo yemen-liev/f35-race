@@ -550,7 +550,7 @@ function onRace(kind, d) {
     if (!makeJet || !race.active.includes(d.country)) return;
     const j = jetOf(d.country), gift = d.type === 'gift';
     j.boost = Math.min(3, j.boost + (gift ? .9 : .3) + Math.log10(1 + d.points) * .5);
-    if (gift) { applause(d.country); credit(d); if (BEASTS) breathe(j, 1.3); }
+    if (gift) { applause(d.country); credit(d); cellar?.cheer(); if (BEASTS) breathe(j, 1.3); }
     const coins = gift ? d.points / race.settings.coin : 0;
     if (gift && race.phase === 'race' && race.ranking()[0] === d.country) {      // only the one in front fires: more support for it sends a pair of missiles off, a great deal sends all six
       j.charge = (j.charge || 0) + coins;
@@ -580,6 +580,7 @@ function onRace(kind, d) {
 // Who has just supported whom: up to three lines on the left, under the aircraft. A streak of gifts is one line that stays.
 const credits = [];
 let quiet = false;                                  // a line of its own is about to say it
+let cellar = null;                                  // the room under the game: its fireworks go off for a gift
 if (!$('feed')) $('stage').append(el('div', { id: 'feed' }));        // the page of an earlier version may still be on the phone for one visit
 function credit(d, says = 'دعم') {              // `says`: the host's words, for one the second phone sends by name (giftLine in rules.js); it looks like any other
   if (!d.name || quiet || race.phase === 'podium') return;
@@ -1548,7 +1549,7 @@ if (!CALM) (async () => {                              // the route comes alive 
   box.prepend(rail, long, end); box.classList.add('alive');
 })().catch(() => {});
 if ($('under')) {                                    // the page of an earlier version may still be on the phone for one visit
-  const under = below($('frame'), asset), note = t => { $('underNote').textContent = t; };
+  const under = cellar = below($('frame'), asset), note = t => { $('underNote').textContent = t; };
   $('split').checked = store.get('split', false); under.turn($('split').checked);
   $('split').addEventListener('change', () => { store.set('split', $('split').checked); under.turn($('split').checked); });
   $('underFilm').addEventListener('change', async () => {
