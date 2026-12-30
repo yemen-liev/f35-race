@@ -5,7 +5,7 @@ import { streaks, resume } from './events.js';
 import { Trails, Arms, Drones, Fireworks, Rings, Sparks, burning, flames, follow, glowing } from './show.js';
 import { Songs } from './songs.js';
 import { keepAll } from './store.js';
-import { LAST, LAUNCH, PODIUM, SALUTE, need, step, levelOf, ahead, strung, apart, COUNTRIES as ALL, DEFAULTS, MAX, Race, GIFTS, sameGift, giftLine, findCountry, bare, lineup, normalize } from './rules.js';
+import { LAST, LAUNCH, PODIUM, SALUTE, need, step, levelOf, ahead, strung, apart, COUNTRIES as ALL, DEFAULTS, MAX, Race, GIFTS, sameGift, said, SENTENCE, findCountry, bare, lineup, normalize } from './rules.js';
 import { room as below } from './under.js';
 import { Reach } from './reach.js';
 
@@ -579,17 +579,19 @@ function onRace(kind, d) {
   else if (kind === 'phase') { phase(d.phase); if (aired) keep(); }
 }
 
+const mic = () => { const m = el('i', { className: 'mic' }); m.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.500a3.700 3.700 0 0 0-3.700 3.700v5.400a3.700 3.700 0 0 0 7.400 0V6.200A3.700 3.700 0 0 0 12 2.500z"/><path d="M5.300 11.500a6.700 6.700 0 0 0 13.400 0M12 18.200v3.300M8.500 21.500h7"/></svg>'; return m; };
 // Who has just supported whom: up to three lines on the left, under the aircraft. A streak of gifts is one line that stays.
 const credits = [];
 let quiet = false;                                  // a line of its own is about to say it
 let cellar = null;                                  // the room under the game (under.js)
 if (!$('feed')) $('stage').append(el('div', { id: 'feed' }));        // the page of an earlier version may still be on the phone for one visit
-function credit(d, says = 'دعم') {              // `says`: the host's words, for one the second phone sends by name (giftLine in rules.js); it looks like any other
-  if (!d.name || quiet || race.phase === 'podium') return;
-  const key = d.country + ' ' + (d.user ?? d.name) + (says === 'دعم' ? '' : ' ' + says); let c = credits.find(x => x.key === key);
+function credit(d) {                               // `d.words`: the host's own sentence instead, from the second phone, behind a microphone
+  if (!(d.name || d.words) || quiet || race.phase === 'podium') return;
+  const key = d.country + ' ' + (d.words ?? d.user ?? d.name); let c = credits.find(x => x.key === key);
   if (!c) {
-    c = { key, p: el('p', { className: says === 'دعم' ? '' : 'said' }, flag(d.country), el('bdi', { textContent: d.name }), el('span', { textContent: says + ' ' + COUNTRIES[d.country].name })) };
-    credits.push(c); $('feed').append(c.p); while (credits.length > (cellar?.on ? 1 : 3)) drop(credits[0]);      // over the frame there is room for one line
+    c = { key, p: d.words ? el('p', { className: 'said' }, flag(d.country), mic(), el('span', { dir: 'auto', textContent: d.words })) : el('p', {}, flag(d.country), el('bdi', { textContent: d.name }), el('span', { textContent: 'دعم ' + COUNTRIES[d.country].name })) };
+    credits.push(c); $('feed').append(c.p); if (d.words) { const t = c.p.lastChild, k = t.clientWidth / t.scrollWidth; if (k < 1) t.style.fontSize = Math.max(.72, k * .98) + 'em'; }     // a long one is written a little smaller
+     while (credits.length > (cellar?.on ? 1 : 3)) drop(credits[0]);      // over the frame there is room for one line
   }
   clearTimeout(c.timer); c.timer = setTimeout(drop, 5000, c);
 }
@@ -1982,11 +1984,12 @@ function handDo(m) {
     const coins = Math.round(+m.coins);
     if (c < 0 || !(coins >= 1 && coins <= 1e6)) return 'الدولة أو العدد غير صحيح';
     if (!connected && !aired) rehearse();          // off the air it is a rehearsal like any other: what it wins is taken back when a stream begins
-    const points = Math.round(coins * settings.coin), mine = m.as === 'name', name = clean(m.name, 24), whose = giftLine(name, clean(m.text, 24), coins, givers.get(giver(name)) ?? 0);
+    const points = Math.round(coins * settings.coin), mine = m.as === 'name', words = clean(m.text, SENTENCE) || 'دعم ' + COUNTRIES[c].name, whose = mine ? giver(said(words)) : '';
+    if (whose && !((givers.get(whose) ?? 0) >= coins)) return `${said(words)} ما دعم بهذا العدد في هذا البث. غيّر الجملة`;
     if (mine && race.phase === 'podium') return 'انتظر حتى ينتهي عرض الفائز';      // nothing is written over it
     where = []; race.add(c, points, { type: 'gift' }); const to = where.at(-1); where = null;      // with no name: the boards and the winner's supporters are for viewers, the host's words are in the line below
-    if (mine) { credit({ country: c, name: whose.name }, whose.says); if (whose.real) givers.set(giver(name), givers.get(giver(name)) - coins); }
-    log.unshift({ ev: { gift: 'دعم يدوي', name: mine ? whose.name : 'جوال التحكم', coins }, to, points }); log.length = Math.min(log.length, 40);
+    if (mine) { credit({ country: c, words }); if (whose) givers.set(whose, givers.get(whose) - coins); }
+    log.unshift({ ev: { gift: 'دعم يدوي', name: mine ? words : 'جوال التحكم', coins }, to, points }); log.length = Math.min(log.length, 40);
   } else if (m.do === 'assign') {                  // a viewer whose gifts wait for a country is given one
     if (c < 0) return 'الدولة غير معروفة';
     where = []; const held = race.assign(String(m.key), c), to = where.filter(d => d.type === 'gift').at(-1); where = null;

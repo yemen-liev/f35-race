@@ -157,14 +157,15 @@ export function findCountry(text, list) {
 export const bare = (text, country) => { const said = read(text); return said.length > 0 && said.every(c => c === country); };
 
 /**
- * The two lines of a gift the host sends by name: the name, and the host's own words under it. `paid`: the coins somebody of that name really gave in
- * this stream and has not had turned round yet. For a gift that was really paid the words stand as written; any other must not pass for one, so where
- * the words do not say it is a correction, or the host's, the game says it is the host's.
+ * The host sends support with a sentence of their own, shown just as it was typed, behind a small microphone that says who is speaking. `said()` finds the one
+ * thing it may not say: that somebody gave who did not. It returns whoever is said to have given («سعد» in «سعد دعم قطر»), or '' where nobody is.
  */
-export function giftLine(name, text, coins, paid = 0) {
-  const real = !!name && paid >= coins, honest = /مذيع|عكس|تصحيح|صحح|تحويل|حول|نقل|رجع|رجوع|ارجاع|ترجيع|استرجاع|تعديل|بالغلط/.test(normalize(text));
-  return { name: name || 'المذيع', says: real ? text || 'دعم' : honest && name ? text : !name ? (honest || !text ? 'دعم' : text) : text ? 'المذيع · ' + text : 'المذيع', real };
+const GAVE = /^و?[يت]?(دعم|كبس)(ت|وا|ون|نا)?$|^و?(ارسل|يرسل|ترسل|اهدي|يهدي|تهدي|اهدت|تبرع|يتبرع|حول|يحول)(ت|وا)?$/, NOBODY = /^(ال)?(مذيع|بث|لعبه)$|^(انا|احنا|نحن|من|اللي|الي|الذي|كل|كلنا|الجميع|تصحيح|تحويل|نقل|عكس|ارجاع|ترجيع|رجوع|تعديل|هذا|هذه|هديه|شكرا|يلا|خلونا|حمله|وصل|جاء|جا|اكبر|اقوي|اجمل|مع|و|يا|لازم)$/;
+export function said(text) {
+  const words = String(text).trim().split(/\s+/), bare = words.map(w => normalize(w).replace(/[^\p{L}\p{N}]/gu, '')), at = bare.findIndex((w, i) => i && GAVE.test(w));
+  return at < 0 || NOBODY.test(bare[at - 1]) ? '' : words.slice(0, at).join(' ');
 }
+export const SENTENCE = 36;                        // letters of it that fit on its line
 export class Race {
   /** `starters`: the countries (as indexes in `list`) on the course when a race begins. */
   constructor(list, settings = {}, notify = () => {}, starters = list.map((_, i) => i).slice(0, MAX)) {

@@ -156,7 +156,7 @@ input[type=range]::-webkit-slider-runnable-track{height:8px;border-radius:9px;ba
 input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;margin-top:-10px;border-radius:50%;background:linear-gradient(180deg,#fff,var(--gold-hi));box-shadow:0 2px 8px #000a}
 
 /* the host's own gift */
-#hostWho{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}#hostWho label{margin:0}
+#hostWho label{margin:0}
 .file{position:absolute;inset:0;opacity:0;min-height:0;padding:0;cursor:pointer;font-size:0}
 .gem{width:44px;height:44px;object-fit:contain;display:grid;place-items:center;font:normal 32px/1 "Apple Color Emoji","Noto Color Emoji",sans-serif}
 #hostMuch{margin-top:12px}#hostMuch label{display:block;margin:0 0 4px}#hostWorth{color:var(--gold-hi)}#hostMuch>div{display:grid;grid-template-columns:minmax(74px,1fr) auto;gap:6px}
@@ -171,7 +171,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;heigh
 #given bdi{max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 #given small{display:flex;align-items:center;gap:4px;font-size:12.5px;color:var(--muted)}#given small .gem{width:20px;height:20px;font-size:16px}#given small>img:last-child{width:20px;border-radius:2px}
 #hostShow{display:flex;align-items:center;gap:8px;min-height:46px;padding:4px 14px;margin:0 0 10px;border-radius:16px;background:linear-gradient(165deg,#5b7fa8,#b98f63);color:#fff;text-shadow:0 1px 2px #1a0c04,0 0 8px #1a0c04;white-space:nowrap}
-#hostShow img{width:28px;border-radius:3px;flex:none}#hostShow bdi{color:#ffd977;overflow:hidden;text-overflow:ellipsis}#hostShow span{overflow:hidden;text-overflow:ellipsis;min-width:0}
+#hostShow img{width:28px;border-radius:3px;flex:none}#hostShow bdi{color:#ffd977;overflow:hidden;text-overflow:ellipsis}#hostNote.warn{color:#ff8c9d}#hostShow .mic{width:20px;height:20px;flex:none}#hostShow .mic svg{display:block;width:100%;height:100%;fill:none;stroke:#fff;stroke-width:2.200;stroke-linecap:round}#hostShow .mic path:first-child{fill:#fff}#hostShow span{overflow:hidden;text-overflow:ellipsis;min-width:0}
 .small{font-size:13.5px;line-height:1.7;color:var(--muted);margin-top:10px}
 
 /* the comments */
@@ -278,8 +278,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;heigh
 <section class="page" id="foldHost" aria-label="إرسال هدية" hidden><div>
   <div id="lately" hidden><p>آخر الداعمين. اضغط على واحد يعبّي لك كل شي</p><div id="given"></div></div>
   <div id="hostWho">
-    <label for="hostName">الاسم<input id="hostName" type="text" maxlength="24" autocomplete="off" placeholder="المذيع"></label>
-    <label for="hostText">النص بعد الاسم<input id="hostText" type="text" maxlength="24" autocomplete="off" placeholder="المذيع، عكس، أو أي نص"></label>
+    <label for="hostText">جملتك<input id="hostText" type="text" maxlength="36" autocomplete="off" placeholder="تطلع على البث مثل ما تكتبها"></label>
   </div>
   <div id="hostMuch"><label for="hostCount">عدد العملات <span id="hostWorth"></span></label><div><input id="hostCount" type="number" inputmode="numeric" min="1" max="100000" value="1"><div class="quick" id="hostMany"></div></div></div>
   <p class="cap">الدولة</p>
