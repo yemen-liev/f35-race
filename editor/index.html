@@ -84,12 +84,12 @@ dialog .act.main{background:var(--gold);color:#2a1708}
   <button class="act" id="shut" type="button">رجوع</button>
 </dialog>
 <script type="module">
-import { LESSONS } from './lessons.js?v=2';
+import { LESSONS } from './lessons.js?v=3';
 import { painted, wrong, straight } from './code.js?v=2';
 const $ = id => document.getElementById(id), text = $('text'), app = $('app'), HUB = 'https://github.com/yemen-liev/f35-race/', FILE = 'my/index.html';
 const keep = { get: k => { try { return localStorage.getItem('f35race.editor.' + k); } catch { return null; } }, set: (k, v) => { try { v === null ? localStorage.removeItem('f35race.editor.' + k) : localStorage.setItem('f35race.editor.' + k, v); } catch { /* a private window: nothing is kept */ } } };
 text.value = keep.get('text') ?? '';
-const iso = s => s.replace(/<\/?\w+>|-->|[<>{}]/g, '\u2066$&\u2069');      // a bracket among Arabic words would be drawn turned round
+const iso = s => s.replace(/<\/?\w+>?|-->|[<>{}]/g, '\u2066$&\u2069');      // a bracket among Arabic words would be drawn turned round
 
 /* ---------- what is typed ---------- */
 let past = [], last = { v: text.value, at: text.value.length }, when = 0, soon, later, fault = null;
@@ -131,12 +131,15 @@ function lesson() {
 /* ---------- the page it makes ---------- */
 // In a frame of its own that cannot reach what the game keeps on this phone. A page that never comes to an end would hang this one too, and again
 // each time it is opened: the mark set before it runs and taken off after tells of it.
+let spot = 0;                                  // how far down it was scrolled: a page made anew on every letter stays where it was
+addEventListener('message', e => { if (e.source === $('view').querySelector('iframe:last-of-type')?.contentWindow && e.data?.spot >= 0) spot = Math.round(e.data.spot); });
+const stay = () => `<script>document.currentScript.remove();scrollTo(0,${spot});addEventListener('scroll',()=>parent.postMessage({spot:scrollY},'*'))<\/script>`;
 function show(asked) {
   if (keep.get('busy') && asked !== true) { $('run').hidden = false; return; }
   $('run').hidden = true; keep.set('busy', '1');
   const f = document.createElement('iframe'); f.title = 'النتيجة'; f.setAttribute('sandbox', 'allow-scripts allow-modals allow-forms');
   f.addEventListener('load', () => { keep.set('busy', null); for (const o of $('view').querySelectorAll('iframe')) if (o !== f && o.compareDocumentPosition(f) & Node.DOCUMENT_POSITION_FOLLOWING) o.remove(); }, { once: true });
-  f.srcdoc = text.value || '<!DOCTYPE html>'; $('view').insertBefore(f, $('run'));
+  f.srcdoc = (text.value || '<!DOCTYPE html>') + stay(); $('view').insertBefore(f, $('run'));
 }
 $('run').addEventListener('click', () => show(true));
 $('big').addEventListener('click', () => { $('big').textContent = app.classList.toggle('big') ? 'رجّعها' : 'كبّرها'; });

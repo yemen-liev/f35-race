@@ -1,7 +1,7 @@
 // The lessons, one after the other. A step is a line to type, what it does, and how it is known to be there.
 // `ok` may find what is written with other words or spaces: what matters is the tag, not the sentence in it.
-// A rule of the style is there when its colour is written to the end, up to its ; or its }.
-const rule = (tag, what) => new RegExp(`<style>(?:[\\s\\S]*[\\s}])?${tag}\\s*\\{(?:[^}]*[\\s;])?${what}\\s*:\\s*(?:#[\\da-f]{3,8}|[a-z]{3,})\\s*[;}][\\s\\S]*</style>`, 'i');
+// A rule of the style is there when its value (a colour, unless told otherwise) is written to the end, up to its ; or its }.
+const rule = (tag, what, value = '#[\\da-f]{3,8}|[a-z]{3,}') => new RegExp(`<style>(?:[\\s\\S]*[\\s}])?${tag}\\s*\\{(?:[^}]*[\\s;])?${what}\\s*:\\s*(?:${value})\\s*[;}][\\s\\S]*</style>`, 'i');
 export const LESSONS = [
   {
     name: 'الدرس 1: أول صفحة',
@@ -26,6 +26,19 @@ export const LESSONS = [
       { type: 'color: #f7ecd9;', why: 'اختفى الكلام لأنه أسود على غامق. color لون الكلام، زده قبل } في سطر body.', ok: rule('body', 'color') },
       { type: 'h1 { color: #e6bd6a; }', why: 'في سطر جديد تحته. h1 العنوان، وخلّيناه ذهبي.', ok: rule('h1', 'color') },
       { say: 'تمرين: اكتب لحالك سطر يخلي p لونه أخضر. رقم الأخضر #5fd39a', ok: rule('p', 'color') },
+    ],
+  },
+  {
+    name: 'الدرس 3: الزر',
+    steps: [
+      { type: '<button>ابدأ السباق</button>', why: 'اكتبه في سطر جديد تحت آخر <p>. الكلام اللي بينهم يطلع على الزر.', ok: /<button\b[^>]*>[^<]*\S[^<]*<\/button>/i },
+      { type: 'button { background: #e6bd6a; }', why: 'ارجع فوق، في سطر جديد قبل </style>. لوّنّا الزر ذهبي.', ok: rule('button', 'background(?:-color)?') },
+      { type: 'font-size: 20px;', why: 'زده قبل } في سطر button. حجم الكلام اللي على الزر.', ok: rule('button', 'font-size', '\\d+px') },
+      { type: 'padding: 14px 24px;', why: 'زده بعده. يكبّر الزر حول الكلام: 14 فوق وتحت، و 24 يمين ويسار.', ok: rule('button', 'padding', '\\d+px(?:\\s+\\d+px)*') },
+      { type: 'border: 0;', why: 'زده بعده. يشيل الخط اللي حول الزر.', ok: rule('button', 'border', '0|none') },
+      { type: 'border-radius: 14px;', why: 'زده بعده. يدوّر الزوايا، وكل ما كبر الرقم دارت أكثر.', ok: rule('button', 'border-radius', '\\d+px') },
+      { type: `onclick="this.textContent = 'GO'"`, why: 'زده داخل <button بعد مسافة وقبل >. معناه: لما ينضغط، غيّر كلامه. اضغط الزر وجرّب.', ok: /<button\b[^>]*\sonclick="\s*this\.textContent\s*=\s*'[^'"]*[^'"\s][^'"]*'\s*;?\s*"[^>]*>/ },
+      { say: 'تمرين: غيّر لون الكلام اللي على الزر. زد color ورقم لون من عندك، قبل } في سطر button.', ok: rule('button', 'color') },
     ],
   },
 ];
