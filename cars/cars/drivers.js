@@ -3,7 +3,7 @@
 import { Race, normalize, levelOf, MAX } from '../rules.js';
 
 export const CARS = {                                // who made each model is told in models/README.md and in the settings
-  lc710: 'لاندكروزر', gclass2: 'جي كلاس', defender0: 'ديفندر', wrangler0: 'رانجلر', pajero1: 'باجيرو', sclass0: 'إس كلاس', eclass0: 'إي كلاس', bmwm1: 'بي إم M3', rollsroyce0: 'رولز رويس',
+  lc710: 'لاندكروزر', gclass3: 'جي كلاس', defender0: 'ديفندر', wrangler0: 'رانجلر', pajero1: 'باجيرو', sclass0: 'إس كلاس', eclass0: 'إي كلاس', bmwm1: 'بي إم M3', rollsroyce0: 'رولز رويس',
   p9110: 'بورش 911', ferrari2: 'فيراري', camaro3: 'كمارو', corvette0: 'كورفيت', gtr3: 'جي تي آر', accord0: 'أكورد', tucson1: 'توسان',
 };
 const IDS = Object.keys(CARS);
@@ -20,14 +20,14 @@ export const PAINTS = {
 };
 // what each is mostly seen in, the likeliest first: the next one is taken when the same car is there in that colour already
 const SOLD = {
-  lc710: 'sand white silver red navy', gclass2: 'black white grey olive navy', rr0: 'white black grey navy', defender0: 'green white grey sand black', wrangler0: 'red yellow black white orange', pajero1: 'white silver green sand', sclass0: 'black silver white navy', eclass0: 'silver black white grey',
+  lc710: 'sand white silver red navy', gclass3: 'black white grey olive navy', rr0: 'white black grey navy', defender0: 'green white grey sand black', wrangler0: 'red yellow black white orange', pajero1: 'white silver green sand', sclass0: 'black silver white navy', eclass0: 'silver black white grey',
   bmwm1: 'blue white grey black yellow', rollsroyce0: 'black white wine navy', p9110: 'yellow red silver black blue', ferrari2: 'red yellow black white', camaro3: 'yellow black red orange white', corvette0: 'red blue white black yellow', gtr3: 'silver blue white orange black', accord0: 'white silver grey black', tucson1: 'blue white silver red',
 };
 
 /* ---------- the names people write. `*`: a make alone, which gives way to a model named beside it ---------- */
 const NAMES = {
   lc710: 'شاص|شاصي|شاص تويوتا|جيب شاص|شاص ونيت|لاند كروزر|لاندكروزر|لاند كروز|لاندكروز|لانكروزر|لندكروزر|لند كروزر|لاند كروسر|لاندكروسر|جيب لاندكروزر|جيب|جيب ربع|جيب صالون|برادو|هايلكس|هايلوكس|هيلوكس|هايلكس غمارتين|غمارتين|غمارة|ونيت|وانيت|ددسن|فورتشنر|اف جي|في اكس ار|جي اكس ار|لاندكروزر 71|لكزس جيب|تاهو|سوبربان|يوكن|جمس|سييرا|سلفرادو|اف 150|رابتور|land cruiser|landcruiser|lc|lc70|lc71|lc79|lc300|shas|prado|hilux|fortuner|fj|vxr|gxr|lx|lx570|lx600|tahoe|suburban|yukon|gmc|silverado|raptor|f150|*تويوتا|*toyota',
-  gclass2: 'جي كلاس|جيكلاس|جي كلاسك|جي كلس|جي كلاص|جيب مرسيدس|مرسيدس جي كلاس|جي 63|جي63|جي 500|جي واجن|جي واغن|g class|gclass|g wagon|gwagon|g wagen|g63|g 63|g500|g 500|amg g63',
+  gclass3: 'جي كلاس|جيكلاس|جي كلاسك|جي كلس|جي كلاص|جيب مرسيدس|مرسيدس جي كلاس|جي 63|جي63|جي 500|جي واجن|جي واغن|g class|gclass|g wagon|gwagon|g wagen|g63|g 63|g500|g 500|amg g63',
   rr0: 'رنج|رنج روفر|رنجروفر|رينج|رينج روفر|رينجروفر|رنج سبورت|رنج روفر سبورت|فوج|رنج فوج|رنج فوق|رينج فوج|فيلار|ايفوك|روفر|range|range rover|rangerover|vogue|velar|evoque',
   defender0: 'ديفندر|دفندر|ديفيندر|دفيندر|لاند روفر|لاندروفر|لاند روفر ديفندر|لاندروفر ديفندر|ديسكفري|defender|land rover|landrover',
   wrangler0: 'رانجلر|رانقلر|رنجلر|رنقلر|رانغلر|رانجلير|جيب رانجلر|جيب رانقلر|روبيكون|جلاديتور|قلاديتور|برونكو|wrangler|rubicon|gladiator|jeep|bronco',

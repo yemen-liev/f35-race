@@ -3,7 +3,7 @@ import * as THREE from '../assets/three.module.min.js';
 import { burning } from '../show.js';
 import { shape, spare, lacquer, whirled } from './car.js';
 import { light as daylight, under, glow, flame as burner, flameOf, spit, bursts, tend } from './lights.js';
-import { direct, push, turnOf, greet } from './direct.js';
+import { direct, push, soft, turnOf, greet } from './direct.js';
 import { Smoke, Marks } from './smoke.js';
 import { K, still, moved } from './motion.js';
 import { land } from './land.js';
@@ -65,10 +65,10 @@ async function hatch(scene, texture, load, asset, sparks) {
     });
   }
   const tick = (dt, run, px) => { daylight(scene); smoke.tick(dt, run, px); marks.tick(run); for (const [root, t] of tags) { t.tag.tick(root, t.tail, t.seen, dt); t.seen = false; } };
-  /** The second and the third drive up beside the camera, throw the car to one side and the other before their flag, and are gone ahead. */
+  /** The second and the third come past the camera in the next lane, pull over in front of it, throw the car to one side and the other before their flag, and are gone ahead. */
   function light(r, t, off, home) {
-    const come = off ? 0 : Math.max(0, 1 - t / 1.6) ** 2, u = off ? t : Math.max(0, t - 3.25), [x, z, yaw] = greet(off ? 99 : t - .85);
-    r.position.set(x - 1.6, 0, 66 * come + z - 9 - 62 * u * u).add(home); r.quaternion.fromArray(turnOf(yaw));
+    const come = off ? 0 : Math.max(0, 1 - t / 1.6) ** 2, u = off ? t : Math.max(0, t - 3.25), k = off ? 1 : Math.max(0, Math.min(1, (t - .3) / 1.25)), over = 5.5 * (1 - soft(k)), [x, z, yaw] = greet(off ? 99 : t - .95);
+    r.position.set(x + .7 + over, 0, 66 * come + z - 12 - 62 * u * u).add(home); r.quaternion.fromArray(turnOf(yaw + (k > 0 && k < 1 ? 5.5 * 30 * k * k * (1 - k) ** 2 / 1.25 / 150 : 0)));      // its nose points where it goes
   }
   const clear = () => { smoke.age.fill(99); marks.ink.array.fill(0); marks.ink.clearUpdateRanges(); marks.ink.needsUpdate = true; };
   return { make, suit, sign, clear, flame, wear, tip, drive, light, tick, shade: (m = new THREE.Group()) => m };

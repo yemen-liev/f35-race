@@ -128,7 +128,7 @@ export function lacquer(car, flag, photo = null, disc = null) {
     s.fragmentShader = `#ifdef PHOTO
       uniform sampler2D photo; uniform float pane,stray; uniform vec3 bare,plate; varying vec2 vPhoto;
       #endif
-      uniform sampler2D flag; uniform vec3 laid,eyes[2]; uniform vec4 pipe; uniform float lamps,worn,nose,burn; uniform vec4 tail; varying vec4 vTint,vFinish; varying vec3 vPlace,vWorld,vRay; varying float vKind; varying vec3 vLamp;
+      uniform sampler2D flag; uniform vec3 laid,eyes[2]; uniform vec4 pipe; uniform vec2 nose; uniform float lamps,worn,burn; uniform vec4 tail; varying vec4 vTint,vFinish; varying vec3 vPlace,vWorld,vRay; varying float vKind; varying vec3 vLamp;
       #ifdef DISC
       varying vec3 vAxle,vAcross; varying float vGhost;
       #endif
@@ -139,7 +139,7 @@ export function lacquer(car, flag, photo = null, disc = null) {
         { float m=max(own.r,max(own.g,own.b)), l=min(own.r,min(own.g,own.b)), k=own.r+own.g+own.b-m-l; k=(m-k)/max(m,.02); own*=1.-k*k*(.44+.5*own.g)*smoothstep(.12,.8,m); }      // no lacquer is as shrill as the colours of a screen
         if(kind==1){ coat=1.; c=mix(c,own,worn); paint_=true; dye=c; }
         #ifdef PHOTO
-        else if(kind==4){ vec4 q=texture2D(photo,vPhoto); c=q.rgb; if(vPlace.z<nose){ float x=abs(vPlace.x), b=step(x,bare.x)*step(bare.y,vPlace.y)*step(vPlace.y,bare.z), n=step(x,plate.x)*step(plate.y,vPlace.y)*step(vPlace.y,plate.z); c=mix(mix(c,c*.09,b*q.a),vec3(.62,.62,.60),n); q.a*=(1.-b)*(1.-n)*smoothstep(1.55,1.9,length(vec2(abs(vPlace.x),vPlace.y)-eyes[0].xy)/eyes[0].z); } if(stray>.5){ q.a=smoothstep(.0,.4,q.a); vec2 e=abs(vec2(abs(vPlace.x)-tail.x,vPlace.y-tail.y))/tail.zw; q.a=max(q.a,smoothstep(1.5,2.1,q.r/max(.012,max(q.g,q.b)))*smoothstep(.02,.05,q.r)*(1.-step(max(e.x,e.y),1.06)*step(1.6,vPlace.z))); } float l=max(q.r,max(q.g,q.b)), g=step(pane,vPlace.y)*smoothstep(.13,.07,l)*step(q.a,.5)*(cabHi.y>1.5?step(vPlace.z,cabHi.z+.03):1.); c=mix(c,own*l*2.,q.a*worn); coat=max(q.a,g); pane_=g>.5; paint_=q.a>.5; dye=c*q.a; if(paint_) rough_=.34; }
+        else if(kind==4){ vec4 q=texture2D(photo,vPhoto); c=q.rgb; if(vPlace.z<nose.x){ float x=abs(vPlace.x), b=step(x,bare.x)*step(bare.y,vPlace.y)*step(vPlace.y,bare.z), n=step(x,plate.x)*step(plate.y,vPlace.y)*step(vPlace.y,plate.z); c=mix(mix(c,c*.09,b*q.a),vec3(.62,.62,.60),n); q.a*=(1.-b)*(1.-n)*smoothstep(1.55,1.9,length(vec2(abs(vPlace.x),vPlace.y)-eyes[0].xy)/eyes[0].z); } if(stray>.5){ q.a=smoothstep(.0,.4,q.a); vec2 e=abs(vec2(abs(vPlace.x)-tail.x,vPlace.y-tail.y))/tail.zw; q.a=max(q.a,smoothstep(1.5,2.1,q.r/max(.012,max(q.g,q.b)))*smoothstep(.02,.05,q.r)*(1.-step(max(e.x,e.y),1.06)*step(1.6,vPlace.z))); } float l=max(q.r,max(q.g,q.b)), g=step(pane,vPlace.y)*smoothstep(.13,.07,l)*step(q.a,.5)*(cabHi.y>1.5?step(vPlace.z,cabHi.z+.03):1.); c=mix(c,own*l*2.,q.a*worn); coat=max(q.a,g); pane_=g>.5; paint_=q.a>.5; dye=c*q.a; if(paint_) rough_=.34; }
         #endif
         else if(kind==2){ coat=1.; pane_=true; } else if(kind==3){ coat=.9; c*=1.-.62*smoothstep(.45,1.05,max(abs(vLamp.x),abs(vLamp.y))); } else if(kind==5){ coat=1.; c*=.42; metal_=.9; rough_=.24; }
         if(vFinish.w>.5&&(kind==3||kind==5)){ float r=length(vLamp.xy), e=fwidth(r); vec2 g=abs(fract(vLamp.xy*7.)-.5); coat=1.; metal_=0.; rough_=.3; c*=(kind==5?.5:.30)*(.62+.38*smoothstep(.5,.12,max(g.x,g.y))*smoothstep(.3,.05,e*3.))*mix(1.,.30,smoothstep(.30,.84,r)); float rim=smoothstep(.84-e,.84+e,r); c=mix(c,vec3(.022),rim); coat*=1.-.8*rim; }      // a round lamp: pressed glass over a bowl, dark towards its edge, in a rubber ring      // clear glass, a mirror bowl behind it
@@ -170,7 +170,7 @@ export function lacquer(car, flag, photo = null, disc = null) {
           float red=(kind==0||kind==4)&&!paint_?smoothstep(1.8,3.5,c.r/max(.012,max(c.g,c.b)))*smoothstep(.04,.14,c.r)*step(1.5,vPlace.z)*step(.5,vPlace.y):0.; totalEmissiveRadiance+=vec3(1.,.03,.018)*red*lamps*(.05+.7*c.r*c.r); diffuseColor.rgb*=1.-.6*red;
           if(burn>0.){ vec3 g=vec3((pipe.w>.5?abs(vPlace.x):vPlace.x)-pipe.x,vPlace.y-pipe.y,vPlace.z-pipe.z-.12); totalEmissiveRadiance+=(diffuseColor.rgb*(.9-.65*metal_)+.012)*vec3(1.,.62,.42)*burn*2.2*exp(-dot(g,g)*7.); } }
         // a white lamp: its lens is the only thing that dazzles, the bowl round it only takes light from it
-        else if(vPlace.z<nose&&!paint_){ float on=mix(.10,1.,night); vec2 at=vec2(abs(vPlace.x),vPlace.y)-vec2(sign(vPlace.x)*way.x,way.y)/max(.3,abs(way.z))*.022;
+        else if(vPlace.z<nose.x&&vPlace.z>nose.y&&!paint_){ float on=mix(.10,1.,night); vec2 at=vec2(abs(vPlace.x),vPlace.y)-vec2(sign(vPlace.x)*way.x,way.y)/max(.3,abs(way.z))*.022;
           for(int i=0;i<2;i++) if(eyes[i].z>0.){ float l=length(at-eyes[i].xy)/eyes[i].z; totalEmissiveRadiance+=vec3(1.,.965,.90)*on*(2.6*smoothstep(.95,.35,l)+.55*smoothstep(.12,.0,abs(l-1.25))+(kind==5?.30:.10)*exp(-l*l*.22))*(i==0?1.:.55); }
           if(kind==5) totalEmissiveRadiance+=vec3(.12,.118,.11)*night; }
         #endif`)

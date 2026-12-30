@@ -36,7 +36,7 @@ export function moved(b, root, head, dt, run, at) {
   if (dt <= 0) return b;
   const c = build(head), size = root.scale.x || 1, k = 1 / dt / K / size, p = root.position, base = c.a + c.b; turn.setFromQuaternion(root.quaternion, 'YXZ'); const yaw = turn.y;
   // how it went over the road since the last picture, along and across itself; a jump of the game is no movement
-  const w = b.was ??= { x: p.x, z: p.z, yaw, u: 0, v: 0, spin: 0, vx: 0, vz: null, ax: 0, az: 0, dr: 0, dp: 0, mix: 0, odd: 0 };
+  const w = b.was ??= { x: p.x, z: p.z, yaw, u: 0, v: 0, spin: 0, vx: 0, vz: null, ax: 0, az: 0, dr: 0, dp: 0, mix: 0, odd: 0, own: Math.random() * 6.3, time: 0, sway: 0, nod: 0 };
   let vx = (p.x - w.x) * k, vz = (p.z - w.z - run) * k, spin = Math.atan2(Math.sin(yaw - w.yaw), Math.cos(yaw - w.yaw)) / dt; const jump = w.vz === null || Math.hypot(vx - w.vx, vz - w.vz) > 25 || Math.abs(spin) > 6; if (jump && ++w.odd > 2 || w.vz === null) { w.vx = vx; w.vz = vz; w.spin = 0; w.ax = w.az = 0; w.odd = 0; } else if (!jump) w.odd = 0; w.x = p.x; w.z = p.z; w.yaw = yaw;
   if (jump) { vx = w.vx; vz = w.vz; spin = w.spin; }
   // what the body feels: the push of the road, evened over a tenth of a second
@@ -57,10 +57,14 @@ export function moved(b, root, head, dt, run, at) {
     b.slide[0] = fl * f + g('fl') * m; b.slide[1] = fl * f + g('fr') * m; b.slide[2] = rr * f + g('rl') * m; b.slide[3] = rr * f + g('rr') * m;
   } else { b.slide[0] = b.slide[1] = fl; b.slide[2] = b.slide[3] = rr; }
   // hands and springs take their time; the drive has that in it already
+  b.roll -= w.sway; b.pitch -= w.nod;
   const hands = 1 - (1 - m) * Math.exp(-dt / .09), own = (now, rate, to, soft) => { const a = (to - now) * 95 - rate * 11; return a * (1 - m); };
   b.steer += (steer - b.steer) * hands;
   for (let n = 2, h = dt / 2; n--;) { w.dr += own(b.roll, w.dr, roll) * h; w.dp += own(b.pitch, w.dp, pitch) * h; b.roll += w.dr * h; b.pitch += w.dp * h; }
   if (m > 0) { const q = 1 - (1 - m) ** 2, r0 = b.roll, p0 = b.pitch; b.roll += (roll - b.roll) * q; b.pitch += (pitch - b.pitch) * q; w.dr *= 1 - q; w.dp *= 1 - q; }
+  // no road is quite even: the body never hangs wholly still on its springs. It swings about one and a half times a second, now more, now less
+  const T = (w.time += dt) + w.own, live = Math.min(1, Math.abs(along) / 16) * c.soft; w.sway = live * .0034 * (Math.sin(T * 8.3) + .8 * Math.sin(T * 9.6 + 1) + .7 * Math.sin(T * 5.3 + 2)); w.nod = live * .0022 * (Math.sin(T * 9.9 + 3) + .8 * Math.sin(T * 11.3) + .6 * Math.sin(T * 6.7 + 1));
+  b.roll += w.sway; b.pitch += w.nod; heave += live * .0028 * (Math.sin(T * 10.4 + 2) + .9 * Math.sin(T * 12.7 + 4));
   b.heave = heave; b.speed = along; b.gas += (gas - b.gas) * hands; b.brake += (brake - b.brake) * hands; b.rpm += (rpm - b.rpm) * hands;
   const ROUND = Math.PI * 200; b.front = (b.front - front / c.front * dt) % ROUND; b.rear = (b.rear - rear / c.rear * dt) % ROUND;
   return b;

@@ -2,16 +2,16 @@
 // flat on the asphalt, so nothing ever stands before a car, and flames, smoke and other cars pass over it.
 import * as THREE from '../assets/three.module.min.js';
 
-const W = 512, H = 456, WIDE = 9, LONG = WIDE * H / W, SIZE = 292, MIN = 104, MAX = 150;      // the picture of it in points, and its measures on the road: a lane is 9.2 wide
+const W = 512, H = 456, WIDE = 9, LONG = WIDE * H / W, SIZE = 292, MIN = 100, MAX = 138, ROOM = 452;      // the picture of it in points, and its measures on the road: a lane is 9.2 wide
 const flat = new THREE.PlaneGeometry(WIDE, LONG).rotateX(-Math.PI / 2).translate(0, .05, LONG / 2);
 
 /** As much of a name as can be read at that size: whole words first, then its first letters. */
 function fitted(x, name) {
   const words = name.trim().split(/\s+/), wide = t => x.measureText(t).width; let size = MAX; const font = s => { x.font = `700 ${size = s}px Tajawal,sans-serif`; };
-  for (font(MAX); size > MIN && wide(words.join(' ')) > W - 12;) font(size - 4);
-  while (words.length > 1 && (wide(words.join(' ')) > W - 12 || /^(بن|بنت|ابن|ابو|أبو|ام|أم|ال|و|-|\|)$/.test(words.at(-1)))) words.pop();
-  let text = words.join(' '); for (let n = [...text].length - 1; n > 2 && wide(text) > W - 12; n--) text = [...words.join(' ')].slice(0, n).join('') + '…';
-  for (font(MAX); size > MIN && wide(text) > W - 12;) font(size - 4);
+  for (font(MAX); size > MIN && wide(words.join(' ')) > ROOM;) font(size - 4);
+  while (words.length > 1 && (wide(words.join(' ')) > ROOM || /^(بن|بنت|ابن|ابو|أبو|ام|أم|ال|و|-|\|)$/.test(words.at(-1)))) words.pop();
+  let text = words.join(' '); for (let n = [...text].length - 1; n > 2 && wide(text) > ROOM; n--) text = [...words.join(' ')].slice(0, n).join('') + '…';
+  for (font(MAX); size > MIN && wide(text) > ROOM;) font(size - 4);
   return text;
 }
 
