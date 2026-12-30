@@ -54,7 +54,7 @@ export class Smoke {
           col*=mix(.62,1.,smoothstep(0.,6.5,(1.-slant)*cameraPosition.y));      // low over the road it lies in the shade of all the rest
           col=mix(col,fogIs,misty); gl_FragColor=linearToOutputTexel(vec4(col,1.)); gl_FragColor=vec4(gl_FragColor.rgb*a,a); }` }));
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 3; this.mesh.visible = false; scene.add(this.mesh);
-    const was = scene.onBeforeRender; scene.onBeforeRender = (renderer, s, camera, target) => { was.call(scene, renderer, s, camera, target); if (this.mesh.visible) this.look(renderer, scene, camera, target); };
+    const was = scene.onBeforeRender; scene.onBeforeRender = (renderer, s, camera, target) => { was.call(scene, renderer, s, camera, target); if (sheet.image && !this.sent) { this.sent = true; renderer.initTexture(sheet); } if (this.mesh.visible) this.look(renderer, scene, camera, target); };
   }
   /** One ball is born. Everything in units and seconds; `v` as seen from the road. */
   puff(x, y, z, vx, vy, vz, life, from, grow, strong, long, aged = 0) {

@@ -1,3 +1,0 @@
-/* The game as it is broadcast; nothing over the picture. */
-aside,#gear,#demo,#talkBar,#wait{display:none!important}
-@media(min-width:761px){html,body{background:#140d0a}#frame{border-radius:22px}}

@@ -56,7 +56,7 @@ export function direct(show) {
     beside: 15, startEye: film(6, way([[0, 1, 6.5, -27], [2.4, 1.05, 9, -19], [4.4, .7, 50, 30], [6, 0, 116, 70]])), startAim: film(6, way([[0, .34, 3, 1], [2.4, .3, 3, 1], [6, 0, 0, 14]])),      // the line-up from the end of the row, noses in front; then up and round behind it
     closeEye: film(4, way([[0, 9, 27, 52], [1.6, 7, 17, 45], [4, -3, 14, 42]])), closeAim: film(4, () => [0, 3, -4]),
     moves: moves() };
-  driven.then(d => { figures = d.figures; Object.assign(all, drama(show, d), { moves: moves() }); }, () => {}); return all;
+  const put = d => { if (globalThis.game?.race.phase === 'podium') return setTimeout(put, 1000, d); figures = d.figures; Object.assign(all, drama(show, d), { moves: moves() }); }; driven.then(put, () => {}); return all;
 }
 
 const POPS = [[.7, .16], [4.42, .2], [15.0, .14], [16.1, .2]];      // unburnt fuel goes off in the pipes when the foot comes off, or at a change of gear

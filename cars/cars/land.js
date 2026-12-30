@@ -16,10 +16,11 @@ export function height(x, z) {
 }
 
 /* ---------- what is far away: the picture of the mountains (make/range_see.py) holds sunlight, skylight and haze apart, and is lit here ---------- */
-const FAR = `uniform sampler2D sky,range; uniform float dim,low; uniform vec3 sunlit,shaded;
+const FAR = `uniform sampler2D sky,range; uniform float dim,low; uniform vec2 dusk; uniform vec3 sunlit,shaded;
   vec3 hazy(vec3 d){ return textureLod(sky,vec2(atan(d.x,-d.z)*.15915494+.5,.546),4.).rgb*dim; }       // the sky's own colour, low over the ground that way
   vec3 lit(vec4 q,vec3 d,float up){ return mix(hazy(d),q.r*q.r*sunlit*mix(vec3(1.28,.80,.46),vec3(1.,.70,.49),smoothstep(-.1,1.2,up))+q.g*q.g*shaded*mix(vec3(1.2,.80,.52),vec3(.82,.70,.62),smoothstep(-.1,1.2,up)),q.b); }
   vec3 plain(vec3 d){ float a=degrees(atan(d.x,-d.z)); a+=a<-185.?360.:a>175.?-360.:0.; float f=step(55.,a), k=(a+185.)/60., row=mix(floor(k),4.,f); return lit(textureLod(range,vec2((4.+mix(fract(k),(a-55.)/120.,f)*2040.)/2048.,1.-(row*408.+386.)/2048.),4.),d,-1.); }\n`;
+const DUSK = 'outgoingLight-=(reflectedLight.directDiffuse+reflectedLight.directSpecular)*(1.-dusk.x)+(reflectedLight.indirectDiffuse+reflectedLight.indirectSpecular)*(1.-dusk.y);';       // the land loses the sun and then the sky; the cars, whose light this is too, keep it
 
 /** Lets a material end in the haze and not in the one colour of the fog: `most` of it, between two distances. */
 function distant(mat, U, key, near, end, most = 1, vertex = '') {
@@ -31,7 +32,7 @@ function distant(mat, U, key, near, end, most = 1, vertex = '') {
   there=instanceMatrix*there;
 #endif
   there=modelMatrix*there; ${vertex} vFar=there.xyz;\n#include <project_vertex>`);
-    s.fragmentShader = 'varying vec3 vFar;\n' + FAR + s.fragmentShader.replace('#include <opaque_fragment>', `{ vec3 d=vFar-cameraPosition; float l=length(d); outgoingLight=mix(outgoingLight,plain(d/l),${most.toFixed(2)}*low*smoothstep(${near.toFixed(1)},${end.toFixed(1)},l)); }\n#include <opaque_fragment>`).replace('#include <fog_fragment>', '');
+    s.fragmentShader = 'varying vec3 vFar;\n' + FAR + s.fragmentShader.replace('#include <opaque_fragment>', `{ vec3 d=vFar-cameraPosition; float l=length(d); ${DUSK} float k=${most.toFixed(2)}*low*smoothstep(${near.toFixed(1)},${end.toFixed(1)},l); if(k>0.) outgoingLight=mix(outgoingLight,plain(d/l),k); }\n#include <opaque_fragment>`).replace('#include <fog_fragment>', '');
   };
   mat.customProgramCacheKey = () => key; return mat;
 }
@@ -62,24 +63,24 @@ function country(U, sandMap, LANE, EDGELINE) {
     Object.assign(s.uniforms, U);
     s.vertexShader = 'varying vec3 vFar,vUp;\n' + s.vertexShader.replace('#include <project_vertex>', `vFar=(modelMatrix*vec4(transformed,1.)).xyz; vUp=normal; vMapUv=vec2(vFar.x+700.,700.-vFar.z)*.01+vec2(0.,mapTransform[2].y);\n#include <project_vertex>`);
     s.fragmentShader = `uniform sampler2D tarmac,grains; uniform float rush; uniform vec2 lane; uniform vec3 toSun; varying vec3 vFar,vUp; float road; vec3 lean;\n${FAR}
-      // how much of a pixel a painted line covers: h half its width, d from its middle, w the pixel (never less than the soft edge paint has)
-      float paint(float d,float h,float w){ w=max(w,.07); return clamp((h-abs(d))/w+.5,0.,1.)*min(1.,2.*h/w); }\n` + s.fragmentShader
+      // how much of a pixel a painted line covers: h half its width, d from its middle, w the pixel (never less than the soft edge paint has: two or three centimetres by the road)
+      float paint(float d,float h,float w){ w=max(w,mix(.07,.09,low)); return clamp((h-abs(d))/w+.5,0.,1.)*min(1.,2.*h/w); }\n` + s.fragmentShader
       .replace('#include <map_fragment>', `
         vec2 at=vMapUv; float X=vFar.x, x=abs(X), wx=length(vec2(dFdx(X),dFdy(X))), wz=length(vec2(dFdx(vFar.z),dFdy(vFar.z)));
         // sand, a grey tile tinted between two sands; close by, ripples and grit over it
-        float g=mix(texture2D(map,at).r,texture2D(map,at*vec2(1.,.12)).r,rush), h=texture2D(map,at*.23).r;
-        vec3 grain=vec3(.5), wide=vec3(.5), sand=mix(vec3(.40,.22,.11),vec3(.66,.43,.24),smoothstep(.02,.5,mix(g,h,.4))); float nick=0., gust=0., next=0.;
-        if(low>0.){ grain=texture2D(grains,at*3.).rgb; wide=texture2D(grains,at.yx*vec2(1.,.7)).rgb; nick=texture2D(tarmac,at*vec2(7.,3.)).r-.42; next=texture2D(tarmac,at*5.+vec2(.004,.004)).r;
+        float g=texture2D(map,at).r; if(rush>.002) g=mix(g,texture2D(map,at*vec2(1.,.12)).r,rush); float h=texture2D(map,at*.23).r;
+        vec3 grain=vec3(.5), wide=vec3(.5), sand=mix(vec3(.40,.22,.11),vec3(.66,.43,.24),smoothstep(.02,.5,mix(g,h,.4))); float gust=0., next=0.;
+        if(low>0.){ grain=texture2D(grains,at*3.).rgb; wide=texture2D(grains,at.yx*vec2(1.,.7)).rgb; next=texture2D(tarmac,at*5.+vec2(.004,.004)).r;
           gust=smoothstep(.04,.42,texture2D(map,vec2(at.x*1.3+at.y*.5,at.y*2.)).r)*.62+smoothstep(.04,.42,texture2D(map,at*vec2(5.,7.)).r)*.38; }
         sand=mix(sand,mix(vec3(.50,.295,.155),vec3(.64,.41,.235),smoothstep(.05,.5,h))*(.42+1.1*grain.r)*(.72+.52*wide.r),low);
         // tar and stones, worn, with its joints and the rubber of tyres
-        float stone=mix(texture2D(tarmac,at*5.).r,texture2D(tarmac,at*vec2(5.,.6)).r,rush); vec3 t=texture2D(tarmac,at).rgb; float far=texture2D(tarmac,at*vec2(.31,.17)+.37).g, old=mix(t.g,far,.4);
+        float stone=texture2D(tarmac,at*5.).r; if(rush>.002) stone=mix(stone,texture2D(tarmac,at*vec2(5.,.6)).r,rush); vec3 t=texture2D(tarmac,at).rgb; float far=texture2D(tarmac,at*vec2(.31,.17)+.37).g, old=mix(t.g,far,.4);
         vec3 tar=vec3(.150,.150,.158)*(.62+.90*stone)*(.45+1.1*old); tar=mix(tar,vec3(.035,.035,.04),t.b*.75);
-        // paint lies in the hollows between the stones and is worn off their tops, more where many tyres went
-        float worn=low*clamp(smoothstep(.42,.66,stone)*.45+smoothstep(.50,.30,old)*.75,0.,.85), rim=low*nick*.30;
-        float dash=paint(mod(X-lane.x+${(LANE / 2).toFixed(3)},${LANE.toFixed(3)})-${(LANE / 2).toFixed(3)}+rim*.4,.33,wx)*paint(mod(vFar.z-lane.y+590.,60.)-30.+rim*.5,15.,wz)*step(-${(5.5 * LANE).toFixed(2)},X-lane.x)*step(X-lane.x,${(4.5 * LANE).toFixed(2)});
-        float line=mix(smoothstep(.75,.55,abs(x-${EDGELINE.toFixed(1)}))*.92,paint(x-${EDGELINE.toFixed(1)}+rim*.4,.6,wx)*.96,low);
-        tar=mix(tar,mix(vec3(.93,.88,.80),vec3(.80,.77,.70)*(.74+.55*stone),low),dash*(1.-worn)); tar=mix(tar,vec3(.80,.78,.72)*(.8+.4*stone),line*(1.-worn));
+        // paint has straight edges; the stones show through it a little, more where many tyres went
+        float worn=low*clamp(smoothstep(.42,.72,stone)*.20+smoothstep(.50,.30,old)*.55,0.,.7);
+        float dash=paint(mod(X-lane.x+${(LANE / 2).toFixed(3)},${LANE.toFixed(3)})-${(LANE / 2).toFixed(3)},.33,wx)*paint(mod(vFar.z-lane.y+590.,60.)-30.,15.,wz)*step(-${(5.5 * LANE).toFixed(2)},X-lane.x)*step(X-lane.x,${(4.5 * LANE).toFixed(2)});
+        float line=mix(smoothstep(.75,.55,abs(x-${EDGELINE.toFixed(1)}))*.92,paint(x-${EDGELINE.toFixed(1)},.6,wx)*.96,low);
+        tar=mix(tar,mix(vec3(.93,.88,.80),vec3(.80,.77,.70)*(.84+.30*stone),low),dash*(1.-worn)); tar=mix(tar,vec3(.80,.78,.72)*(.8+.4*stone),line*(1.-worn));
         // the wind lays sand over the edge, in tongues, thin where they end
         float beyond=x+(h-.3)*5.;
         float edge=smoothstep(${(EDGELINE + 2).toFixed(1)},${(EDGELINE + 4).toFixed(1)},beyond), drift=smoothstep(.0,.42,gust-.56+(x-${(EDGELINE + 3.2).toFixed(1)})*.085)*smoothstep(${(EDGELINE - 6).toFixed(1)},${(EDGELINE + 1).toFixed(1)},x);
@@ -89,10 +90,10 @@ function country(U, sandMap, LANE, EDGELINE) {
       .replace('#include <normal_fragment_maps>', 'vec3 up=normalize(normalize(vUp)+lean); normal=normalize((viewMatrix*vec4(up,0.)).xyz);')
       .replace('#include <opaque_fragment>', `if(low>0.){ vec3 d=vFar-cameraPosition; float l=length(d); d/=l;
         // asphalt seen flat gives back the sky, and the low sun in a long pale streak
-        float flat_=pow(1.-max(0.,-d.y),5.), seen=reflectedLight.directDiffuse.r/max(diffuseColor.r,.02); vec3 back=reflect(d,normalize(vec3(lean.x*.5,1.,lean.z*.5)));
+        ${DUSK} if(road>0.){ float flat_=pow(1.-max(0.,-d.y),5.), seen=dusk.x*reflectedLight.directDiffuse.r/max(diffuseColor.r,.02); vec3 back=reflect(d,normalize(vec3(lean.x*.5,1.,lean.z*.5)));
         vec3 mirror=textureLod(sky,vec2(atan(back.x,-back.z)*.15915494+.5,.5+asin(clamp(back.y+.06,0.,1.))*.31830989),5.).rgb*dim;
-        outgoingLight+=low*road*(.35+1.2*stone)*(flat_*.34*mirror+vec3(1.,.72,.45)*seen*(.02+.5*flat_)*pow(max(0.,dot(normalize(toSun-d),vec3(0.,1.,0.))),40.));
-        outgoingLight=mix(outgoingLight,plain(d),low*smoothstep(260.,690.,l)); }\n#include <opaque_fragment>`)
+        outgoingLight+=low*road*(.35+1.2*stone)*(flat_*.34*mirror+vec3(1.,.72,.45)*seen*(.02+.5*flat_)*pow(max(0.,dot(normalize(toSun-d),vec3(0.,1.,0.))),40.)); }
+        if(l>260.) outgoingLight=mix(outgoingLight,plain(d),low*smoothstep(260.,690.,l)); }\n#include <opaque_fragment>`)
       .replace('#include <fog_fragment>', '');
   };
   mat.customProgramCacheKey = () => 'country'; const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.frustumCulled = false; return m;
@@ -142,34 +143,40 @@ function strewn(U, map) {
 /** Called once, when the course of the game stands: `world` holds its parts, which may be changed or hidden here. Returns { tick }. */
 export function land(world) {
   const { scene, camera, sun, air, sky, ground, lanes, palms, hills, sandMap, tarmac, rush, moving, texture, LANE, EDGELINE } = world;
-  const range = texture('cars/range.webp'), grains = texture('cars/sand.webp', [1, 1]), brushes = texture('cars/brush.webp'); for (const t of [range, grains]) t.colorSpace = THREE.NoColorSpace; range.anisotropy = 1; grains.anisotropy = 4;
-  const U = { sky: { value: sky }, range: { value: range }, grains: { value: grains }, tarmac, rush, dim: { value: 1 }, low: { value: 0 }, lane: { value: new THREE.Vector2() }, sunlit: { value: new THREE.Color() }, shaded: { value: new THREE.Color() }, toSun: { value: new THREE.Vector3(0, 1, 0) } };
+  const range = texture('cars/range.webp'), grains = texture('cars/sand.webp', [1, 1]), brushes = texture('cars/brush.webp'); for (const t of [range, grains]) t.colorSpace = THREE.NoColorSpace; range.anisotropy = 1; grains.anisotropy = 4; const even = new THREE.DataTexture(new Uint8Array([127, 128, 128, 255]), 1, 1); even.needsUpdate = true;
+  const U = { sky: { value: sky }, range: { value: range }, grains: { value: even }, tarmac, rush, dim: { value: 1 }, low: { value: 0 }, lane: { value: new THREE.Vector2() }, sunlit: { value: new THREE.Color() }, shaded: { value: new THREE.Color() }, toSun: { value: new THREE.Vector3(0, 1, 0) }, dusk: { value: new THREE.Vector2(1, 1) } };
   ground.visible = lanes.visible = false; for (const h of hills) h.visible = false;
   const earth = country(U, sandMap, LANE, EDGELINE), steel = rail(U), [brush, stones] = strewn(U, brushes); moving.push([earth, LONG], [steel, 60], [brush, LONG], [stones, LONG]);
   scene.add(horizon(U), earth, steel, brush, stones);
   // the last palms rise out of the haze instead of springing up, and none stands right in front of the lens
   distant(palms.material, U, 'palm of the road', 240, 640, .82, 'float gone=length(there.xz-cameraPosition.xz); transformed*=smoothstep(640.,560.,gone)*step(30.,length(instanceMatrix[3].xz+modelMatrix[3].xz-cameraPosition.xz));');
 
-  /* The race keeps the light it had. By the road it is evening: the sun is low, ahead on the right, where the camera sees the side of the cars it falls on. */
-  const noon = { at: sun.position.clone(), sun: sun.color.clone(), air: air.color.clone(), earth: air.groundColor.clone(), fog: scene.fog.color.clone(), box: { ...sun.shadow.camera }, bias: sun.shadow.normalBias }, C = (r, g, b) => new THREE.Color().setRGB(r, g, b);
-  const gold = C(1.45, .88, .47), ember = C(1.80, .90, .52), clear = C(.66, .62, .82), blue = C(.54, .60, .96), warm = C(.50, .30, .17), dust = C(.36, .23, .20), glow = C(.80, .33, .12), low = new THREE.Vector3(Math.sin(.91) * Math.cos(.34), Math.sin(.34), -Math.cos(.91) * Math.cos(.34));
-  const was = new THREE.Vector3(1e9, 0, 0), look = new THREE.Vector3(), focus = new THREE.Vector3(), c = new THREE.Color(); let evening = 0, placed = null;
+  /* The race keeps the light it had, only that it comes from the right. By the road it is evening: the sun is low, ahead on the right, where the camera sees the side of the cars it falls on.
+     So between the two it sinks and goes round by 70 degrees, on one side, and the shadows stay on theirs. */
+  sun.position.x *= -1; { const b = sun.shadow.camera; [b.left, b.right] = [-b.right, -b.left]; b.updateProjectionMatrix(); }
+  const noon = { sun: sun.color.clone(), air: air.color.clone(), earth: air.groundColor.clone(), fog: scene.fog.color.clone(), box: { ...sun.shadow.camera }, bias: sun.shadow.normalBias, far: sun.position.length(), round: Math.atan2(sun.position.x, -sun.position.z), up: Math.asin(sun.position.y / sun.position.length()) }, C = (r, g, b) => new THREE.Color().setRGB(r, g, b);
+  const gold = C(1.45, .88, .47), ember = C(1.80, .90, .52), clear = C(.66, .62, .82), blue = C(.54, .60, .96), warm = C(.50, .30, .17), dust = C(.36, .23, .20), glow = C(.80, .33, .12);
+  const was = new THREE.Vector3(1e9, 0, 0), look = new THREE.Vector3(), focus = new THREE.Vector3(), placed = new THREE.Vector3(), from = new THREE.Vector3(), c = new THREE.Color(); let evening = 0, fall = 0, close = false;
   const shade = (l, r, t, b, near, far) => { Object.assign(sun.shadow.camera, { left: l, right: r, top: t, bottom: b, near, far }); sun.shadow.camera.updateProjectionMatrix(); };
-  function light(k, night) {
-    const e = k > .5; sun.shadow.intensity = Math.min(1, Math.abs(k - .5) * 4);      // the shadows are gone at the moment they change sides
+  function light(way, night, fall) {                // way: 0 the race's light, 1 the evening's; fall: how far the evening has gone, with the fireworks
+    const k = soft(0, 1, way), e = k > .5, round = mix(noon.round, .91, k), up = mix(noon.up, .34, k); from.set(Math.sin(round) * Math.cos(up), Math.sin(up), -Math.cos(round) * Math.cos(up));
+    // while the sun goes round the shadows are faint; the lower it is, the softer and paler they are
+    sun.shadow.intensity = mix(.2, 1, soft(.05, .5, Math.abs(k - .5))) * mix(1, .85, k) * mix(1, .8, fall); sun.shadow.radius = mix(1, 2.2, k) + 1.8 * fall;
     if (e) {
       const t = Math.min(90, look.y < -.02 ? (camera.position.y - 2) / -look.y : 90); focus.copy(camera.position).addScaledVector(look, t); focus.y = 0;
-      if (!placed || Math.hypot(focus.x - placed.x, focus.z - placed.z) > 24) { placed = placed ?? new THREE.Vector3(); placed.copy(focus); sun.target.position.copy(placed); sun.position.copy(placed).addScaledVector(low, 210); shade(-125, 125, 62, -58, 1, 430); sun.shadow.normalBias = .12; sun.target.updateMatrixWorld(); }
-    } else if (placed) { placed = null; sun.position.copy(noon.at); sun.target.position.set(0, 0, 0); sun.target.updateMatrixWorld(); shade(noon.box.left, noon.box.right, noon.box.top, noon.box.bottom, noon.box.near, noon.box.far); sun.shadow.normalBias = noon.bias; }
+      if (!close || Math.hypot(focus.x - placed.x, focus.z - placed.z) > 24) { close = true; placed.copy(focus); shade(-125, 125, 62, -58, 1, 430); sun.shadow.normalBias = .12; }
+    } else if (close) { close = false; placed.set(0, 0, 0); shade(noon.box.left, noon.box.right, noon.box.top, noon.box.bottom, noon.box.near, noon.box.far); sun.shadow.normalBias = noon.bias; }
+    sun.target.position.copy(placed); sun.position.copy(placed).addScaledVector(from, e ? 210 : noon.far); sun.target.updateMatrixWorld();
     sun.color.copy(noon.sun).lerp(c.copy(gold).lerp(ember, night), k); air.color.copy(noon.air).lerp(c.copy(clear).lerp(blue, night), k); air.groundColor.copy(noon.earth).lerp(c.copy(warm).lerp(dust, night), k);
-    U.toSun.value.copy(sun.position).sub(sun.target.position).normalize(); U.dim.value = scene.backgroundIntensity; scene.fog.color.copy(noon.fog).lerp(c.copy(glow).multiplyScalar(U.dim.value), k);
-    U.sunlit.value.copy(sun.color).multiplyScalar(sun.intensity * mix(.50, .42, night)); U.shaded.value.copy(air.color).multiplyScalar(air.intensity * .38);
+    U.toSun.value.copy(from); U.dim.value = scene.backgroundIntensity; scene.fog.color.copy(noon.fog).lerp(c.copy(glow).multiplyScalar(U.dim.value), k); U.dusk.value.set(mix(1, .27, fall), mix(1, .69, fall));
+    U.sunlit.value.copy(sun.color).multiplyScalar(sun.intensity * mix(.50, .42, night) * U.dusk.value.x); U.shaded.value.copy(air.color).multiplyScalar(air.intensity * .38 * U.dusk.value.y);
   }
-  const along = [steel, brush, stones]; light(0, 0);
+  const along = [steel, brush, stones]; light(0, 0, 0);
   return { tick(dt, run, state) {                   // state: { won, part, t, night }
     const y = camera.position.y, jump = was.distanceTo(camera.position) > 60; was.copy(camera.position); camera.getWorldDirection(look);
-    U.low.value = 1 - soft(50, 86, y); U.lane.value.set(lanes.position.x, lanes.position.z);
-    const by = state.won || look.z > .1 ? 1 : 0; evening = jump ? by : evening + Math.max(-dt * 1.6, Math.min(dt * 1.6, by - evening)); light(evening, state.night);
+    U.low.value = 1 - soft(50, 86, y); if (grains.image) U.grains.value = grains; U.lane.value.set(lanes.position.x, lanes.position.z);
+    const by = state.won || look.z > .1 ? 1 : 0; evening = jump ? by : evening + Math.max(-dt * .45, Math.min(dt * .45, by - evening));
+    const dark = !state.won ? 0 : state.part === 'show' ? soft(1, 5, state.t) : 1; fall += Math.max(-dt, Math.min(dt, dark - fall)); light(evening, state.night, fall * evening);
     const near = U.low.value > .01; for (const m of along) { m.visible = near; m.position.y = -3.2 * (1 - U.low.value); }
   } };
 }

@@ -1,0 +1,8 @@
+/* The race of cars as it is broadcast, and under it one line to write in, as a viewer writes a comment. */
+aside,#gear,#demo,#talkBar,#wait>#keep>button{display:none!important}
+@media(min-width:761px){html,body{background:#140d0a}#frame{border-radius:22px}}
+#try{position:absolute;z-index:4;inset-inline:3cqw;bottom:max(3cqh,env(safe-area-inset-bottom));display:flex;gap:1.6cqw;align-items:center;direction:rtl}
+#try input,#try button{font:700 16px/1 Tajawal,sans-serif;min-height:46px;border:0;border-radius:23px;padding:3px 16px 0;margin:0}
+#try input{flex:1 1 0;min-width:0;width:0;background:#120904b8;color:#fff;border:1px solid #ffffff4d}#try input::placeholder{color:#ffffffb8}#try #tryName{flex:0 1 27%}
+#try button{flex:none;background:#f2b632;color:#241206}#try button:active{transform:scale(.96)}#try [hidden]{display:none}
+#try output{position:absolute;bottom:calc(100% + 6px);inset-inline:4px;color:#fff;font:700 14px/1.5 Tajawal,sans-serif;text-align:center;text-shadow:0 1px 3px #000}

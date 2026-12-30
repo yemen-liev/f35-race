@@ -14,14 +14,16 @@ export function light(scene) {
   place.sunny.value.copy(sun.color).multiplyScalar(sun.intensity); even(place.fair.value, sun.color, NOON[0]); if (air) { place.airy.value.copy(air.color).multiplyScalar(air.intensity); even(place.cool.value, air.color, NOON[1]); }
 }
 
-// In metres from the middle of the car, the same on both sides. eyes: the lenses of its headlamps, across, up and how large. pipes: across and up. tail: a red lamp the model has only as a dark shape: its middle and half its size. rings: the colours of a scanned car's wheels from the axle outwards, front and back. bare, plate: in front of a scanned car, what its picture wrongly has as paint: how far to each side, from where up to where. rim: the metal of its wheels where the model has none: colour, how rough, how much of a metal.
+/** How far out the rim of each car reaches, as a share of the whole wheel: what lies beyond is rubber. */
+export const RIM = { accord0: .80, bmwm1: .835, camaro3: .825, corvette0: .765, defender0: .62, eclass0: .83, ferrari2: .735, gclass2: .70, gtr3: .75, lc710: .60, p9110: .84, pajero1: .575, rollsroyce0: .765, rr0: .80, sclass0: .835, tucson1: .795, wrangler0: .575 };
+// In metres from the middle of the car, the same on both sides. eyes: the lenses of its headlamps, across, up and how large. pipes: across and up. tail: a red lamp the model has only as a dark shape: its middle and half its size. rings: the colours of a scanned car's wheels from the axle outwards, front and back. open: how much air reaches the paint at the least, for a model of few large faces. lens: round lamps that are not red: from where to where across and up, its kind and its colour. stray: the scanned car was red and its picture kept some of it beside the lamps: that is paint too. bare, plate: in front of a scanned car, what its picture wrongly has as paint: how far to each side, from where up to where. rim: the metal of its wheels where the model has none: colour, how rough, how much of a metal.
 const PLACES = {
   lc710: { eyes: [[.514, .958, .078]], pipes: [[.56, .40]] },
   gclass2: { bare: [.80, .735, 1.075], plate: [.25, .575, .685], eyes: [[.604, .932, .062]], pipes: [[-.62, .43], [.62, .43]], rings: ['7d8a937d899369737b6971777079804b52573f44483c41453b3f433b3f4342474b545d6459636a3e464d343c42323a4032393f3b4044262a2c', '94a0a788939a7a838a71787e7c838952575c43484c42464a4045493e4246474d5160686f60686e454c5240474d3f464c3c434843484b292d2f'] },
   rr0: { eyes: [[.70, .932, .043], [.556, .893, .040]], pipes: [[-.50, .473], [.50, .473]], tail: [.76, 1.105, .125, .085] },
-  defender0: { eyes: [[.622, .99, .062]], pipes: [[-.60, .42]] },
+  defender0: { eyes: [[.622, .99, .062]], pipes: [[-.60, .42]], open: 215, lens: [[.74, .86, 1.05, 1.17, 3, 214, 104, 10], [.58, .738, .74, .90, 5, 226, 228, 230], [.77, .90, .66, .74, 0, 88, 9, 7]] },
   wrangler0: { eyes: [[.488, 1.037, .075]], pipes: [[.62, .42]] },
-  pajero1: { eyes: [[.655, 1.0, .066]], pipes: [[-.38, .446]], tail: [.80, 1.02, .085, .17], rings: ['83827f6f6a66554e49453e38645d57342e27443c364e4b493f3a364d453e544d4756504b2b262134302a34302a332e29312c27302b27332d27', '83827f6f6a66554e49453e38645d57342e27443d364e4b48413c384d453e544d4756504b2b262134302a34302a332e29312c27302b27332c26'] },
+  pajero1: { stray: 1, eyes: [[.655, 1.0, .066]], pipes: [[-.38, .446]], tail: [.80, 1.02, .085, .17], rings: ['83827f6f6a66554e49453e38645d57342e27443c364e4b493f3a364d453e544d4756504b2b262134302a34302a332e29312c27302b27332d27', '83827f6f6a66554e49453e38645d57342e27443d364e4b48413c384d453e544d4756504b2b262134302a34302a332e29312c27302b27332c26'] },
   sclass0: { eyes: [[.735, .722, .044], [.60, .69, .034]], pipes: [[-.54, .373], [.54, .373]] },
   eclass0: { eyes: [[.756, .683, .042], [.617, .645, .034]], pipes: [[-.575, .323], [.575, .323]] },
   bmwm1: { eyes: [[.709, .643, .037], [.564, .638, .037]], pipes: [[-.375, .315], [-.286, .315], [.286, .315], [.375, .315]] },
@@ -38,6 +40,14 @@ const PLACES = {
 export function fit(id, { head, geo }) {
   const { box } = head, at = PLACES[id] ?? { eyes: [[.65, .7, .04]], pipes: [[-.5, .35], [.5, .35]] }, p = geo.attributes.position.array, w = geo.attributes.part.array, ix = geo.index.array, end = geo.userData.car.i, n = p.length / 3;
   if (at.rim) { const t = geo.attributes.tint.array, f = geo.attributes.finish.array; for (let k = 0; k < n; k++) if (w[k * 4 + 1] && t[k * 4] > 90) { t.set(at.rim.slice(0, 3), k * 4); f.set(at.rim.slice(3), k * 4); } }
+  if (at.open) { const sum = new Float32Array(n * 3), f = geo.attributes.normal.array;      // its few large faces were smoothed into the small ones round the lamps and hinges, which drew black folds: the larger face now has the say
+    for (let t = 0; t < end; t += 3) { const [a, b, c] = [ix[t] * 3, ix[t + 1] * 3, ix[t + 2] * 3], u = [0, 1, 2].map(e => p[b + e] - p[a + e]), v = [0, 1, 2].map(e => p[c + e] - p[a + e]), m = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]; const out = m[0] * p[a] + m[1] * (p[a + 1] - .9) + m[2] * p[a + 2] * .8 < 0 ? -1 : 1; for (const o of [a, b, c]) for (let e = 0; e < 3; e++) sum[o + e] += m[e] * out; }
+    for (let k = 0; k < n; k++) if (w[k * 4] === 1) { const o = k * 3, l = Math.hypot(sum[o], sum[o + 1], sum[o + 2]); if (l > 1e-7) for (let e = 0; e < 3; e++) f[k * 4 + e] = 127 * sum[o + e] / l; } }
+  const tint = geo.attributes.tint.array, fin = geo.attributes.finish.array, face = geo.attributes.normal.array;
+  for (let k = 0; k < n; k++) { const x = Math.abs(p[k * 3]), y = p[k * 3 + 1], z = p[k * 3 + 2];
+    if (at.open && w[k * 4] === 1 && fin[k * 4 + 2] !== 6) fin[k * 4 + 2] = Math.max(at.open, fin[k * 4 + 2]);
+    if (w[k * 4] === 3 && z > 1.9) for (const [a, b, c, d, kind, ...dye] of at.lens ?? []) if (x > a && x < b && y > c && y < d) { w[k * 4] = kind; tint.set(dye, k * 4); }
+    if (!w[k * 4] && x < .3 && Math.abs(z) > 1.9 && tint[k * 4] > 222 && tint[k * 4 + 1] > 222 && Math.abs(face[k * 4 + 2]) > 120) p[k * 3 + 2] += Math.sign(z) * .009; }      // a number plate stands a finger's breadth off the paint
   // the glass tells how large the cabin is; a scanned car has only its picture
   const g = [[], [], []]; let sum = 0; for (let t = 0; t < end; t += 3) { const [a, b, c] = [ix[t], ix[t + 1], ix[t + 2]].map(k => k * 3); if (w[a / 3 * 4] !== 2 || p[a + 1] < .6) continue; const e = [0, 1, 2].map(k => p[b + k] - p[a + k]), f = [0, 1, 2].map(k => p[c + k] - p[a + k]), area = Math.hypot(e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]); sum += area; for (const k of [a, b, c]) { g[0].push([Math.abs(p[k]), area]); g[1].push([p[k + 1], area]); g[2].push([p[k + 2], area]); } }
   const cabin = new THREE.Box3(), q = (l, s) => { let k = s * sum * 3; for (const [x, a] of l) if ((k -= a) <= 0) return x; return l.at(-1)[0]; }; if (g[0].length > 30) { g.forEach(l => l.sort((a, b) => a[0] - b[0])); const wide = q(g[0], .93); cabin.min.set(-wide, q(g[1], .04), q(g[2], .03)); cabin.max.set(wide, q(g[1], .97), q(g[2], .98)); } else { cabin.min.set(-.72, head.glass ?? 1.2, -.95); cabin.max.set(.72, box[1][1] - .13, box[1][2] - (box[1][1] > 1.6 ? .2 : .75)); }
@@ -47,13 +57,13 @@ export function fit(id, { head, geo }) {
   for (let t = 0; t < end; t += 3) if (up.has(ix[t])) for (const a of [1, 2]) if (up.has(ix[t + a])) up.set(top(ix[t]), top(ix[t + a]));
   for (const k of up.keys()) { const c = [0, 1, 2].map(a => Math.round(p[k * 3 + a] / .03)).join() + w[k * 4]; if (near.has(c)) up.set(top(k), top(near.get(c))); else near.set(c, k); }
   const lamps = new Map(); for (const k of up.keys()) { const t = top(k); if (!lamps.has(t)) lamps.set(t, { box: new THREE.Box3(), all: [], red: w[k * 4] === 3 }); const l = lamps.get(t); l.all.push(k); l.box.expandByPoint(new THREE.Vector3().fromArray(p, k * 3)); }
-  let tail = null, most = 0; for (const l of lamps.values()) { const c = l.box.getCenter(new THREE.Vector3()), s = l.box.getSize(new THREE.Vector3()).multiplyScalar(.5).addScalar(.004); for (const k of l.all) { w[k * 4 + 2] = 127.5 + 127 * (p[k * 3] - c.x) / s.x; w[k * 4 + 3] = 127.5 + 127 * (p[k * 3 + 1] - c.y) / s.y; } if (l.red && c.z > 0 && c.x > .25 && c.y > .55 && s.x * s.y > most) { most = s.x * s.y; tail = [c.x, c.y, c.z + .3 * s.z]; } }
+  let tail = null, most = 0; for (const l of lamps.values()) { const c = l.box.getCenter(new THREE.Vector3()), s = l.box.getSize(new THREE.Vector3()).multiplyScalar(.5).addScalar(.004), round = Math.abs(s.x - s.y) < .2 * s.x && s.x < .1 ? 255 : 0; for (const k of l.all) { fin[k * 4 + 3] = round; w[k * 4 + 2] = 127.5 + 127 * (p[k * 3] - c.x) / s.x; w[k * 4 + 3] = 127.5 + 127 * (p[k * 3 + 1] - c.y) / s.y; } if (l.red && c.z > 0 && c.x > .25 && c.y > .55 && s.x * s.y > most) { most = s.x * s.y; tail = [c.x, c.y, c.z + .3 * s.z]; } }
   // how far out the car reaches at a spot of its front or back
   const reach = (x, y, dir, r = .07) => { let far = -9; for (let k = 0; k < n; k++) if (Math.abs(p[k * 3] - x) < r && Math.abs(p[k * 3 + 1] - y) < r) far = Math.max(far, p[k * 3 + 2] * dir); return far > 0 ? far * dir : (dir > 0 ? box[1][2] - .15 : box[0][2] + .3); };
   const eyes = at.eyes.map(e => new THREE.Vector3(...e)); while (eyes.length < 2) eyes.push(new THREE.Vector3()); const redAt = tail ?? (at.tail ? [at.tail[0], at.tail[1], reach(at.tail[0], at.tail[1], 1) - .14] : id === 'eclass0' || id === 'accord0' ? [.72, .83, reach(.72, .83, 1)] : id === 'gclass2' ? [.645, .785, reach(.645, .785, 1)] : [.8, 1, reach(.8, 1, 1)]);
   const pipes = at.pipes.map(([x, y]) => { const z = reach(x, y, 1); return new THREE.Vector3(x, y, z < box[1][2] - .6 ? box[1][2] - .32 : z + .01); });
   const front = reach(eyes[0].x, eyes[0].y, -1);
-  return { rings: at.rings, bare: new THREE.Vector3(...at.bare ?? [0, 9, 9]), plate: new THREE.Vector3(...at.plate ?? [0, 9, 9]), cabin, eyes, nose: front + .38, front, tail: new THREE.Vector4(...at.tail ?? [0, -9, .1, .1]), red: new THREE.Vector3(...redAt), pipes, pipe: new THREE.Vector4(pipes.at(-1).x, pipes[0].y, pipes[0].z, pipes[0].x * pipes.at(-1).x < 0 ? 1 : 0) };
+  return { rings: at.rings, stray: at.stray ?? 0, bare: new THREE.Vector3(...at.bare ?? [0, 9, 9]), plate: new THREE.Vector3(...at.plate ?? [0, 9, 9]), cabin, eyes, nose: front + .38, front, tail: new THREE.Vector4(...at.tail ?? [0, -9, .1, .1]), red: new THREE.Vector3(...redAt), pipes, pipe: new THREE.Vector4(pipes.at(-1).x, pipes[0].y, pipes[0].z, pipes[0].x * pipes.at(-1).x < 0 ? 1 : 0) };
 }
 
 /* ---------- on the road: the dark under the car, and what its lamps and its flame throw there ---------- */
@@ -124,6 +134,13 @@ export function flameOf(car) {                       // `long`: a car with one p
 export function spit(keep, push, dt) {
   const was = keep.pushed ?? push; keep.pushed = push; if ((was < .5) !== (push < .5)) { keep.spat = 0; keep.bangs = [[0, .09, .8], [.13, .07, .55], [.31 + .12 * Math.random(), .11, 1], [.62, .06, .5]]; }
   if (keep.spat === undefined) return 0; keep.spat += dt; let on = 0; for (const [a, l, k] of keep.bangs) { const t = (keep.spat - a) / l; if (t > 0 && t < 1) on = Math.max(on, k * (1 - t) ** .6); } if (keep.spat > 1) keep.spat = undefined; return on;
+}
+/** On the road the engine does not burn like a torch: it bangs. Support is answered at once by a volley of three, after that a flame of .1 to .3 s now and then for as long as it pushes. */
+export function bursts(keep, push, dt) {
+  if (push < .05) { keep.volley = undefined; return 0; }
+  keep.volley ??= (keep.gap = keep.since = 0, keep.bang = 9, 0); keep.since += dt; keep.bang += dt;
+  if (keep.bang >= (keep.last ?? 0) && (keep.gap -= dt) <= 0) { const n = keep.volley++; keep.bang = 0; keep.last = n ? .11 + .16 * Math.random() : .30; keep.gap = n < 3 ? .07 + .05 * Math.random() : .28 + .75 * Math.random() ** 2; keep.force = n < 3 ? 1 : .62 + .38 * Math.random(); }
+  const t = keep.bang / keep.last; return t < 1 ? push * keep.force * Math.min(1, .55 + t * 6) * (1 - t ** 4) : 0;
 }
 // how far a wheel is blurred: from 9 radians a second on, wholly at 35; a leap in its angle is a new start and not speed
 const blurred = (a, was, old, dt) => { const r = Math.abs(a - was) / dt, k = Math.max(0, Math.min(1, (r - 9) / 26)); return r > 500 ? old : old + (k * k * (3 - 2 * k) - old) * Math.min(1, dt * 14); };

@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <title>سباق السيارات · تجربة</title>
 <meta name="robots" content="noindex">
-<meta name="claude:search" content="A try-out of an Arabic car race game as it is broadcast: real cars wrapped in national flags race over a desert runway while a made-up audience supports them.">
+<meta name="claude:search" content="A try-out of an Arabic car race game as it is broadcast: real cars driven by the supporters themselves race over a desert runway while a made-up audience supports them.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="apple-touch-icon" href="assets/icon.png">
-<meta name="apple-mobile-web-app-title" content="سباق الدول">
+<meta name="apple-mobile-web-app-title" content="سباق السيارات">
 <style>
 @font-face{font-family:Lalezar;src:url(assets/Lalezar.ttf);font-display:swap}
 @font-face{font-family:Tajawal;src:url(assets/Tajawal-Bold.ttf);font-weight:700;font-display:swap}
@@ -207,7 +207,8 @@ body.clean #gear{opacity:0}body.clean #gear:hover,body.clean #gear:focus-visible
   #ready { white-space: pre-line; }
   #film { position: fixed; left: 0; bottom: 0; width: 2px; height: 2px; opacity: .01; pointer-events: none; }
 </style>
-<link rel="stylesheet" href="studio.css">
+<link rel="stylesheet" href="drive.css">
+<link rel="stylesheet" href="cars/crew.css">
 </head>
 <body>
 <main class="wrap">
@@ -219,7 +220,7 @@ body.clean #gear{opacity:0}body.clean #gear:hover,body.clean #gear:focus-visible
     <div class="top">
       <div id="slot"><div id="ways" hidden></div></div>
     </div>
-    <div id="pad" aria-label="نقاط الدول"></div>
+    <div id="pad" aria-label="نقاط المشاركين"></div>
     <div id="feed" aria-live="off"></div>
     <div id="route" aria-label="المسار إلى خط النهاية" hidden><div id="spot"></div></div>
     <div id="count" class="big" hidden></div>
@@ -232,7 +233,7 @@ body.clean #gear{opacity:0}body.clean #gear:hover,body.clean #gear:focus-visible
       <button id="talkStop" type="button">إيقاف التجربة</button>
     </div>
     <div id="demo" hidden>تجربة: مشاهدون وهميون</div>
-    <div id="wait" class="big"><span id="load">سباق الدول<br>جاري تجهيز السيارات</span>
+    <div id="wait" class="big"><span id="load">سباق السيارات<br>جاري تجهيز السيارات</span>
       <div id="keep" hidden><progress id="kept" max="1" value="0"></progress><b id="keptNote"></b><small>تتحمّل مرة واحدة وتنحفظ في جوالك</small><button id="skip" type="button" hidden>ادخل الآن والباقي يكمل لحاله</button></div></div>
   </div>
   <button id="gear" type="button">الإعدادات</button>
@@ -256,7 +257,7 @@ body.clean #gear{opacity:0}body.clean #gear:hover,body.clean #gear:focus-visible
   <button id="go" class="main" type="button">ابدأ السباق</button>
   <label class="row" for="raceSeconds">مدة السباق<select id="raceSeconds"><option value="60">دقيقة</option><option value="120">دقيقتان</option><option value="180">3 دقائق</option><option value="300">5 دقائق</option></select></label>
   <label class="row" for="launch">ينطلق السباق<select id="launch"><option value="support">عند أول دعم</option><option value="off">بدون انتظار</option></select></label>
-  <label class="row" for="comment">نقاط كتابة اسم الدولة<input id="comment" type="number" min="0" max="1000"></label>
+  <label class="row" for="comment">نقاط كتابة اسم السيارة<input id="comment" type="number" min="0" max="1000"></label>
   <label class="row" for="likesPerPoint">إعجابات لكل نقطة<input id="likesPerPoint" type="number" min="1" max="1000"></label>
   <label class="row" for="coin">نقاط كل عملة هدية<input id="coin" type="number" min="1" max="1000"></label>
   <label class="check" for="autoNext"><input type="checkbox" id="autoNext">سباق جديد تلقائياً</label>
@@ -268,11 +269,11 @@ body.clean #gear{opacity:0}body.clean #gear:hover,body.clean #gear:focus-visible
   <button id="apply" type="button" disabled>اعتمد سيارات البداية</button>
   </div></details>
   <details class="fold" name="fold"><summary>التجربة قبل البث</summary><div>
-  <form id="guest"><label for="guestText">جرّب كأنك مشاهد. اكتب اسم دولة<input id="guestText" autocomplete="off" placeholder="مصر"></label>
-    <div class="trio"><button value="comment">تعليق</button><button value="likes">100 تكبيسة</button><button value="own">هدية الدولة</button><button value="gift">هدية 10 عملات</button></div>
+  <form id="guest"><label for="guestText">جرّب كأنك مشاهد. اكتب اسم سيارة<input id="guestText" autocomplete="off" placeholder="جي كلاس"></label>
+    <div class="trio"><button value="comment">تعليق</button><button value="likes">100 تكبيسة</button><button value="own">هدية بعملة</button><button value="gift">هدية 10 عملات</button></div>
     <p id="guestNote" role="status"></p></form>
   <label class="check" for="bots"><input type="checkbox" id="bots">مشاهدون وهميون</label>
-  <label class="check" for="taps"><input type="checkbox" id="taps" checked>التشجيع بلمس الأعلام</label>
+  <label class="check" for="taps"><input type="checkbox" id="taps" checked>التشجيع بلمس الصور</label>
   <p>تتوقف التجربة تلقائياً عند الاتصال بالبث، فلا يُحسب إلا تشجيع المشاهدين.</p>
   </div></details>
   <details class="fold" name="fold"><summary>الصوت</summary><div>
@@ -286,8 +287,8 @@ body.clean #gear{opacity:0}body.clean #gear:hover,body.clean #gear:focus-visible
   <p>إذا كان صوتك ما ينسمع في البث، نزّل السيارات والأغنية. صوتك الحقيقي يجي من مايك الجوال عن طريق تيك توك، وشريط المعلّق للتجربة فقط.</p>
   <button id="talkTry" type="button">جرّب صوت المعلّق مع اللعبة</button>
   </div></details>
-  <details class="fold" name="fold"><summary>أغاني الدول</summary><div>
-  <label class="check" for="songs"><input type="checkbox" id="songs" checked>أغنية الدولة المتقدمة</label>
+  <details class="fold" name="fold"><summary>موسيقى السباق</summary><div>
+  <label class="check" for="songs"><input type="checkbox" id="songs" checked>موسيقى السباق</label>
   <p>لتضع أغنيتك، اختر الدولة ثم ملف الصوت أو الفيديو، ونأخذ من الفيديو صوته فقط. ولتغيير موسيقى الدول اللي ما لها نشيد، اختر «باقي الدول» آخر القائمة. تُحفظ الأغنية كاملة (إلى 7 دقائق) في جهازك فقط، وتشتغل لآخرها ثم تعيد ما دامت الدولة في الصدارة.</p>
   <label for="songSeek">ابحث عن دولة<input id="songSeek" type="search" autocomplete="off" placeholder="البرازيل"></label>
   <label class="row" for="songOf">الدولة<select id="songOf"></select></label>
@@ -298,7 +299,7 @@ body.clean #gear{opacity:0}body.clean #gear:hover,body.clean #gear:focus-visible
   <p>الأغاني المسجّلة لها حقوق، وقد يكتم تيك توك البث بسببها. استخدم ما تملك حق بثه.</p>
   </div></details>
   <details class="fold" id="giftBox" name="fold"><summary>هدايا الدول</summary><div>
-  <p>22 دولة لكل واحدة منها هدية بعملة واحدة، وبقية دول العالم تدخل بكتابة اسمها أو علمها. وتقدر تعطي أي دولة هدية من هنا. من يرسل هدية الدولة تدخل سيارة الدولة، وما تروح إلا لها. وبقية هدايا الداعم تروح للدولة اللي كتب اسمها، وإذا ما كتب اسم، فأول هدية دولة يرسلها تثبّت دولته.</p>
+  <p>22 دولة لكل واحدة منها هدية بعملة واحدة، وبقية دول العالم تدخل بكتابة اسمها أو علمها. وتقدر تعطي أي دولة هدية من هنا. من يرسل هدية بعملة تدخل سيارة الدولة، وما تروح إلا لها. وبقية هدايا الداعم تروح للدولة اللي كتب اسمها، وإذا ما كتب اسم، فأول هدية دولة يرسلها تثبّت دولته.</p>
   <p>تيك توك يعرض هدايا مختلفة حسب البلد. إذا ما لقيت هدية عندك، غيّرها من هنا. وأي هدية بعملة واحدة تصل في بثك تنضاف للقائمة.</p>
   <label class="check" for="icons"><input type="checkbox" id="icons" checked>إظهار صورة الهدية تحت علم الدولة</label>
   <label for="giftSeek">ابحث عن دولة<input id="giftSeek" type="search" autocomplete="off" placeholder="البرازيل"></label><div id="gifts"></div>
@@ -309,10 +310,10 @@ body.clean #gear{opacity:0}body.clean #gear:hover,body.clean #gear:focus-visible
     <p>إذا هدية ما انحسبت صح، انسخ سجل تيك توك وأرسله لمن يصلح اللعبة. ما فيه أسماء.</p>
     <button id="rawCopy" type="button">نسخ سجل تيك توك</button><p id="rawNote" role="status"></p><textarea id="rawText" readonly hidden rows="4"></textarea>
   </div></details>
-  <details class="fold" name="fold"><summary>ليفل الدول والفوز</summary><div>
-  <p>نقاط أول ثلاث دول في كل سباق تُضاف إلى ليفلها، والزائد ينتقل معها إلى الليفل التالي. باقي الدول يبقى ليفلها كما هو ولا ينزل أبدًا. الليفل 1 يحتاج 600 نقطة، ثم 1200، ثم 1800، وكل ليفل أصعب من الذي قبله حتى ليفل 40. الليفل محفوظ من بث إلى بث، ولا يرجع من البداية إلا إذا ضغطت زر التصفير.</p>
+  <details class="fold" name="fold"><summary>ليفل المشاركين والفوز</summary><div>
+  <p>نقاط أول ثلاثة في كل سباق تُضاف إلى ليفلها، والزائد ينتقل معها إلى الليفل التالي. والباقي يبقى ليفلهم كما هو ولا ينزل أبدًا. الليفل 1 يحتاج 600 نقطة، ثم 1200، ثم 1800، وكل ليفل أصعب من الذي قبله حتى ليفل 40. الليفل محفوظ من بث إلى بث، ولا يرجع من البداية إلا إذا ضغطت زر التصفير.</p>
   <ol id="tally"></ol>
-  <label class="row" for="trial">شوف مميزات الليفل<select id="trial"><option value="0">بدون</option><option value="10">10: دخان بألوان العلم</option><option value="20">20: سيارتا حراسة</option><option value="30">30: لهب ملكي</option><option value="40">40: كل المميزات</option></select></label>
+  <label class="row" for="trial">شوف مميزات الليفل<select id="trial"><option value="0">بدون</option><option value="10">10: دخان ملوّن</option><option value="20">20: سيارتا حراسة</option><option value="30">30: لهب ملكي</option><option value="40">40: كل المميزات</option></select></label>
   <p>للتجربة قبل البث فقط: كل السيارات تلبس الميزة، ولا يتغير الليفل المحفوظ. كل ليفل يحتفظ بمميزات الذي قبله.</p>
   <button id="reset" type="button">تصفير الفوز والليفل</button>
   </div></details>
@@ -329,11 +330,11 @@ body.clean #gear{opacity:0}body.clean #gear:hover,body.clean #gear:focus-visible
   </div>
   <p id="remoteNo" hidden>هذه نسخة للتجربة، والتحكم من جوال ثاني لا يعمل فيها. يعمل في اللعبة من رابطها في Safari.</p>
   </div></details>
-  <p>مجسّمات السيارات من موقع Sketchfab، وعُدّلت وخُفّفت ولبست الأعلام. أصحابها: afx_cgmotion (لاندكروزر 71)، arttujulin (جي كلاس)، meeww (ديفندر)، Suyogmdk (رانجلر)، rileylane (باجيرو)، sipanbareyan (إس كلاس)، better_peter (إي كلاس)، stefrolland (بي إم M3)، kurojishi (رولز رويس)، karolmiklas (بورش 911)، temp0.crazy (فيراري)، victorhugohc (كمارو)، Bexxie (كورفيت)، Tgrrrr (جي تي آر)، roflowhale (أكورد)، razor24 (توسان). الرخصة CC BY 4.0، والبورش CC BY-SA 4.0. الأصوات من تسجيلات حقيقية من موقع Freesound، معدّلة: audible-edge (صرير الإطارات)، AQUAFOX_0101، bbjvr04، YleArkisto، rfhache، برخصة CC BY 3.0؛ وbiholao (المحرك)، Paul368، Dominik_W، برخصة CC0.</p>
+  <p>مجسّمات السيارات من موقع Sketchfab، وعُدّلت وخُفّفت. أصحابها: afx_cgmotion (لاندكروزر 71)، arttujulin (جي كلاس)، meeww (ديفندر)، Suyogmdk (رانجلر)، rileylane (باجيرو)، sipanbareyan (إس كلاس)، better_peter (إي كلاس)، stefrolland (بي إم M3)، kurojishi (رولز رويس)، karolmiklas (بورش 911)، temp0.crazy (فيراري)، victorhugohc (كمارو)، Bexxie (كورفيت)، Tgrrrr (جي تي آر)، roflowhale (أكورد)، razor24 (توسان). الرخصة CC BY 4.0، والبورش CC BY-SA 4.0. الأصوات من تسجيلات حقيقية من موقع Freesound، معدّلة: audible-edge (صرير الإطارات)، AQUAFOX_0101، bbjvr04، YleArkisto، rfhache، برخصة CC BY 3.0؛ وbiholao (المحرك)، Paul368، Dominik_W، برخصة CC0.</p>
   </div>
 </aside>
 <script src="world-pack.js"></script>
-<script type="module" src="studio.js"></script>
+<script type="module" src="drive.js"></script>
 <script type="module" src="cars/cars.js"></script>
 <script type="module" src="game.js"></script>
 </body>

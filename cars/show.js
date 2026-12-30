@@ -211,7 +211,7 @@ export class Drones {
         void main(){ float k=smoothstep(0.,1.,clamp(on*1.7-seed.x*.7,0.,1.)); vec3 p=vec3(position.xy*size,0.);
           float w=sin(position.x*9.-t*3.2)*(position.x+.5); p.y+=w*size.y*.05; p.z+=w*size.x*.05;
           vec3 far=vec3((seed.xy-.5)*size*vec2(2.6,3.2),(seed.z-.5)*size.x); p=mix(far+vec3(sin(t+seed.x*9.),cos(t*.8+seed.y*9.),0.)*size.x*.05,p,k);
-          float shine=.84+.16*sin(t*5.+seed.z*40.)+w*.12; c=vec4(tint*shine+.05,smoothstep(0.,.25,k)*step(.001,on));
+          float shine=.84+.16*sin(t*5.+seed.z*40.)+w*.12; c=vec4(tint*shine+.05,smoothstep(0.,.25,k)*step(.001,on)*step(0.,tint.x));
           vec4 m=modelViewMatrix*vec4(p,1.); gl_Position=projectionMatrix*m; gl_PointSize=cell*px*projectionMatrix[1][1]/max(1.,-m.z)*mix(.6,1.,k); }`,
       fragmentShader: `varying vec4 c; void main(){ float r=length(gl_PointCoord*2.-1.); float a=smoothstep(1.,.55,r); if(a<=.01) discard; gl_FragColor=vec4(c.rgb*(1.12-.3*r),c.a*a); }`,
     }));
@@ -227,7 +227,8 @@ export class Drones {
     const c = document.createElement('canvas'); c.width = this.wide; c.height = this.high;
     const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(img, 0, 0, c.width, c.height);
     const d = x.getImageData(0, 0, c.width, c.height).data;
-    for (let i = 0; i < d.length / 4; i++) { const lift = Math.max(0, .2 - Math.max(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]) / 255); this.col.setXYZ(i, d[i * 4] / 255 + lift, d[i * 4 + 1] / 255 + lift, d[i * 4 + 2] / 255 + lift); }
+    for (let i = 0; i < d.length / 4; i++) { if (img.dataset.bare && d[i * 4 + 3] < 90) { this.col.setXYZ(i, -1, -1, -1); continue; }      // letters alone: nothing is lit around them
+      const lift = Math.max(0, .2 - Math.max(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]) / 255); this.col.setXYZ(i, d[i * 4] / 255 + lift, d[i * 4 + 1] / 255 + lift, d[i * 4 + 2] / 255 + lift); }
     this.col.needsUpdate = true;
     this.shape = img.naturalHeight / img.naturalWidth;
     this.ready = true;
