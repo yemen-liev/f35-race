@@ -5,8 +5,7 @@ import { streaks, resume } from './events.js';
 import { Trails, Arms, Drones, Fireworks, Rings, Sparks, burning, flames, follow, glowing } from './show.js';
 import { Songs } from './songs.js';
 import { keepAll } from './store.js';
-import { LAST, LAUNCH, PODIUM, SALUTE, need, step, levelOf, ahead, strung, apart, COUNTRIES as ALL, DEFAULTS, MAX, Race, GIFTS, sameGift, said, righted, nameKey, SENTENCE, findCountry, bare, lineup, normalize } from './rules.js';
-import { room as below } from './under.js';
+import { LAST, LAUNCH, PODIUM, SALUTE, need, step, levelOf, ahead, apart, COUNTRIES as ALL, DEFAULTS, MAX, Race, GIFTS, sameGift, said, righted, nameKey, SENTENCE, findCountry, bare, lineup, normalize } from './rules.js';
 import { Reach } from './reach.js';
 
 const $ = id => document.getElementById(id);
@@ -100,7 +99,7 @@ function mayRehearse() {
   if (!confirm('نقاط البث ما زالت في السباق، والتجربة تمسحها. تبدأ التجربة؟')) return false;
   aired = '';
   store.set('race', null);
-  race.forget(); alone();
+  race.forget();
   return true;
 }
 let connected = false, bots = false, rehearsed = false;
@@ -583,7 +582,6 @@ const mic = () => { const m = el('i', { className: 'mic' }); m.innerHTML = '<svg
 // Who has just supported whom: up to three lines on the left, under the aircraft. A streak of gifts is one line that stays.
 const credits = [];
 let quiet = false;                                  // a line of its own is about to say it
-let cellar = null;                                  // the room under the game (under.js)
 if (!$('feed')) $('stage').append(el('div', { id: 'feed' }));        // the page of an earlier version may still be on the phone for one visit
 function credit(d) {                               // `d.words`: the host's own sentence instead, from the second phone, behind a microphone
   if (!(d.name || d.words) || quiet || race.phase === 'podium') return;
@@ -591,7 +589,7 @@ function credit(d) {                               // `d.words`: the host's own 
   if (!c) {
     c = { key, p: d.words ? el('p', { className: 'said' }, flag(d.country), mic(), el('span', { dir: 'auto', textContent: d.words })) : el('p', {}, flag(d.country), el('bdi', { textContent: d.name }), el('span', { textContent: 'دعم ' + COUNTRIES[d.country].name })) };
     credits.push(c); $('feed').append(c.p); if (d.words) { const t = c.p.lastChild, k = t.clientWidth / t.scrollWidth; if (k < 1) t.style.fontSize = Math.max(.72, k * .98) + 'em'; }     // a long one is written a little smaller
-     while (credits.length > (cellar?.on ? 1 : 3)) drop(credits[0]);      // over the frame there is room for one line
+    while (credits.length > 3) drop(credits[0]);
   }
   clearTimeout(c.timer); c.timer = setTimeout(drop, 5000, c);
 }
@@ -625,22 +623,6 @@ function person(f, i) {
   };
   return [seen, line, fit];
 }
-// The one who has given most in this race, for whichever country: large, in the golden frame of Blender over the stars of the room below, the picture inside it
-// and the name on its plate. It stays until somebody else is ahead; before the first support there are only the stars.
-const star = { key: '', at: 0 };
-function patron() {
-  if (!cellar?.on || Math.abs(clock - star.at) < .7) return;
-  star.at = clock;
-  const all = new Map();
-  for (const f of race.fans.values()) { const s = all.get(f.user) ?? { user: f.user, name: f.name, points: 0, most: 0 }; s.points += f.points; if (f.points > s.most) { s.most = f.points; s.country = f.country; } all.set(f.user, s); }
-  let top = null; for (const s of all.values()) if (s.points >= WORTH && s.points > (top?.points ?? 0)) top = s;
-  const key = top && [top.user, top.name, faces.get(top.user)].join('|');
-  if (!top || key === star.key) return;
-  star.key = key;
-  const [seen, line, fit] = person(top, top.country), gilt = (kind, cls) => el('img', { className: cls, src: asset(`assets/face_${kind}0.webp`), alt: '' }), box = el('div', { className: 'face' }, ...seen, gilt('frame', 'frame'), gilt('shine', 'frame shine'), line);
-  $('star').replaceChildren(box); fit(box);
-}
-function alone() { star.key = ''; $('star')?.replaceChildren(); }
 // The camera sways a little: the leader follows it slowly, so its nose stays at the very top wherever it flies.
 function atTop(dt) {
   const j = jets[lead];
@@ -969,7 +951,6 @@ function fit() {
 const v3 = new THREE.Vector3(), back = new THREE.Vector3();
 const EYE = new THREE.Vector3(), LOOK = new THREE.Vector3();
 // the camera steps back as aircraft join; `crew` follows their number smoothly
-const roomy = () => !!$('frame')?.classList.contains('split');
 let crew = race.active.length, CLOSER = 1, FRONT = -44, REAR = 50, measured = 0, under = .16, foot = 0, nudge = 0, lead = -1;   // lead: whose aircraft is first, -1 before anyone has points
 function frameCrew(dt) {
   crew += (race.active.length + (lead < 0 ? 0 : .8) - crew) * Math.min(1, dt * 1.8);
@@ -979,8 +960,6 @@ function frameCrew(dt) {
   if (clock > measured || !H) { measured = clock + 1; foot = H ? $('slot').getBoundingClientRect().top - $('stage').getBoundingClientRect().top : 0; under = H ? (foot + (race.phase === 'race' ? 0 : $('slot').offsetHeight) + W * GAP) / H : .14; }
   const up = Math.atan((1 - 2 * (under - .004 - .055)) * Math.tan(camera.fov * Math.PI / 360)), nose = EYE.z - (EYE.y - 20) / Math.tan(Math.max(.3, Math.atan2(EYE.y, EYE.z) - up));
   FRONT = Math.max(-170, Math.min(20, (nose + 11 - nudge) / CLOSER));
-  // where aircraft without support fly. With the room under the game nothing covers the foot of the picture: they start right there, their tails just inside it
-  if (roomy()) { const down = Math.atan((2 * (.955 - .055) - 1) * Math.tan(camera.fov * Math.PI / 360)); REAR = Math.max(50, (EYE.z - (EYE.y - 20) / Math.tan(Math.min(1.5, Math.atan2(EYE.y, EYE.z) + down)) - 13) / CLOSER); } else REAR = 50;
   lanes.position.x += ((race.active.length % 2 ? LANE / 2 : 0) - lanes.position.x) * Math.min(1, dt * 1.8);
 }
 frameCrew(1);
@@ -1330,7 +1309,7 @@ function frame(real) {
   if (endGate.visible && (endGate.position.z += run) > 190) endGate.visible = false;
 
   frameCrew(dt);
-  const order = race.ranking(), top = race.points[order[0]], far = (roomy() ? strung : ahead)(order.map(i => race.points[i]), WORTH);
+  const order = race.ranking(), top = race.points[order[0]], far = ahead(order.map(i => race.points[i]), WORTH);
   if (top >= WORTH) far[0] = 1;                       // whoever leads flies at the very top of the picture, right below TikTok's buttons
   showOff(race.phase === 'race' && top > 0 ? order[0] : -1);
   const first = racing && top > 0 ? order[0] : -1, throne = race.active.indexOf(first);
@@ -1482,7 +1461,7 @@ function frame(real) {
     const behind = v3.z > 1;                       // passed by the camera during a close look: nothing to point at
     j.sx = behind ? -999 : (v3.x + 1) / 2 * W; j.sy = (1 - v3.y) / 2 * H;
   });
-  atTop(dt); patron();
+  atTop(dt);
   beside(dt);
   // one row above the aircraft: every flag, the country's gift and its points
   const seated = race.active.join();
@@ -1570,18 +1549,6 @@ if (!CALM) (async () => {                              // the route comes alive 
   const [rail, flow, end] = all, long = el('i', {}, flow), box = $('route'); rail.className = 'rail'; end.className = 'end';
   box.prepend(rail, long, end); box.classList.add('alive');
 })().catch(() => {});
-if ($('under')) {                                    // the page of an earlier version may still be on the phone for one visit
-  const under = cellar = below($('frame'), asset), note = t => { $('underNote').textContent = t; };
-  $('split').checked = store.get('split', true); under.turn($('split').checked);
-  $('split').addEventListener('change', () => { store.set('split', $('split').checked); under.turn($('split').checked); });
-  $('underFilm').addEventListener('change', async () => {
-    const file = $('underFilm').files[0]; if (!file) return;
-    note('جاري فتح الفيديو…');
-    try { const saved = await under.pick(file); if (!$('split').checked) $('split').click(); note(saved ? 'تم، والفيديو محفوظ في جوالك' : 'تم، بس ما انحفظ. اختره مرة ثانية إذا قفلت اللعبة'); } catch { note('ما انفتح هذا الفيديو. جرّب فيديو ثاني'); }
-    $('underFilm').value = '';
-  });
-  $('underOwn').addEventListener('click', () => under.reset().then(() => note('رجع فيديو اللعبة'), () => note('ما اكتمل التحميل. جرّب مرة ثانية')));
-}
 $('icons').checked = store.get('icons', true); showGifts();
 $('icons').addEventListener('change', () => { store.set('icons', $('icons').checked); showGifts(); });
 for (const id of ['songs', 'sound', 'engine', 'taps']) { $(id).checked = store.get(id, true); $(id).addEventListener('change', e => store.set(id, e.target.checked)); }
@@ -1834,17 +1801,17 @@ function status({ state, user, message }) {
   const before = connected;
   onAir.state = state; onAir.note = state === 'connected' || state === 'idle' ? '' : String(message || text || '');
   if (state !== 'connected') watching = null;
-  connected = state === 'connected' || (connected && (state === 'retrying' || state === 'connecting')); cellar?.air(connected);
+  connected = state === 'connected' || (connected && (state === 'retrying' || state === 'connecting'));
   if (connected && !before) { trial = 0; $('trial').value = '0';                      // on air: the pretend audience and its points go
     hush();
     $('bots').checked = bots = false;
-    if (rehearsed) { rehearsed = false; race.forget(); alone(); [...credits].forEach(drop); }
+    if (rehearsed) { rehearsed = false; race.forget(); [...credits].forEach(drop); }
     came.comment = came.like = came.gift = log.length = given.length = 0;
     const real = store.get('real');
     if (real) { setRecord(real.wins, real.xp ?? {}); store.set('real', null); keepWins(); tally(); }
     const who = String(user || $('user').value || '?').toLowerCase();
     if (aired !== who) givers.clear();
-    if (aired && aired !== who) { race.forget(); alone(); earned.coins = earned.gifts = 0; chat.length = 0; }     // another account: another audience
+    if (aired && aired !== who) { race.forget(); earned.coins = earned.gifts = 0; chat.length = 0; }     // another account: another audience
     aired = who; reach.begin(who, Date.now());
     race.recall(store.get('viewers', []), recent(store.get('viewersAt', 0)));         // whoever named a country in an earlier broadcast need not do it again
   }

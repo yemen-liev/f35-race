@@ -564,15 +564,6 @@ export function ahead(points) {
 }
 
 /**
- * The same over the whole length of the course: the last one is back at the start, the leader at the front, and the rest are strung out
- * between them, half by rank and half by how much of the leader's support they have.
- */
-export function strung(points, worth = 30) {
-  const n = points.length, top = points[0], last = points[n - 1], lead = Math.min(1, .4 + .6 * top / worth), none = last > 0 ? 0 : 1, flown = points.filter(p => p > 0).length;
-  return points.map((p, i) => !(p > 0) ? 0 : i === 0 ? lead : lead * .92 * (.55 * (flown - 1 - i + none) / Math.max(1, n - 1) + .45 * Math.sqrt((p - last) / (top - last || 1))));
-}
-
-/**
  * Where aircraft fly side by side without touching: each keeps its lane, and those level with each other move a little
  * into the room beside them that others have left. `row` runs from left to right: { lane, z, half (its span), far (how long it is) }.
  * Nobody leaves its lane by more than `most`, changes places, or goes past the outermost lanes.
