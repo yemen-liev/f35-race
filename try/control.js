@@ -1,7 +1,7 @@
 // The host's second phone. It shows the race on the broadcasting phone and sends it orders through remote.js;
 // the game answers every order, and a button is done only when that answer has come. See "the host's second phone" in game.js.
 import { Link, relays, tidy, grouped } from './remote.js';
-import { COUNTRIES, GIFTS, said, normalize } from './rules.js';
+import { COUNTRIES, GIFTS, said, nameKey, normalize } from './rules.js';
 
 const $ = id => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
@@ -246,7 +246,7 @@ finder('giftSeek', 'giftFound', id => { gifted = id; });
 
 // The support to be sent with a sentence of the host's, and how much. `n`: the supporter's real gift it was filled from, moved as it stands.
 const mine = { words: '', many: 1, ...store.get('gift'), n: 0 };
-const keepMine = () => store.set('gift', mine), real = () => mine.n ? latest.find(l => l[0] === mine.n) : null, giver = name => name.replace(/[\p{Cf}\s@]/gu, '').toLowerCase();
+const keepMine = () => store.set('gift', mine), real = () => mine.n ? latest.find(l => l[0] === mine.n) : null, giver = nameKey;
 const byHand = () => { mine.n = 0; keepMine(); paint(); };
 function paintSetup(u) {
   const s = state;

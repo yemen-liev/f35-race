@@ -165,6 +165,20 @@ export function said(text) {
   const words = String(text).trim().split(/\s+/), bare = words.map(w => normalize(w).replace(/[^\p{L}\p{N}]/gu, '')), at = bare.findIndex((w, i) => i && GAVE.test(w));
   return at < 0 || NOBODY.test(bare[at - 1]) ? '' : words.slice(0, at).join(' ');
 }
+/** A supporter's name as it is compared: its letters and digits alone, so that one typed by hand meets the one TikTok shows. */
+export const nameKey = name => normalize(name ?? '').replace(/[^\p{L}\p{N}]/gu, '') || String(name ?? '').replace(/[\p{Cf}\s@]/gu, '');
+/**
+ * Whose support the host's sentence puts right: a supporter named in «تصحيح دعم سعد», «سعد دعم قطر» or «سعد» alone, who gave that much in this stream
+ * (`paid`: nameKey -> coins). '' for any other sentence: a name that is only greeted has sent nothing.
+ */
+export function righted(text, paid, coins) {
+  const words = String(text).trim().split(/\s+/), about = /تصحيح|صحح|تحويل|عكس|نقل|رجع|رجوع|ارجاع|ترجيع|تعديل|غلط|خطا/.test(normalize(text)) || !!said(text);
+  for (let n = words.length; n > 0; n--) for (let i = 0; i + n <= words.length; i++) {
+    const name = words.slice(i, i + n).join(' '), key = nameKey(name);
+    if ((about || n === words.length) && key && (paid.get(key) ?? 0) >= coins && !COUNTRIES.some(c => normalize(c.name) === normalize(name))) return name;
+  }
+  return '';
+}
 export const SENTENCE = 36;                        // letters of it that fit on its line
 export class Race {
   /** `starters`: the countries (as indexes in `list`) on the course when a race begins. */

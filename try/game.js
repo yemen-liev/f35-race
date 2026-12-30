@@ -5,7 +5,7 @@ import { streaks, resume } from './events.js';
 import { Trails, Arms, Drones, Fireworks, Rings, Sparks, burning, flames, follow, glowing } from './show.js';
 import { Songs } from './songs.js';
 import { keepAll } from './store.js';
-import { LAST, LAUNCH, PODIUM, SALUTE, need, step, levelOf, ahead, strung, apart, COUNTRIES as ALL, DEFAULTS, MAX, Race, GIFTS, sameGift, said, SENTENCE, findCountry, bare, lineup, normalize } from './rules.js';
+import { LAST, LAUNCH, PODIUM, SALUTE, need, step, levelOf, ahead, strung, apart, COUNTRIES as ALL, DEFAULTS, MAX, Race, GIFTS, sameGift, said, righted, nameKey, SENTENCE, findCountry, bare, lineup, normalize } from './rules.js';
 import { room as below } from './under.js';
 import { Reach } from './reach.js';
 
@@ -112,7 +112,7 @@ const given = [];                                  // the latest gifts of viewer
 const earned = { coins: 0, gifts: 0 }, chat = [], onAir = { state: 'idle', note: '' };
 let watching = null, chatN = 0, givenN = 0;
 const reach = new Reach(store.get('reach')), roads = {};      // whether TikTok still brings new people (reach.js), and the ways they came by, as TikTok names them
-const givers = new Map(), giver = name => String(name ?? '').replace(/[\p{Cf}\s@]/gu, '').toLowerCase();      // who has given in this stream, by name, and how many coins
+const givers = new Map(), giver = nameKey;      // who has given in this stream, by name, and how many coins
 let where = null;
 function take(ev) {
   where = [];
@@ -651,6 +651,8 @@ function atTop(dt) {
 function noseOf(j) { v3.copy(j.seat); v3.z -= 8 * j.root.scale.x; return (1 - v3.project(camera).y) / 2 * H; }
 let shoutTimer, lastLead = -9, lastFull = -9, lastAsk = -9, lastShout = -9;
 function shout(country, name, points) { lastShout = clock; showBanner(...(name ? [el('bdi', { textContent: name }), ' يطلق ' + COUNTRIES[country].name] : [COUNTRIES[country].name + ' تنطلق ']), flag(country), el('bdi', { dir: 'ltr', textContent: '+' + num(points) })); }      // support the host gives from the second phone has no name
+/** Support that was put right: the aircraft it now sends off flies in the name of whoever gave it. */
+function flew(name, country) { if (!['countdown', 'race'].includes(race.phase) || !race.active.includes(country)) return; lastShout = clock; showBanner(flag(country), el('bdi', { textContent: name }), ' أطلق ' + COUNTRIES[country].name); }
 function announce(country, text) { showBanner(...(country >= 0 ? [flag(country), COUNTRIES[country].name + ' '] : []), text); }
 // During a race the first aircraft flies at the very top: the board stands beside it, on the side with more room, clear of the column of flags.
 let board = null;
@@ -1984,11 +1986,11 @@ function handDo(m) {
     const coins = Math.round(+m.coins);
     if (c < 0 || !(coins >= 1 && coins <= 1e6)) return 'الدولة أو العدد غير صحيح';
     if (!connected && !aired) rehearse();          // off the air it is a rehearsal like any other: what it wins is taken back when a stream begins
-    const points = Math.round(coins * settings.coin), mine = m.as === 'name', words = clean(m.text, SENTENCE) || 'دعم ' + COUNTRIES[c].name, whose = mine ? giver(said(words)) : '';
-    if (whose && !((givers.get(whose) ?? 0) >= coins)) return `${said(words)} ما دعم بهذا العدد في هذا البث. غيّر الجملة`;
+    const points = Math.round(coins * settings.coin), mine = m.as === 'name', words = clean(m.text, SENTENCE) || 'دعم ' + COUNTRIES[c].name, whose = mine ? righted(words, givers, coins) : '';
+    if (mine && said(words) && !((givers.get(giver(said(words))) ?? 0) >= coins)) return `${said(words)} ما دعم بهذا العدد في هذا البث. غيّر الجملة`;
     if (mine && race.phase === 'podium') return 'انتظر حتى ينتهي عرض الفائز';      // nothing is written over it
     where = []; race.add(c, points, { type: 'gift' }); const to = where.at(-1); where = null;      // with no name: the boards and the winner's supporters are for viewers, the host's words are in the line below
-    if (mine) { credit({ country: c, words }); if (whose) givers.set(whose, givers.get(whose) - coins); }
+    if (mine) { credit({ country: c, words }); if (whose) { givers.set(giver(whose), givers.get(giver(whose)) - coins); flew(whose, c); } }
     log.unshift({ ev: { gift: 'دعم يدوي', name: mine ? words : 'جوال التحكم', coins }, to, points }); log.length = Math.min(log.length, 40);
   } else if (m.do === 'assign') {                  // a viewer whose gifts wait for a country is given one
     if (c < 0) return 'الدولة غير معروفة';
@@ -2007,7 +2009,7 @@ function handDo(m) {
     if (!to) return 'هذا الدعم وصل دولته قبل';
     for (const x of from < 0 ? given.filter(x => x.country < 0 && x.user === l.user) : [l]) Object.assign(x, { country: c, book: bookOf(to) });
     for (const x of log) if (x.ev.user === l.user && (x.ev.gift ?? '') === l.gift && (from < 0 ? !x.to : x.to?.country === from)) x.to = { ...to, points: x.points };
-    credit({ country: c, name: l.name, user: l.user });
+    credit({ country: c, name: l.name, user: l.user }); flew(l.name, c);
   } else if (m.do === 'set' && m.what === 'sound') { $('sound').checked = !!m.to; wake(); tellReady(); }
   else if (m.do === 'set' && m.what === 'autoNext') { settings.autoNext = $('autoNext').checked = !!m.to; store.set('settings', settings); }
   else if (m.do === 'set' && m.what === 'raceSeconds' && [...$('raceSeconds').options].some(o => +o.value === m.to)) { settings.raceSeconds = m.to; $('raceSeconds').value = m.to; store.set('settings', settings); }
