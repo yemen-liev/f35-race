@@ -4,7 +4,7 @@ import { Race, normalize, levelOf, MAX } from '../rules.js';
 
 export const CARS = {                                // who made each model is told in models/README.md and in the settings
   lc710: 'لاندكروزر', gclass3: 'جي كلاس', defender0: 'ديفندر', wrangler0: 'رانجلر', pajero1: 'باجيرو', sclass0: 'إس كلاس', eclass0: 'إي كلاس', bmwm1: 'بي إم M3', rollsroyce0: 'رولز رويس',
-  p9110: 'بورش 911', ferrari2: 'فيراري', camaro3: 'كمارو', corvette0: 'كورفيت', gtr3: 'جي تي آر', accord0: 'أكورد', tucson1: 'توسان',
+  p9110: 'بورش 911', ferrari2: 'فيراري', camaro3: 'كمارو', corvette0: 'كورفيت', gtr3: 'جي تي آر', accord0: 'أكورد', camry0: 'كامري', tucson1: 'توسان',
 };
 const IDS = Object.keys(CARS);
 
@@ -21,7 +21,7 @@ export const PAINTS = {
 // what each is mostly seen in, the likeliest first: the next one is taken when the same car is there in that colour already
 const SOLD = {
   lc710: 'sand white silver red navy', gclass3: 'black white grey olive navy', rr0: 'white black grey navy', defender0: 'green white grey sand black', wrangler0: 'red yellow black white orange', pajero1: 'white silver green sand', sclass0: 'black silver white navy', eclass0: 'silver black white grey',
-  bmwm1: 'blue white grey black yellow', rollsroyce0: 'black white wine navy', p9110: 'yellow red silver black blue', ferrari2: 'red yellow black white', camaro3: 'yellow black red orange white', corvette0: 'red blue white black yellow', gtr3: 'silver blue white orange black', accord0: 'white silver grey black', tucson1: 'blue white silver red',
+  bmwm1: 'blue white grey black yellow', rollsroyce0: 'black white wine navy', p9110: 'yellow red silver black blue', ferrari2: 'red yellow black white', camaro3: 'yellow black red orange white', corvette0: 'red blue white black yellow', gtr3: 'silver blue white orange black', accord0: 'white silver grey black', camry0: 'white black silver red grey blue', tucson1: 'blue white silver red',
 };
 
 /* ---------- the names people write. `*`: a make alone, which gives way to a model named beside it ---------- */
@@ -41,7 +41,8 @@ const NAMES = {
   camaro3: 'كمارو|كامارو|كمارو اس اس|كاميرو|كمرو|موستنج|موستنق|موستانج|موستانق|موستنغ|فورد موستنج|تشالنجر|شالنجر|تشلنجر|شلنجر|دودج تشالنجر|تشارجر|شارجر|دودج تشارجر|دودج شارجر|هيلكات|camaro|mustang|challenger|charger|hellcat|dodge challenger|dodge charger|*شفروليه|*شيفروليه|*شفرليه|*دودج|*فورد|*chevrolet|*chevy|*dodge|*ford',
   corvette0: 'كورفيت|كورفت|كورفيتت|كرفت|كورفيت سي 8|سي 8|سي8|corvette|c8|c7|vette|فايبر|viper',
   gtr3: 'جي تي ار|جيتيار|نيسان جي تي ار|جي تي ار نيسان|سكاي لاين|سكايلاين|سوبرا|تويوتا سوبرا|نيسان زد|زد 350|زد 370|زد 400|350 زد|370 زد|ار 35|ار 34|gtr|gt r|r35|r34|nissan gtr|skyline|supra|toyota supra|350z|370z|400z|rx7|rx 7|*نيسان|*nissan',
-  accord0: 'اكورد|هوندا اكورد|سيفيك|سيفك|هوندا سيفيك|كامري|كمري|تويوتا كامري|كورولا|كرولا|افالون|سوناتا|سوناتا هيونداي|النترا|ازيرا|التيما|مكسيما|ماكسيما|صني|سنترا|مازدا|مازدا 6|يارس|كيا|كي 5|كيه فايف|اوبتيما|سيراتو|ماليبو|كابرس|كابريس|توروس|كراون|لومينا|accord|honda accord|civic|camry|corolla|avalon|sonata|elantra|azera|altima|maxima|sunny|sentra|mazda|yaris|kia|k5|optima|cerato|malibu|caprice|lumina|taurus|*هوندا|*honda',
+  accord0: 'اكورد|هوندا اكورد|سيفيك|سيفك|هوندا سيفيك|كورولا|كرولا|افالون|سوناتا|سوناتا هيونداي|النترا|ازيرا|التيما|مكسيما|ماكسيما|صني|سنترا|مازدا|مازدا 6|يارس|كيا|كي 5|كيه فايف|اوبتيما|سيراتو|ماليبو|كابرس|كابريس|توروس|كراون|لومينا|accord|honda accord|civic|corolla|avalon|sonata|elantra|azera|altima|maxima|sunny|sentra|mazda|yaris|kia|k5|optima|cerato|malibu|caprice|lumina|taurus|*هوندا|*honda',
+  camry0: 'كامري|كمري|كامرى|كمرى|كاميري|تويوتا كامري|كامري تويوتا|كامري هايبرد|كامري هايبرد تويوتا|كامري جراند|كامري سبورت|camry|toyota camry|camry hybrid|toyota camry hybrid|camry xv80|camri',
   tucson1: 'توسان|توكسون|توسون|هيونداي توسان|سانتافي|سنتافي|سانتا في|باليسيد|بالسيد|كريتا|سبورتاج|سورينتو|سيلتوس|راف فور|راف 4|راف4|كرولا كروس|سي ار في|كوليوس|اكستريل|اكس تريل|جيتور|جيلي|شانجان|هافال|تيجو|شيري تيجو|ام جي|اكسبلورر|تراكس|كابتيفا|tucson|santafe|santa fe|palisade|creta|sportage|sorento|rav4|rav 4|crv|koleos|xtrail|x trail|jetour|geely|changan|haval|chery|mg|explorer|*هيونداي|*هونداي|*هيونداى|*hyundai',
 };
 const spell = text => normalize(text).split(/[^\p{L}\p{N}]+/u).filter(Boolean);

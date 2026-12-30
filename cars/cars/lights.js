@@ -15,7 +15,7 @@ export function light(scene) {
 }
 
 /** How far out the rim of each car reaches, as a share of the whole wheel: what lies beyond is rubber. */
-export const RIM = { accord0: .80, bmwm1: .835, camaro3: .825, corvette0: .765, defender0: .62, eclass0: .83, ferrari2: .735, gclass3: .585, gtr3: .75, lc710: .60, p9110: .84, pajero1: .575, rollsroyce0: .765, rr0: .80, sclass0: .835, tucson1: .795, wrangler0: .575 };
+export const RIM = { accord0: .80, bmwm1: .835, camaro3: .825, camry0: .80, corvette0: .765, defender0: .62, eclass0: .83, ferrari2: .735, gclass3: .585, gtr3: .75, lc710: .60, p9110: .84, pajero1: .575, rollsroyce0: .765, rr0: .80, sclass0: .835, tucson1: .795, wrangler0: .575 };
 // In metres from the middle of the car, the same on both sides. eyes: the lenses of its headlamps, across, up and how large. pipes: across and up. tail: a red lamp the model has only as a dark shape: its middle and half its size. guard: bars in front of the lamps end here along the car, and are not lit as lenses are. rings: the colours of a scanned car's wheels from the axle outwards, front and back. open: how much air reaches the paint at the least, for a model of few large faces. lens: round lamps that are not red: from where to where across and up, its kind and its colour. stray: the scanned car was red and its picture kept some of it beside the lamps: that is paint too. bare, plate: in front of a scanned car, what its picture wrongly has as paint: how far to each side, from where up to where. rim: the metal of its wheels where the model has none: colour, how rough, how much of a metal.
 const PLACES = {
   lc710: { eyes: [[.514, .958, .078]], pipes: [[.56, .40]] },
@@ -34,6 +34,7 @@ const PLACES = {
   corvette0: { eyes: [[.661, .662, .034]], pipes: [[-.173, .326], [-.058, .326], [.058, .326], [.173, .326]] },
   gtr3: { eyes: [[.68, .688, .034], [.766, .709, .024]], pipes: [[-.719, .41], [-.585, .41], [.585, .41], [.719, .41]] },
   accord0: { eyes: [[.70, .665, .026], [.60, .655, .026]], pipes: [[-.617, .333], [.617, .333]], rings: ['4141412f2f2f3636363c3c3c4040404141413c3c3c3b3b3b3535353737373939394343433b3b3b3535353737372424241111110b0b0b272727', '2626262727272b2b2b3535354040404242423e3e3e2f2f2f3434343232323333333939394747473e3e3e4141412f2f2f1414140c0c0c060606'] },
+  camry0: { eyes: [[.775, .755, .028], [.775, .72, .028]], pipes: [[-.56, .30], [.56, .30]] },
   tucson1: { eyes: [[.722, .898, .026], [.795, .906, .022]], pipes: [[.41, .339], [.517, .339]] },
 };
 /** Reads from a shape where its cabin, lamps and pipes are, and tells every corner of a coloured lamp where on that lamp it lies. */
