@@ -258,6 +258,25 @@ export class Race {
     this.add(v.country, pts, { ...ev, type: 'like' });
   }
 
+  /**
+   * The host gives a country to a viewer whose gifts wait for one, as if the viewer had named it: what waited counts at once,
+   * and all their support goes to it from now on. Returns the points that had waited; 0 when nothing of theirs waits.
+   */
+  assign(key, country) {
+    const v = this.viewers.get(key);
+    if (!v || v.country >= 0 || !(v.pending > 0) || !this.list[country]) return 0;
+    const ev = { type: 'gift', user: key, name: v.name }, held = v.pending;
+    this.viewer(key);                 // among the latest again: the ones kept on the device
+    v.country = country;
+    v.pending = 0;
+    v.gave = true;
+    this.enlist(country, v.name);
+    this.notify('join', { country, name: v.name });
+    this.add(country, held, ev);
+    this.likes(v, ev);
+    return held;
+  }
+
 
   /** A real stream begins: nothing from the rehearsal counts in it. */
   forget() {

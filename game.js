@@ -612,7 +612,7 @@ function atTop(dt) {
 // how far down the screen its nose is; its own place, also while it flies a figure
 function noseOf(j) { v3.copy(j.seat); v3.z -= 8 * j.root.scale.x; return (1 - v3.project(camera).y) / 2 * H; }
 let shoutTimer, lastLead = -9, lastFull = -9, lastAsk = -9, lastShout = -9;
-function shout(country, name, points) { lastShout = clock; showBanner(el('bdi', { textContent: name }), ' يطلق ' + COUNTRIES[country].name, flag(country), el('bdi', { dir: 'ltr', textContent: '+' + num(points) })); }
+function shout(country, name, points) { lastShout = clock; showBanner(...(name ? [el('bdi', { textContent: name }), ' يطلق ' + COUNTRIES[country].name] : [COUNTRIES[country].name + ' تنطلق ']), flag(country), el('bdi', { dir: 'ltr', textContent: '+' + num(points) })); }      // support the host gives from the second phone has no name
 function announce(country, text) { showBanner(...(country >= 0 ? [flag(country), COUNTRIES[country].name + ' '] : []), text); }
 // During a race the first aircraft flies at the very top: the board stands beside it, on the side with more room, clear of the column of flags.
 let board = null;
@@ -1875,6 +1875,87 @@ if (local) {
   es.addEventListener('live', e => live(JSON.parse(e.data)));
 } else if (window.claude) { $('link').hidden = true; $('nolink').hidden = false; } // previews cannot open connections
 else { $('keyRow').hidden = false; $('key').value = store.get('key', ''); $('keyHelp').hidden = !!$('key').value; }
+
+/* ---------- the host's second phone: control.html drives this game through remote.js. Until it is turned on in the panel none of this runs, and remote.js is not even fetched ---------- */
+const far = { on: false, code: '', ...store.get('remote', {}) }, BOOT = Math.random().toString(36).slice(2, 10);
+let hand = null, handKit = null, handUp = 0, handSeen = 0, handN = 0, handBeat = 0;
+const handNear = () => Date.now() - handSeen < 12000;
+function handTell(failed) {
+  $('remoteBox').hidden = !far.on;
+  if (!far.on) return;
+  $('remoteCode').textContent = far.code ? far.code.slice(0, 5) + '-' + far.code.slice(5) : '…';
+  $('remoteNote').textContent = failed ? '✗ تعذّر تشغيل التحكم. تأكد من الإنترنت، ثم أطفئه وشغّله من جديد.'
+    : (handUp ? '✓ اللعبة متصلة بخط التحكم' : '✗ اللعبة لم تتصل بخط التحكم بعد. تأكد من الإنترنت') + '\n' + (handNear() ? '✓ الجوال الثاني متصل الآن' : '✗ الجوال الثاني غير متصل الآن');
+  $('remoteNote').className = !failed && handUp && handNear() ? 'ok' : '';
+}
+/** What the second phone shows: the race as it stands, whose support waits for a country, and the switches. */
+function handState() {
+  const held = [...race.viewers].filter(([, v]) => v.country < 0 && v.pending > 0).reverse();
+  return { k: 'state', boot: BOOT, n: ++handN, now: Date.now(), phase: race.phase, left: Math.max(0, Math.ceil(race.left)), live: connected, coin: settings.coin, sound: $('sound').checked, raceSeconds: settings.raceSeconds, autoNext: !!settings.autoNext,
+    row: race.ranking().map(i => [COUNTRIES[i].id, race.points[i], race.bank[i]]), held: held.slice(0, 20).map(([key, v]) => [key, v.name ?? '', v.pending]), more: Math.max(0, held.length - 20) };
+}
+/** Does what the second phone asked. Returns '' when done, or why not, in words for the host. */
+function handDo(m) {
+  const c = COUNTRIES.findIndex(x => x.id === m.country);
+  if (m.do === 'start') { if (race.phase !== 'lobby' && race.phase !== 'wait') return 'السباق بدأ قبل'; wake(); race.start(true); awake(); }
+  else if (m.do === 'stop') { if (race.phase === 'lobby' || race.phase === 'wait') return 'لا يوجد سباق الآن'; race.stop(!!aired); }
+  else if (m.do === 'support') {                   // counts as a gift of that many coins from nobody: no supporter's name comes of it
+    const coins = Math.round(+m.coins);
+    if (c < 0 || !(coins >= 1 && coins <= 1e6)) return 'الدولة أو العدد غير صحيح';
+    if (!connected && !aired) rehearse();          // off the air it is a rehearsal like any other: what it wins is taken back when a stream begins
+    const points = Math.round(coins * settings.coin);
+    where = []; race.add(c, points, { type: 'gift' }); const to = where.at(-1); where = null;
+    log.unshift({ ev: { gift: 'دعم يدوي', name: 'جوال التحكم', coins }, to, points }); log.length = Math.min(log.length, 40);
+  } else if (m.do === 'assign') {                  // a viewer whose gifts wait for a country is given one
+    if (c < 0) return 'الدولة غير معروفة';
+    where = []; const held = race.assign(String(m.key), c), to = where.filter(d => d.type === 'gift').at(-1); where = null;
+    if (!held) return 'هذا الدعم وصل دولته قبل';
+    for (const l of log) if (!l.to && l.ev.user === m.key) l.to = { ...to, points: l.points };
+  } else if (m.do === 'set' && m.what === 'sound') { $('sound').checked = !!m.to; wake(); tellReady(); }
+  else if (m.do === 'set' && m.what === 'autoNext') { settings.autoNext = $('autoNext').checked = !!m.to; store.set('settings', settings); }
+  else if (m.do === 'set' && m.what === 'raceSeconds' && [...$('raceSeconds').options].some(o => +o.value === m.to)) { settings.raceSeconds = m.to; $('raceSeconds').value = m.to; store.set('settings', settings); }
+  else return 'أمر غير معروف';
+  if (aired) keep();
+  if ($('panel').classList.contains('open')) showCame();
+  return '';
+}
+function handHear(m) {
+  handSeen = Date.now();
+  if (m.k === 'cmd') {
+    let why;
+    try { why = handKit.timely(m) ? handDo(m) : 'ساعة أحد الجوالين غير مضبوطة'; } catch (e) { console.error(e); why = 'تعذّر التنفيذ'; }
+    hand?.send({ k: 'ack', re: m.id, ok: !why, why });
+  }
+  hand?.send(handState());
+}
+async function handOn() {
+  if (hand || !far.on) return;
+  handKit ??= await import('./remote.js');
+  if (hand || !far.on) return;
+  if (!handKit.tidy(far.code)) { far.code = handKit.newCode(); store.set('remote', far); }
+  const mine = hand = new handKit.Link({ code: far.code, role: 'game', brokers: handKit.relays(location), hear: handHear, tell: n => { if (hand === mine) { handUp = n; handTell(); } } });
+  handBeat = setInterval(() => { if (handNear()) mine.send(handState()); if ($('panel').classList.contains('open')) handTell(); }, 1000);
+  handTell();
+  await mine.open();
+}
+function handOff() { clearInterval(handBeat); hand?.close(); hand = null; handUp = handSeen = 0; handTell(); }
+const handStart = () => handOn().catch(e => { console.error(e); handOff(); handTell(true); });
+if (!$('remoteOn')) { /* the page of an earlier version may still be on the phone for one visit: it has no such switch */ }
+else if (globalThis.ASSETS || window.claude) { $('remoteOn').disabled = true; $('remoteNo').hidden = false; }      // a try-out copy cannot open connections
+else {
+  $('remoteOn').checked = far.on;
+  $('remoteOn').addEventListener('change', e => { far.on = e.target.checked; store.set('remote', far); if (far.on) handStart(); else handOff(); });
+  $('remoteNew').addEventListener('click', () => { handOff(); far.code = ''; $('remoteLink').hidden = true; handStart(); });
+  $('remoteCopy').addEventListener('click', async () => {
+    if (!far.code) return;
+    const link = new URL('control.html', location.href.split(/[?#]/)[0]).href + '#' + far.code;
+    try { await navigator.clipboard.writeText(link); $('remoteCopy').textContent = '✓ انتسخ الرابط'; setTimeout(() => { $('remoteCopy').textContent = 'انسخ رابط صفحة التحكم'; }, 2500); }
+    catch { $('remoteLink').hidden = false; $('remoteLink').value = link; $('remoteLink').select(); }
+  });
+  addEventListener('online', () => hand?.wake());
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) hand?.wake(); });
+  if (far.on) handStart();
+}
 
 /* ---------- start ---------- */
 let ready;   // pictures first shown at the start and the win, fetched early so a weak network cannot spoil them

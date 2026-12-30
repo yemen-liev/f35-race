@@ -21,5 +21,5 @@ self.addEventListener('fetch', e => {
   const req = e.request, path = req.url.startsWith(base) ? req.url.slice(base.length).split(/[?#]/)[0] : null;
   if (req.method !== 'GET' || path === null || req.headers.has('range') || req.url.includes('?v=')) return;
   if (/^assets\/[\w.-]+$/.test(path)) { if (!path.endsWith('.mp4')) e.respondWith(kept(req)); }      // a film is asked for in pieces: left to the browser
-  else if (/^(index\.html|[\w-]+\.js)?$/.test(path) && path !== 'sw.js') e.respondWith(newest(req));
+  else if (/^((index|control)\.html|[\w-]+\.js)?$/.test(path) && path !== 'sw.js') e.respondWith(newest(req));
 });

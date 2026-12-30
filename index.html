@@ -184,6 +184,7 @@ aside button{background:#f3dcb9;border-radius:8px;min-height:46px;padding:6px 16
 aside button.main{background:var(--red);color:#fff;font-size:19px}
 #status{background:#f3dcb9;border-radius:8px;padding:10px 12px 6px}
 #status.ok{background:#1f6b3a;color:#fff}#status.bad{background:var(--ink);color:#fff}
+#remoteCode{display:block;font:700 27px/1.5 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.06em}#remoteNote{background:#f3dcb9;border-radius:8px;padding:10px 12px 6px;white-space:pre-line}#remoteNote.ok{background:#1f6b3a;color:#fff}
 .trio{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.trio button{padding-inline:2px;font-size:14px}
 #guestNote:empty{display:none}
 #teams{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:10px;max-height:330px;overflow-y:auto;overscroll-behavior:contain}
@@ -327,6 +328,19 @@ body.clean #gear{opacity:0}body.clean #gear:hover,body.clean #gear:focus-visible
   <label class="row" for="trial">شوف مميزات الليفل<select id="trial"><option value="0">بدون</option><option value="10">10: دخان بألوان العلم</option><option value="20">20: طائرتا حراسة</option><option value="30">30: لهب ملكي</option><option value="40">40: كل المميزات</option></select></label>
   <p>للتجربة قبل البث فقط: كل الطائرات تلبس الميزة، ولا يتغير الليفل المحفوظ. كل ليفل يحتفظ بمميزات الذي قبله.</p>
   <button id="reset" type="button">تصفير الفوز والليفل</button>
+  </div></details>
+  <details class="fold" name="fold"><summary>التحكم من جوال ثاني</summary><div>
+  <p>تتحكم باللعبة من جوال ثاني وأنت على البث، ولا يظهر شيء على الشاشة: تبدأ السباق وتوقفه، وتعطي أي دولة دعمًا، وتوزّع دعم من لم يكتب اسم دولته. اربط الجوالين قبل البث.</p>
+  <label class="check" for="remoteOn"><input type="checkbox" id="remoteOn">تشغيل التحكم من جوال ثاني</label>
+  <div id="remoteBox" hidden>
+  <p id="remoteNote" role="status"></p>
+  <p>الكود <b id="remoteCode" dir="ltr"></b></p>
+  <button id="remoteCopy" type="button">انسخ رابط صفحة التحكم</button><textarea id="remoteLink" dir="ltr" readonly hidden rows="3"></textarea>
+  <p>افتح الرابط في الجوال الثاني، أو افتح صفحة التحكم هناك واكتب الكود. يبقى الكود محفوظًا في الجوالين، فتربطهما مرة واحدة.</p>
+  <button id="remoteNew" type="button">كود جديد</button>
+  <p>«كود جديد» يفصل أي جوال مربوط بالكود الحالي.</p>
+  </div>
+  <p id="remoteNo" hidden>هذه نسخة للتجربة، والتحكم من جوال ثاني لا يعمل فيها. يعمل في اللعبة من رابطها في Safari.</p>
   </div></details>
   </div>
 </aside>
