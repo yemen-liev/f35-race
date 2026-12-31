@@ -2,8 +2,9 @@
 // The link brings everything it needs, so nothing has to be typed or touched in there. The control page on the phone does the rest.
 import { apply, store, unpack } from './pack.js';
 
-const given = await unpack(location.hash), frame = document.getElementById('game'), note = document.getElementById('note');
-if (location.hash) history.replaceState(null, '', location.pathname);      // the key does not stay in sight in an address bar
+// Some programs drop what comes after the # of a link. The second link of the page that makes them says it after a ? as well.
+const given = await unpack(location.hash) ?? await unpack(location.search), copied = location.search === '?window', frame = document.getElementById('game'), note = document.getElementById('note');
+if (given) history.replaceState(null, '', location.pathname + '?window');      // the key does not stay in sight in an address bar; and whoever copies the address from there is told it is not the link
 if (given) {
   store.set('user', given.user); store.set('key', given.key);
   if (given.code) store.set('remote', { on: true, code: given.code });
@@ -22,7 +23,8 @@ function look() {
   const wrong = idle && tried && /المفتاح|اسم الحساب|اسم المستخدم|الصق/.test(said);       // trying again would not help
   if (idle && !wrong && $('user').value && $('key').value && Date.now() - tried > (Date.now() - since < LONG ? AGAIN : LATER)) { tried = Date.now(); $('join').requestSubmit(); }
   const mute = Date.now() - quiet > 6000 && $('sound').checked && /✗ الصوت متوقف/.test($('ready').textContent);
-  const say = been ? '' : !$('user').value || !$('key').value ? 'الرابط ناقص. انسخه كامل من صفحة التجهيز.' : wrong ? said : mute ? 'الصوت متوقف. اضغط على الصورة مرة.' : '';
+  const say = been ? '' : !$('user').value || !$('key').value ? (copied ? 'هذا عنوان نافذة المشاهدة. ارجع لصفحة التجهيز واضغط «انسخ الرابط».' : 'الرابط وصل ناقص. من صفحة التجهيز انسخ «الرابط الثاني».') : wrong ? said
+    : innerWidth > innerHeight ? 'المقاس مو مضبوط. في إعدادات المصدر اكتب العرض 1080 والارتفاع 1920.' : mute ? 'الصوت متوقف. اضغط على الصورة مرة.' : '';
   note.hidden = !say; if (note.textContent !== say) note.textContent = say;
 }
 

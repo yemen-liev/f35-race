@@ -45,6 +45,7 @@ for (const [id, name, w, left] of [['open', 'f35game', across, 20], ['board', 'f
   if (win) { e.preventDefault(); win.focus(); }
 });
 
+let second = '';
 async function make() {
   const user = account($('user').value), key = $('key').value.trim();
   for (const id of ['made', 'how', 'phone']) $(id).hidden = true;
@@ -53,7 +54,7 @@ async function make() {
   $('user').value = user;
   store.set('user', user); store.set('key', key); store.set('laptopCode', code);
   const own = gather(), link = new URL('live.html', location.href.split(/[?#]/)[0]).href + '#' + await pack({ user, key, code, own });
-  $('link').value = $('open').href = link;
+  $('link').value = $('open').href = link; second = link.replace('#', '?');
   $('with').textContent = own?.xp ? 'ومعه إعداداتك وليفل الدول من هذا الجهاز.' : own ? 'ومعه إعداداتك من هذا الجهاز.' : '';
   const panel = new URL('../control.html', location.href).href;
   $('panel').href = panel; $('board').href = `${panel}#${code}`;      // the control page takes the code from its address and keeps it
@@ -63,8 +64,9 @@ async function make() {
   check(user, key);
 }
 $('form').addEventListener('submit', e => { e.preventDefault(); make(); });
-$('copy').addEventListener('click', async () => {
-  try { await navigator.clipboard.writeText($('link').value); $('copy').textContent = '✓ انتسخ'; setTimeout(() => { $('copy').textContent = 'انسخ الرابط'; }, 2500); }
-  catch { $('link').focus(); $('link').select(); $('copy').textContent = 'انسخه من المربع'; }
+for (const [id, name, text] of [['copy', 'انسخ الرابط', () => $('open').href], ['copy2', 'انسخ الرابط الثاني', () => second]]) $(id).addEventListener('click', async () => {
+  $('link').value = text();
+  try { await navigator.clipboard.writeText(text()); $(id).textContent = '✓ انتسخ'; setTimeout(() => { $(id).textContent = name; }, 2500); }
+  catch { $('link').focus(); $('link').select(); $(id).textContent = 'انسخه من المربع'; }
 });
 if ($('user').value && $('key').value) make();

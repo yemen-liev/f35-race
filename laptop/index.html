@@ -32,7 +32,8 @@ button{border:0;cursor:pointer;font:inherit;touch-action:manipulation}
 a{color:var(--gold-hi);text-underline-offset:4px}
 #said:not(:empty){margin-top:10px}#said.ok{color:var(--green)}#said.bad{color:var(--amber)}
 .care{color:var(--amber);font-size:14.5px;margin-top:10px}
-.ghost{display:grid;place-items:center;min-height:52px;margin:12px 0 10px;padding:6px 14px 2px;border-radius:15px;border:1px solid var(--gold);color:var(--gold-hi);text-decoration:none;font-size:18px;text-align:center}
+details{margin-top:12px}summary{cursor:pointer;color:var(--gold-hi);padding:6px 0}
+.ghost{display:grid;width:100%;background:none;place-items:center;min-height:52px;margin:12px 0 10px;padding:6px 14px 2px;border-radius:15px;border:1px solid var(--gold);color:var(--gold-hi);text-decoration:none;font-size:18px;text-align:center}
 #board{margin-bottom:2px}
 .pair{display:flex;align-items:center;justify-content:space-between;gap:20px}
 #qr{flex:none;width:168px;border-radius:14px;overflow:hidden;background:#fff}#qr svg{display:block;width:100%}
@@ -62,6 +63,10 @@ bdi{unicode-bidi:isolate;white-space:nowrap}
   <button class="main" id="copy" type="button">انسخ الرابط</button>
   <p class="care">الرابط فيه مفتاحك. لا ترسله لأحد ولا تطلّعه في البث.</p>
   <p class="hint" id="with"></p>
+  <details><summary>طلع لك في البرنامج «الرابط وصل ناقص»؟</summary>
+    <p class="hint">بعض البرامج تقص آخر الرابط. هذا ما ينقص. الفرق أن مفتاحك يمر على خادم <bdi>GitHub</bdi> اللي فيه اللعبة، أما الرابط الأول فمفتاحه ما يطلع من جهازك إلا لخدمة <bdi>Euler Stream</bdi>.</p>
+    <button class="ghost" id="copy2" type="button">انسخ الرابط الثاني</button>
+  </details>
   <a class="ghost" id="open" target="_blank">شوف اللعبة هنا بحجم جوال</a>
   <p class="hint">للمشاهدة قبل البث. سكّر نافذتها قبل ما تبدأ، عشان ما تشتغل لعبتين مع بعض.</p>
 </section>

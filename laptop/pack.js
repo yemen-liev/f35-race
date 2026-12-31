@@ -43,7 +43,7 @@ export async function pack({ user, key, code, own }) {
 
 /** What pack() wrote, or null when it is not a whole link. `s` is given back as it came, to tell a new link from the same one. */
 export async function unpack(text) {
-  const q = new URLSearchParams(text.replace(/^#/, '')), user = q.get('u'), key = q.get('k'), s = q.get('s');
+  const q = new URLSearchParams(text.replace(/^[#?]/, '')), user = q.get('u'), key = q.get('k'), s = q.get('s');
   if (!user || !key) return null;
   let own = null;
   if (s) try {
