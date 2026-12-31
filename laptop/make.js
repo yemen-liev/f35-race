@@ -28,6 +28,23 @@ function check(user, key) {
   mine.connect(user, key);
 }
 
+/** The square a phone's camera reads: the address of the control page with its code. */
+function square(text) {
+  const q = globalThis.qrcode?.(0, 'M'); if (!q) return;
+  q.addData(text); q.make();
+  const n = q.getModuleCount(), all = n + 8; let d = '';
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) d += `M${x + 4} ${y + 4}h1v1h-1z`;
+  $('qr').innerHTML = `<svg viewBox="0 0 ${all} ${all}" shape-rendering="crispEdges"><path fill="#fff" d="M0 0h${all}v${all}H0z"/><path fill="#1a110b" d="${d}"/></svg>`;
+}
+
+// A window of its own in the shape of a phone, as tall as this screen allows: the game at the left, the control page beside it.
+const tall = Math.max(560, Math.min(960, screen.availHeight - 110)), across = Math.round(tall * 9 / 16);
+for (const [id, name, w, left] of [['open', 'f35game', across, 20], ['board', 'f35control', 430, across + 60]]) $(id).addEventListener('click', e => {
+  if (innerWidth <= 560) return;                                     // on a phone it opens as any page
+  const win = window.open($(id).href, name, `popup=yes,width=${w},height=${tall},left=${left},top=20`);
+  if (win) { e.preventDefault(); win.focus(); }
+});
+
 async function make() {
   const user = account($('user').value), key = $('key').value.trim();
   for (const id of ['made', 'how', 'phone']) $(id).hidden = true;
@@ -38,7 +55,9 @@ async function make() {
   const own = gather(), link = new URL('live.html', location.href.split(/[?#]/)[0]).href + '#' + await pack({ user, key, code, own });
   $('link').value = $('open').href = link;
   $('with').textContent = own?.xp ? 'ومعه إعداداتك وليفل الدول من هذا الجهاز.' : own ? 'ومعه إعداداتك من هذا الجهاز.' : '';
-  $('panel').href = new URL('../control.html', location.href).href;
+  const panel = new URL('../control.html', location.href).href;
+  $('panel').href = panel; $('board').href = `${panel}#${code}`;      // the control page takes the code from its address and keeps it
+  square(`${panel}#${code}`);
   $('code').textContent = grouped(code);
   for (const id of ['made', 'how', 'phone']) $(id).hidden = false;
   check(user, key);
