@@ -124,18 +124,34 @@ function medals() {
 /* ---------- the picture ---------- */
 let W = 0, H = 0, G = {}, white, glow, rim, cut = {}, ready = false;
 const tint = sheet(1, 1), tc = tint.getContext('2d'), faces = new Map(), tokenPics = new Map();
+/**
+ * What viewers see is this picture under TikTok's own buttons: two rows of them on top, and the line they write in at the bottom. So the
+ * ground fills the whole picture, but the medals stand below those rows and the last lane above that line. Answers how much is kept
+ * free at the top and at the bottom, in widths of the picture. A picture of 9 by 16 (a streaming program) sits between the clock
+ * and the line, as the one on the recording does: its board begins .156 down and ends at the very bottom. A whole phone is taller and goes under both:
+ * the rows end .222 down on a viewer's Android and .274 on an iPhone, the line begins .144 up and .18. What a browser keeps of the screen for itself, above the page and below it, is free already.
+ */
+function edges(w, h) {
+  if (trial) return [0, 0];
+  const android = /Android/.test(navigator.userAgent), phone = window === window.top && innerWidth <= 760 && (android || /iPhone|iPod/.test(navigator.userAgent));
+  const tall = phone ? Math.max(screen.height, screen.width, h) : h, bar = android ? 80 : tall < 800 ? 20 : [812, 844, 896, 926].includes(tall) ? 47 : 60;      // what stands above the page: an iPhone's clock; an Android's clock and the address
+  const above = Math.min(tall - h, bar), below = tall - h - above;
+  const s = Math.max(0, Math.min(1, (tall / w - 16 / 9) / (2.16 - 16 / 9)));
+  return [Math.max(0, .156 + .107 * s - above / w), Math.max(0, .185 * s - below / w)];
+}
 function size() {
   const box = $('stage').getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 3);
   if (!box.width || !box.height) return false;
   const w = Math.max(270, Math.min(1080, Math.round(box.width * dpr))), h = Math.round(w * box.height / box.width);
   if (w === W && h === H) return true;
   W = view.width = w; H = view.height = h;
-  const top = Math.round(.115 * W), foot = trial ? Math.round(.04 * W) : 0, lane = (H - top - foot) / lanes.length, strip = Math.round(.032 * W);
+  const [up, low] = edges(box.width, box.height), high = Math.round(up * W); $('stage').style.setProperty('--up', high / W * 100 + 'cqw');
+  const top = high + Math.round(.115 * W), foot = trial ? Math.round(.04 * W) : Math.round(low * W), lane = (H - top - foot) / lanes.length, strip = Math.round(.032 * W);
   const dw = Math.round(Math.min(lane * 1.42, .21 * W)), dh = Math.round(dw * FH / FW), pad = dw * 40 / FW, nose = dw * 52 / FW;      // how much of its picture is empty behind the tail, and before the nose
   // the start of a lane, measured on the recording against the height of its lanes: the lane's gift at the very left, half a lane
   // high; a little further the flag; and the horse's tail a lane and a third from the edge. `behind`: between the flag and the tail it follows
   const u = dw / 1.42, fw = Math.round(.43 * u), fh = Math.round(fw * .72), icon = Math.round(.5 * u), left = .045 * u, behind = .19 * u;
-  G = { top, foot, lane, strip, dw, dh, pad, fw, fh, icon, left, behind, tok: Math.round(Math.min(lane * .62, .06 * W)), from: 1.34 * u + dw / 2 - pad, to: W - strip - dw / 2 + nose };
+  G = { top, foot, up: high, lane, strip, dw, dh, pad, fw, fh, icon, left, behind, tok: Math.round(Math.min(lane * .62, .06 * W)), from: 1.34 * u + dw / 2 - pad, to: W - strip - dw / 2 + nose };
   G.gp = Math.round(dw * GP / FW); tint.width = dw + 2 * G.gp; tint.height = dh + 2 * G.gp;
   fitSheets(); dress();
   return true;
@@ -154,7 +170,7 @@ function fitSheets() {
 }
 /** What does not change from one moment to the next is drawn once, at the size of this screen: the ground, the line, the flags, the names. */
 function dress() {
-  const { top, foot, lane, strip, fw, fh, tok } = G, n = lanes.length, px1 = Math.max(1, Math.round(W / 540)), row = i => Math.round(top + i * lane);
+  const { top, foot, up, lane, strip, fw, fh, tok } = G, n = lanes.length, px1 = Math.max(1, Math.round(W / 540)), row = i => Math.round(top + i * lane);
   const back = G.back = sheet(W, H), b = back.getContext('2d');
   b.fillStyle = '#0b0b0b'; b.fillRect(0, 0, W, H);
   for (let i = 0; i < n; i++) {
@@ -162,9 +178,11 @@ function dress() {
     g.addColorStop(0, hi); g.addColorStop(1, lo); b.fillStyle = g; b.fillRect(0, y, W, h);
     b.fillStyle = '#0000002e'; b.fillRect(0, y + h - 1, W, 1);
   }
+  if (!trial) for (const [y, h] of [[0, up], [H - foot, foot]]) { b.fillStyle = '#255a22'; b.fillRect(0, y, W, h); }      // the ground goes on to the edges of the screen, under TikTok's buttons
   const sq = strip / 2;                            // the line
-  b.fillStyle = '#0b0b0b'; b.fillRect(W - strip - px1, top, px1, H - top - foot);
-  for (let y = top, k = 0; y < H - foot - 1; y += sq, k++) for (let c = 0; c < 2; c++) { b.fillStyle = (k + c) % 2 ? '#141414' : '#f3dc8c'; b.fillRect(Math.round(W - strip + c * sq), Math.round(y), Math.ceil(sq), Math.min(Math.ceil(sq) + 1, H - foot - Math.round(y))); }
+  b.fillStyle = '#0b0b0b'; b.fillRect(W - strip - px1, top, px1, H - top - (trial ? foot : 0));
+  const end = trial ? H - foot : H;
+  for (let y = top, k = 0; y < end - 1; y += sq, k++) for (let c = 0; c < 2; c++) { b.fillStyle = (k + c) % 2 ? '#141414' : '#f3dc8c'; b.fillRect(Math.round(W - strip + c * sq), Math.round(y), Math.ceil(sq), Math.min(Math.ceil(sq) + 1, end - Math.round(y))); }
   // the marks between the lanes: they run back under the horses, so they are a strip wider than the screen by one step of theirs
   const span = G.span = Math.round(W / 3), marks = G.marks = sheet(W + span, H - foot), m = marks.getContext('2d'), dash = Math.round(.12 * W), thick = Math.max(2, Math.round(lane * .035));
   m.fillStyle = '#ffffff2e';
@@ -438,7 +456,7 @@ order(); lanes.forEach(l => { l.y = l.row; });
 medals();
 if (trial) setInterval(pretend, 320);
 requestAnimationFrame(draw);
-const game = { take, fly, host, show, setGift, relap, zero, seat, setCountry, popLoud, pop, onwake: null, singing: null, get awake() { return holds(); }, get audio() { return audio; }, lanes, race, order, get cost() { return cost; }, get trial() { return trial; }, set quiet(on) { quiet = !!on; } };
+const game = { take, fly, host, show, setGift, relap, zero, seat, setCountry, popLoud, pop, onwake: null, singing: null, get awake() { return holds(); }, get audio() { return audio; }, lanes, race, order, get cost() { return cost; }, get place() { return { top: G.top, foot: G.foot, lane: G.lane }; }, get trial() { return trial; }, set quiet(on) { quiet = !!on; } };
 const sheets = Promise.all(['horse60.webp', 'horse60_glow.webp', 'horse60_rim.webp'].map(picture));
 // on its own address the game is linked to the host's stream and to the control page (air.js); the page for trying it out has neither
 if (!trial) await import('./air.js').then(m => m.begin(game)).catch(e => console.error(e));
