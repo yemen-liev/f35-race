@@ -17,6 +17,8 @@ const LONG = [[60, 'دقيقة'], [120, 'دقيقتان'], [180, '3 دقائق']
 const PHASE = { lobby: 'لا يوجد سباق الآن', wait: 'الطائرات جاهزة وتنتظر أول دعم', countdown: 'العد التنازلي', race: 'السباق شغّال', finish: 'خط النهاية', podium: 'عرض الفائز' };
 
 let link = null, code = '', state = null, heardAt = 0, skew = 0, up = 0, hello = 0;
+let playing = store.get('game') === 'horses' ? 'horses' : 'f35';      // which of the two games this page drives: each is on a line of its own, found by the same code
+const horses = () => playing === 'horses';
 let target = '', extra = [], openKey = '', sureAt = 0;
 let setup = null, latest = [], paid = new Map(), talk = [];         // what else the game lets this phone change, and the latest comments
 const waiting = new Map();                         // orders the game has not answered yet
@@ -27,7 +29,7 @@ function join(next) {
   link?.close(); clearInterval(hello);
   code = next; state = setup = null; talk = []; latest = []; heardAt = up = 0;
   store.set('code', code);
-  link = new Link({ code, role: 'control', brokers: relays(location), hear, tell: n => { up = n; if (n) greet(); paint(); } });
+  link = new Link({ code: horses() ? code + ' horses' : code, role: 'control', brokers: relays(location), hear, tell: n => { up = n; if (n) greet(); paint(); } });
   link.open().catch(() => say('هذا المتصفح لا يدعم الربط. افتح الصفحة من Safari أو Chrome.'));
   hello = setInterval(() => { greet(); paint(); }, 3000);      // the game speaks only while somebody listens
   paint();
@@ -85,20 +87,23 @@ const clock = s => s.phase === 'race' ? `${Math.floor(s.left / 60)}:${String(s.l
 
 function paint() {
   const paired = !!code, on = answering();
+  document.body.classList.toggle('horses', horses());
+  for (const b of $('games').children) pressed(b, b.dataset.game === playing);
   $('pair').hidden = paired; $('board').hidden = !paired;
   $('link').textContent = !paired ? 'غير مربوط' : on ? 'متصل باللعبة' : up ? 'اللعبة لا تجيب' : 'جاري الاتصال…';
   $('link').className = paired && on ? 'ok' : paired ? 'bad' : '';
   if (!paired) return open('');
   $('mine').textContent = grouped(code);
   $('alert').hidden = on;
-  $('alert').textContent = up ? 'اللعبة لا تجيب. تأكد أن اللعبة مفتوحة في جوال البث، وأن «التحكم من جوال ثاني» مشغّل في إعداداتها بنفس الكود.' : 'هذا الجوال لم يتصل بخط التحكم بعد. تأكد من الإنترنت.';
+  $('alert').textContent = up ? (horses() ? 'سباق الخيل لا يجيب. تأكد أن رابط سباق الخيل مفتوح في جهاز البث، وأن «التحكم من جوال ثاني» مشغّل في إعداداته بنفس الكود.' : 'اللعبة لا تجيب. تأكد أن اللعبة مفتوحة في جوال البث، وأن «التحكم من جوال ثاني» مشغّل في إعداداتها بنفس الكود.') : 'هذا الجوال لم يتصل بخط التحكم بعد. تأكد من الإنترنت.';
   const lock = () => { for (const b of document.querySelectorAll('#board button, #pages button:not(#change)')) if (!b.dataset.own) b.disabled = !on; };      // nothing can be pressed that would not arrive
   $('raceCard').hidden = $('pulse').hidden = !state;                          // until the game has spoken there is nothing to show
   for (const e of document.querySelectorAll('.tile, .more')) e.hidden = e.dataset.open !== 'foldLink' && (!state || e.classList.contains('more') && !setup);      // a game of an earlier version does not know the ones marked `more`
   if (!state) return lock();
   const s = state, ids = s.row.map(r => r[0]);
 
-  $('phase').textContent = PHASE[s.phase] ?? '';
+  $('phase').textContent = horses() ? 'سباق الخيل شغّال' : PHASE[s.phase] ?? '';
+  $('commentWord').textContent = horses() ? 'نقاط كل تعليق' : 'نقاط كتابة اسم الدولة';
   $('clock').textContent = clock(s);
   const stop = !['lobby', 'wait'].includes(s.phase), sure = stop && Date.now() < sureAt;
   $('go').textContent = !stop ? (s.phase === 'wait' ? 'انطلق الآن' : 'ابدأ السباق') : sure ? 'اضغط مرة ثانية للإيقاف' : 'أوقف السباق';
@@ -110,11 +115,12 @@ function paint() {
 
   const rows = racing() ? s.row : s.row.slice().sort((a, b) => b[2] - a[2]), first = rows.find(r => of(r[0]));
   part('rowsMark', first, () => $('rowsMark').replaceChildren(...(first ? [flag(of(first[0]))] : [])));      // the square itself says who leads
-  part('rows', [s.row, racing()], () => {
+  part('rows', [s.row, racing(), playing], () => {
     $('rows').classList.toggle('on', racing());
     $('rows').replaceChildren(...rows.map(([id, points, bank], i) => {
       const c = of(id); if (!c) return '';
       const waits = !racing() && bank > 0;
+      if (horses()) return el('li', {}, el('i', { textContent: i + 1 }), flag(c), el('span', { textContent: c.name }), Object.assign(el('b', {}, el('small', { textContent: `${num(points)} نقطة` }), `${num(bank)} فوز`), { dir: 'rtl', style: 'direction:rtl' }));      // a race of horses never ends: all the country's points, and how many times it has reached the line
       return el('li', {}, el('i', { textContent: i + 1 }), flag(c), el('span', { textContent: c.name }), el('b', {}, ...(waits ? [el('small', { textContent: 'للسباق القادم' })] : []), num(racing() ? points : bank)));
     }));
     if (!rows.length) $('rows').replaceChildren(el('li', { className: 'none', textContent: 'لا توجد طائرات في السباق.' }));
@@ -391,6 +397,17 @@ for (const b of $('tiles').children) b.addEventListener('click', () => { open(b.
 $('back').addEventListener('click', () => { if (history.state?.page) history.back(); setTimeout(open, 60, ''); });
 addEventListener('popstate', e => open(e.state?.page ?? ''));
 if (history.state?.page) history.replaceState(null, '');      // opened again, it begins at the first page
+/** The other game: its own line by the same code, and nothing of the first game's left on the page. */
+function play(game) {
+  if (game === playing || !['f35', 'horses'].includes(game)) return;
+  playing = game; store.set('game', game); store.set('gameAt', Date.now());      // connect.js tells the laptop, which shows the game chosen last
+  target = ''; extra = []; openKey = ''; mine.n = 0; song = gifted = ''; sureAt = 0;
+  for (const k in drawn) delete drawn[k];
+  for (const f of waiting.values()) f(false, 'تغيّرت اللعبة');
+  open('');
+  if (code) join(code); else paint();
+}
+for (const b of $('games').children) b.addEventListener('click', () => play(b.dataset.game));
 $('pairForm').addEventListener('submit', e => {
   e.preventDefault();
   const next = tidy($('code').value);
@@ -404,6 +421,8 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && li
 setInterval(paint, 1000);
 
 // the link the game gives carries the code after the #: it is taken from the address at once, and kept on this phone
-const given = tidy(location.hash.slice(1));
-if (given) history.replaceState(null, '', location.pathname + location.search);
+const given = tidy(location.hash.slice(1)), asked = new URLSearchParams(location.search), g = asked.get('g');
+if (g !== null) asked.delete('g');
+if ((g === 'f35' || g === 'horses') && g !== playing) { playing = g; store.set('game', g); store.set('gameAt', Date.now()); }      // the link a game gives says which game it is
+if (given || g !== null) history.replaceState(null, '', location.pathname + (g === null ? location.search : asked.size ? '?' + asked : ''));
 if (given || tidy(store.get('code'))) join(given || tidy(store.get('code'))); else paint();

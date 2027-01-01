@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b0b0b">
+<title>سباق الخيل للدول</title>
+<style>
+@font-face{font-family:Lalezar;src:url(../assets/Lalezar.ttf);font-display:swap}
+@font-face{font-family:Tajawal;font-weight:700 900;src:url(../assets/Tajawal-Bold.ttf);font-display:swap}
+html,body{margin:0;height:100%;background:#000;overflow:hidden}
+body{display:grid;place-items:center}
+/* the picture is always a phone held upright, whatever the window */
+#stage{position:relative;height:min(100vh,177.78vw);height:min(100dvh,177.78vw);aspect-ratio:9/16;touch-action:manipulation;container-type:size;overflow:hidden;background:#0b0b0b;user-select:none;-webkit-user-select:none}
+#view{position:absolute;inset:0;width:100%;height:100%;display:block}
+/* the three countries whose horses finished most often: a medal, the flag, the number. A place nobody has taken is left empty */
+#medals{position:absolute;top:1.15cqw;inset-inline:1.6cqw;height:9.2cqw;direction:ltr;display:grid;grid-template-columns:repeat(3,1fr);gap:1.9cqw;pointer-events:none}
+#medals>div{display:flex;align-items:center;border:.5cqw solid var(--edge);border-radius:1.5cqw;background:var(--fill);padding-inline:1.5cqw 2.1cqw;gap:1.5cqw;color:#fff;box-sizing:border-box;min-width:0}
+#medals svg{width:6.6cqw;height:6.6cqw;flex:none;display:block;overflow:visible}
+#medals img{width:8.1cqw;height:5.6cqw;object-fit:cover;flex:none;border-radius:.8cqw;box-shadow:0 0 0 .18cqw #ffffff73}
+#medals b{margin-inline-start:auto;font:900 5.2cqw/1 Tajawal,"Segoe UI",sans-serif;-webkit-text-stroke:.26cqw #fff;transform:translateY(.7cqw);font-variant-numeric:tabular-nums}
+#medals b.long{font-size:4.1cqw;-webkit-text-stroke-width:.18cqw}
+/* the words of the trial, on a strip of their own under the lanes */
+#try{position:absolute;inset-inline:0;bottom:0;height:4cqw;margin:0;display:grid;place-items:center;color:#d9d9d9;font:700 2.3cqw/1 Tajawal,"Segoe UI",sans-serif;white-space:nowrap;pointer-events:none}
+/* a phone shows it on the whole of its screen */
+@media (max-width:760px){#stage{width:100vw;height:100vh;height:100dvh;aspect-ratio:auto}}
+[hidden]{display:none!important}
+/*air*/
+/* on its own address: the words while it loads, a small wheel that opens the host's panel, and the panel */
+#wait{position:absolute;inset:0;margin:0;display:grid;place-items:center;background:#0b0b0b;color:#e9e9e9;font:400 7cqw/1.5 Lalezar,Tajawal,sans-serif;text-align:center}
+#gear{position:absolute;bottom:max(1.2cqw,env(safe-area-inset-bottom));right:0;width:44px;height:44px;border:0;padding:0;border-radius:50%;background:none;cursor:pointer;display:grid;place-items:center;transition:opacity .4s;-webkit-tap-highlight-color:transparent}
+#gear svg{width:26px;height:26px;padding:5px;border-radius:50%;background:#0b0b0bd9;fill:none;stroke:#fff;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+body.live #gear{opacity:.3}
+#gear:focus-visible{outline:2px solid #fff;opacity:1}
+#panel{position:fixed;inset:0;z-index:5;display:grid;place-items:center;font:700 16px/1.6 Tajawal,"Segoe UI",sans-serif;color:#f2f2f2}
+#shade{position:absolute;inset:0;background:#000000b3}
+#panel>div:last-child{position:relative;box-sizing:border-box;width:min(92vw,360px);max-height:min(92vh,92dvh);overflow-y:auto;background:#161a17;border:1px solid #ffffff24;border-radius:16px;padding:16px 18px 18px}
+#panel header{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+#panel h1{margin:0;font:400 26px/1.3 Lalezar,Tajawal,sans-serif}
+#panel h2{margin:16px 0 6px;font-size:14px;color:#b9c4bb}
+#panel p{margin:0 0 8px}
+#panel label{display:block;font-size:14px;color:#d5dad6;margin-bottom:8px}
+#panel input:not([type=checkbox]),#panel textarea{display:block;box-sizing:border-box;width:100%;margin-top:3px;padding:9px 10px;border:1px solid #ffffff33;border-radius:9px;background:#0c0f0d;color:#fff;font:700 16px/1.4 Tajawal,"Segoe UI",sans-serif}
+#panel button{display:block;box-sizing:border-box;width:100%;min-height:46px;margin:0 0 8px;border:0;border-radius:10px;background:#2a322c;color:#fff;font:700 16px/1.3 Tajawal,"Segoe UI",sans-serif;cursor:pointer}
+#panel button.main{background:#2f8f3a}
+#panel #shut{width:40px;min-height:40px;margin:0;border-radius:50%;font-size:22px;line-height:1}
+#panel :is(button,input):focus-visible{outline:2px solid #fff;outline-offset:1px}
+#status{padding:8px 10px;border-radius:9px;background:#0c0f0d;color:#d5dad6}
+#status.ok{color:#7be08a}#status.bad{color:#ffb35c}
+#panel label.check{display:flex;align-items:center;gap:10px;font-size:16px;color:#f2f2f2;min-height:44px;cursor:pointer}
+#panel label.check input{width:22px;height:22px;accent-color:#2f8f3a;margin:0;flex:none}
+#remoteNote{white-space:pre-line;font-size:14px;color:#ffb35c}#remoteNote.ok{color:#7be08a}
+#remoteCode{font-size:20px;letter-spacing:.06em;margin-inline-start:6px}
+#panel .small{font-size:13px;color:#b9c4bb}
+/*/air*/
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="view" role="img" aria-label="سباق الخيل للدول"></canvas>
+  <div id="medals" aria-label="الأكثر فوزًا"></div>
+  <p id="try" hidden>تجربة بجمهور وهمي · المس أي حصان لتدفعه</p>
+<!--air-->
+  <p id="wait">سباق الخيل<br>جاري التجهيز</p>
+  <button id="gear" type="button" aria-label="الإعدادات"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.4M12 18.800v2.4M2.8 12h2.4M18.800 12h2.4M5.500 5.500l1.700 1.700M16.800 16.800l1.700 1.700M5.500 18.500l1.700-1.700M16.800 7.200l1.700-1.700"/></svg></button>
+<!--/air-->
+</div>
+<!--air-->
+<aside id="panel" aria-label="لوحة المذيع" hidden>
+  <div id="shade"></div>
+  <div role="dialog" aria-modal="true" aria-labelledby="panelTitle">
+    <header><h1 id="panelTitle">سباق الخيل</h1><button id="shut" type="button" aria-label="إغلاق">×</button></header>
+    <h2>البث</h2>
+    <p id="status" role="status">غير متصل</p>
+    <form id="join">
+      <label for="user">اسم حسابك في تيك توك<input id="user" dir="ltr" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="username"></label>
+      <label for="key">مفتاح Euler Stream<input id="key" type="password" dir="ltr" autocomplete="off" spellcheck="false"></label>
+      <button class="main" type="submit">اتصل بالبث</button>
+    </form>
+    <button id="leave" type="button" hidden>قطع الاتصال</button>
+    <h2>التحكم من جوال ثاني</h2>
+    <label class="check" for="remoteOn"><input type="checkbox" id="remoteOn">تشغيل التحكم من جوال ثاني</label>
+    <div id="remoteBox" hidden>
+      <p id="remoteNote" role="status"></p>
+      <p>الكود <b id="remoteCode" dir="ltr"></b></p>
+      <button id="remoteCopy" type="button">انسخ رابط لوحة التحكم</button><textarea id="remoteLink" dir="ltr" readonly hidden rows="3"></textarea>
+      <p class="small">نفس لوحة تحكم الطيران: اختر «الخيل» من أعلاها.</p>
+    </div>
+    <input type="checkbox" id="sound" hidden><p id="ready" hidden></p>
+  </div>
+</aside>
+<!--/air-->
+<script type="module" src="game.js"></script>
+</body>
+</html>

@@ -1,0 +1,283 @@
+// The race of horses: every country has a lane and a white horse lit in two colours, and the race never stops. A hundred points
+// take a horse to the line: that is one more win for its country, and it sets off again from the left. Nothing here is
+// three-dimensional: the horse is sixteen pictures of one stride (horse.webp), the light around each (horse_glow.webp) and the
+// light on its edges (horse_rim.webp), coloured as they are drawn. A weak computer draws it without effort.
+// The rules are in race.js; this file is the picture.
+import { COUNTRIES, GIFTS, DEFAULT_GIFTS } from '../rules.js';
+import { makeRace, LAP } from './race.js';
+
+const UP = '../';                                   // the files this game shares with the site it sits in
+const TRIAL = false;                                // the page for trying the game out is built with this turned on (build_horses.mjs): a made-up audience, and nothing kept
+const $ = id => document.getElementById(id), view = $('view'), ctx = view.getContext('2d');
+const START = ['yemen', 'saudi', 'uae', 'kuwait', 'qatar', 'oman', 'bahrain', 'iraq', 'egypt', 'syria', 'palestine', 'jordan', 'lebanon', 'morocco', 'algeria', 'sudan'];
+const FW = 384, FH = 256, FRAMES = 16, STRIDE = .9, GP = 48;     // one picture of the sheet, how many there are, seconds for a stride; the sheet of the light around the horse has this much more on every side
+const MEDALS = [['#ffe14a', '#46400f', '#d8322c', '#8f1713', '#f7b733', '#c9801a'], ['#d4d4d4', '#383838', '#3fa9e8', '#1d5fa8', '#d3d6da', '#8b9098'], ['#c98345', '#38240e', '#46b53c', '#1f7320', '#ee8a50', '#b2562a']];
+const medal = (n, [, , band, back, disc, rim]) => `<svg viewBox="0 0 64 64" aria-hidden="true"><g stroke="#0b0906" stroke-width="5" stroke-linejoin="round"><path d="M14 4h36L38 32H26z"/><path d="M4 4h16l20 30-10 8z"/><path d="M60 4H44L24 34l10 8z"/><circle cx="32" cy="45" r="15.5"/></g><path d="M14 4h36L38 32H26z" fill="${back}"/><path d="M4 4h16l20 30-10 8z" fill="${band}"/><path d="M9.5 4h5l20.500 33-3 2.500z" fill="#fff"/><path d="M60 4H44L24 34l10 8z" fill="${band}"/><path d="M54.500 4h-5L29 37l3 2.500z" fill="#fff"/><circle cx="32" cy="45" r="15.5" fill="${disc}"/><circle cx="32" cy="45" r="11.5" fill="none" stroke="${rim}" stroke-width="2"/><text x="32" y="51.5" text-anchor="middle" font-family="Tajawal,sans-serif" font-weight="700" font-size="18" fill="${rim}" stroke="${rim}">${n}</text></svg>`;
+const short = n => n > 9999 ? (n / 1000).toFixed(n > 99999 ? 0 : 1) + 'K' : String(n);
+const picture = src => new Promise(done => { const i = new Image(); i.onload = () => done(i); i.onerror = () => done(null); i.src = src; });
+const sheet = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; };
+function rounded(g, x, y, w, h, r) { g.beginPath(); if (g.roundRect) g.roundRect(x, y, w, h, r); else g.rect(x, y, w, h); }
+
+/* ---------- the lanes ---------- */
+// what the picture keeps of each country: how far its horse is shown (it steps up to its points as each support lands, it does
+// not jump), where in its stride and in its colours, and which row it runs in (the rows are in order of points)
+const lanes = START.map((id, n) => ({ c: COUNTRIES.find(c => c.id === id), gift: GIFTS.find(g => g.id === DEFAULT_GIFTS[id]), n, shown: 0, flying: 0, wins: 0, stride: Math.random(), hue: n * 137.5 % 360, drift: Math.random(), row: n, y: n, tokens: [], last: -9, hit: -9, out: -9 })).filter(l => l.c);
+lanes.forEach((l, i) => { l.n = l.row = l.y = i; });
+const race = makeRace(lanes);
+let clock = 0;
+const trial = TRIAL, banners = [];
+/** The rows, by points: the country with most at the top. Two with the same stay as they were. */
+function order() { [...lanes].sort((a, b) => race.pts[b.n] - race.pts[a.n] || a.row - b.row).forEach((l, r) => { l.row = r; }); }
+
+/** Everything the stream brings comes through here: a comment, likes, a gift. */
+function take(ev) {
+  const went = race.take(ev);
+  if (went?.points) fly(went, ev);
+  return went;
+}
+/**
+ * The support flies along the lane to the horse, and the horse steps forward as each piece lands: a gift as the lane's own
+ * picture, one piece for each few coins; a comment or likes as the picture of who sent them; the host's own as a microphone.
+ */
+function fly(went, ev = {}) {
+  const l = lanes[went.lane], n = went.push ? Math.max(1, Math.min(10, Math.round(went.points / 3))) : 1, own = !ev.host && went.push && l.gift && l.icon;
+  const src = own || ev.host ? null : ev.face || null, tone = [...String(ev.user ?? '')].reduce((k, c) => (k * 31 + c.charCodeAt(0)) % 360, 7);
+  for (let k = 0; k < n; k++) {
+    const share = went.points / n;
+    if (l.tokens.length >= 14) { l.tokens[l.tokens.length - 1].share += share; l.flying += share; continue; }      // a flood of them: the last carries the rest
+    const at = Math.max(clock, l.last + .085); l.last = at; l.flying += share;
+    l.tokens.push({ at, share, own, src, tone, host: !!ev.host });
+  }
+  if (src && !faces.has(src)) { faces.set(src, null); picture(src).then(img => { faces.set(src, img); if (faces.size > 80) faces.delete(faces.keys().next().value); tokenPics.delete(src); }); }
+}
+/** The host's own support, from the control page: it moves the horse as a gift does, and flies as a microphone, never as a viewer's gift. */
+function host(lane, points) { if (!lanes[lane] || !(points > 0)) return false; race.pts[lane] += points; fly({ lane, points, push: true }, { host: true }); return true; }
+/** The points as they were kept, shown at once: nothing flies and nobody is announced. */
+function show(kept) {
+  race.pts.fill(0); race.load(kept);
+  lanes.forEach((l, i) => { l.shown = race.pts[i]; l.wins = race.wins(i); l.flying = 0; l.tokens.length = 0; l.out = -9; });
+  banners.length = 0; order(); lanes.forEach(l => { l.y = l.row; }); medals();
+}
+/** A lane's own gift, or none: its picture stands at the start of the lane and flies from there. */
+async function setGift(l, gift) {
+  l.gift = gift; const icon = await iconOf(gift);
+  if (l.gift === gift) { l.icon = icon; l.tokenPic = icon && G.tok ? token(icon, 0, G.tok, true) : null; }
+}
+/** The picture of a gift: one of the game's own, or one the stream showed, which is not waited for long. */
+const iconOf = gift => !gift?.img ? null : /^https?:/.test(gift.img) ? Promise.race([picture(gift.img), new Promise(r => setTimeout(r, 4000, null))]) : picture(UP + gift.img);
+function medals() {
+  const best = lanes.filter(l => l.wins > 0).sort((a, b) => b.wins - a.wins || race.pts[b.n] - race.pts[a.n]);
+  $('medals').replaceChildren(...MEDALS.map((m, n) => {
+    const l = best[n], box = document.createElement('div'); box.innerHTML = medal(n + 1, m); box.style.cssText = `--edge:${m[0]};--fill:${m[1]}`;
+    if (l) { const f = new Image(); f.src = `${UP}assets/flag_${l.c.id}.png`; f.alt = l.c.name; const b = document.createElement('b'); b.textContent = short(l.wins); b.className = l.wins > 999 ? 'long' : ''; box.append(f, b); }
+    return box;
+  }));
+}
+
+/* ---------- the picture ---------- */
+let W = 0, H = 0, G = {}, white, glow, rim, ready = false;
+const tint = sheet(1, 1), tc = tint.getContext('2d'), faces = new Map(), tokenPics = new Map();
+function size() {
+  const box = $('stage').getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 3);
+  if (!box.width || !box.height) return false;
+  const w = Math.max(270, Math.min(1080, Math.round(box.width * dpr))), h = Math.round(w * box.height / box.width);
+  if (w === W && h === H) return true;
+  W = view.width = w; H = view.height = h;
+  const top = Math.round(.115 * W), foot = trial ? Math.round(.04 * W) : 0, lane = (H - top - foot) / lanes.length, strip = Math.round(.032 * W);
+  const dw = Math.round(Math.min(lane * 1.42, .21 * W)), dh = Math.round(dw * FH / FW), pad = dw * 62 / FW, nose = dw * 52 / FW;      // how much of its picture is empty behind the tail, and before the nose
+  // the start of a lane, measured on the recording against the height of its lanes: the lane's gift at the very left, half a lane
+  // high; a little further the flag; and the horse's tail a lane and a third from the edge. `behind`: between the flag and the tail it follows
+  const u = dw / 1.42, fw = Math.round(.43 * u), fh = Math.round(fw * .72), icon = Math.round(.5 * u), left = .045 * u, behind = .19 * u;
+  G = { top, foot, lane, strip, dw, dh, pad, fw, fh, icon, left, behind, tok: Math.round(Math.min(lane * .62, .06 * W)), from: 1.34 * u + dw / 2 - pad, to: W - strip - dw / 2 + nose };
+  G.gp = Math.round(dw * GP / FW); tint.width = dw + 2 * G.gp; tint.height = dh + 2 * G.gp;
+  dress();
+  return true;
+}
+/** What does not change from one moment to the next is drawn once, at the size of this screen: the ground, the line, the flags, the names. */
+function dress() {
+  const { top, foot, lane, strip, fw, fh, tok } = G, n = lanes.length, px1 = Math.max(1, Math.round(W / 540)), row = i => Math.round(top + i * lane);
+  const back = G.back = sheet(W, H), b = back.getContext('2d');
+  b.fillStyle = '#0b0b0b'; b.fillRect(0, 0, W, H);
+  for (let i = 0; i < n; i++) {
+    const y = row(i), h = row(i + 1) - y, g = b.createLinearGradient(0, y, 0, y + h), [hi, lo] = i % 2 ? ['#34762f', '#2c6829'] : ['#4a9440', '#3f8637'];
+    g.addColorStop(0, hi); g.addColorStop(1, lo); b.fillStyle = g; b.fillRect(0, y, W, h);
+    b.fillStyle = '#0000002e'; b.fillRect(0, y + h - 1, W, 1);
+  }
+  const sq = strip / 2;                            // the line
+  b.fillStyle = '#0b0b0b'; b.fillRect(W - strip - px1, top, px1, H - top - foot);
+  for (let y = top, k = 0; y < H - foot - 1; y += sq, k++) for (let c = 0; c < 2; c++) { b.fillStyle = (k + c) % 2 ? '#141414' : '#f3dc8c'; b.fillRect(Math.round(W - strip + c * sq), Math.round(y), Math.ceil(sq), Math.min(Math.ceil(sq) + 1, H - foot - Math.round(y))); }
+  // the marks between the lanes: they run back under the horses, so they are a strip wider than the screen by one step of theirs
+  const span = G.span = Math.round(W / 3), marks = G.marks = sheet(W + span, H - foot), m = marks.getContext('2d'), dash = Math.round(.12 * W), thick = Math.max(2, Math.round(lane * .035));
+  m.fillStyle = '#ffffff2e';
+  for (let i = 0; i < n; i++) for (let k = -1; k < 5; k++) m.fillRect(Math.round(k * span + (i * .37 % 1) * span), row(i + 1) - thick - 1, dash, thick);
+  // the light that sweeps a lane when its horse is hit, and the gold under its feet
+  const shine = G.shine = sheet(W * .5, 4), s = shine.getContext('2d'), sg = s.createLinearGradient(0, 0, shine.width, 0);
+  for (const [at, a] of [[0, 0], [.12, .16], [.2, 0], [.42, 0], [.55, .2], [.66, 0], [.8, 0], [.9, .13], [1, 0]]) sg.addColorStop(at, `rgba(255,255,255,${a})`);
+  s.fillStyle = sg; s.fillRect(0, 0, shine.width, 4);
+  const puff = G.puff = sheet(lane, lane), pc = puff.getContext('2d'), pg = pc.createRadialGradient(lane / 2, lane / 2, 0, lane / 2, lane / 2, lane / 2);
+  pg.addColorStop(0, '#fff6a8'); pg.addColorStop(.3, '#ffd21fe6'); pg.addColorStop(.65, '#ffae0066'); pg.addColorStop(1, '#ff990000'); pc.fillStyle = pg; pc.fillRect(0, 0, lane, lane);
+  tokenPics.clear();
+  for (const l of lanes) {
+    if (l.flag) {                                   // a small flag with round corners, leaning a little
+      const a = -.12, bw = fw + 2 * px1, bh = fh + 2 * px1, c = l.flagPic = sheet(bw + bh * .16 + 4, bh + bw * .14 + 4), g = c.getContext('2d'), r = fw * .14;
+      g.translate(c.width / 2, c.height / 2); g.rotate(a);
+      g.fillStyle = '#10141099'; rounded(g, -bw / 2, -bh / 2 + px1, bw, bh, r + px1); g.fill();
+      g.fillStyle = '#fffffff2'; rounded(g, -bw / 2, -bh / 2, bw, bh, r + px1); g.fill();
+      g.save(); rounded(g, -fw / 2, -fh / 2, fw, fh, r); g.clip(); g.drawImage(l.flag, -fw / 2, -fh / 2, fw, fh); g.restore();
+    }
+    const px = Math.round(lane * .6), font = `${px}px Lalezar, Tajawal, sans-serif`, meter = sheet(1, 1).getContext('2d'); meter.font = font;
+    const c = l.word = sheet(meter.measureText(l.c.name).width + px * .8, px * 1.5), g = c.getContext('2d');
+    g.setTransform(1, 0, -.2, 1, px * .3, 0);       // leaning, as painted on the ground
+    g.font = font; g.textBaseline = 'middle'; g.direction = 'rtl'; g.textAlign = 'center'; g.fillStyle = '#ffffff30'; g.fillText(l.c.name, c.width / 2 - px * .15, c.height * .54);
+    l.tokenPic = l.icon ? token(l.icon, 0, tok, true) : null;
+  }
+}
+/** A piece of support as it flies: a picture in a ring of light. The gift's own picture, or the face of who sent it; where there is none, a plain figure on a colour of their own. */
+function token(img, tone, d, whole) {
+  const c = sheet(d, d), g = c.getContext('2d'), r = d / 2, ring = Math.max(1.5, d * .06);
+  g.fillStyle = '#ffffff40'; g.beginPath(); g.arc(r, r, r, 0, 7); g.fill();
+  g.strokeStyle = '#ffffffd9'; g.lineWidth = ring; g.beginPath(); g.arc(r, r, r - ring / 2, 0, 7); g.stroke();
+  g.save(); g.beginPath(); g.arc(r, r, r - ring * 1.6, 0, 7); g.clip();
+  if (img && whole) { const s = d * .68; g.drawImage(img, r - s / 2, r - s / 2, s, s); }
+  else if (img) { const s = Math.min(img.naturalWidth, img.naturalHeight); g.drawImage(img, (img.naturalWidth - s) / 2, (img.naturalHeight - s) / 2, s, s, 0, 0, d, d); }
+  else { g.fillStyle = `hsl(${tone},62%,46%)`; g.fillRect(0, 0, d, d); g.fillStyle = '#ffffffe6'; g.beginPath(); g.arc(r, d * .4, d * .17, 0, 7); g.fill(); g.beginPath(); g.ellipse(r, d * .98, d * .32, d * .36, 0, 0, 7); g.fill(); }
+  g.restore();
+  return c;
+}
+/** The host's own piece: a microphone, so nobody takes it for a viewer's gift. */
+function mic(d) {
+  const c = sheet(d, d), g = c.getContext('2d'), r = d / 2, ring = Math.max(1.5, d * .06), s = d / 24;
+  g.fillStyle = '#1d2b22e6'; g.beginPath(); g.arc(r, r, r, 0, 7); g.fill();
+  g.strokeStyle = '#ffffffd9'; g.lineWidth = ring; g.beginPath(); g.arc(r, r, r - ring / 2, 0, 7); g.stroke();
+  g.translate(d * .19, d * .19); g.scale(s * .62, s * .62);
+  g.fillStyle = '#fff'; g.fill(new Path2D('M12 2.5a3.7 3.7 0 0 0-3.7 3.7v5.4a3.7 3.7 0 0 0 7.4 0V6.2A3.7 3.7 0 0 0 12 2.5z'));
+  g.strokeStyle = '#fff'; g.lineWidth = 1.9; g.lineCap = 'round'; g.stroke(new Path2D('M5.3 11.5a6.7 6.7 0 0 0 13.4 0M12 18.2v3.3'));
+  return c;
+}
+function tokenOf(l, q) {
+  if (q.own && l.tokenPic) return l.tokenPic;
+  if (q.host) { let pic = tokenPics.get('host'); if (!pic) { pic = mic(G.tok); tokenPics.set('host', pic); } return pic; }
+  const key = q.src && faces.get(q.src) ? q.src : 'tone' + q.tone;
+  let pic = tokenPics.get(key);
+  if (!pic) { pic = token(q.src ? faces.get(q.src) : null, q.tone, G.tok, false); tokenPics.set(key, pic); if (tokenPics.size > 120) tokenPics.delete(tokenPics.keys().next().value); }
+  return pic;
+}
+/** One picture of a sheet of light, in one colour (or a run of colours), laid on the picture. */
+function light(img, sx, sy, sw, sh, colour, x, y, w, h) {
+  tc.globalCompositeOperation = 'source-over'; tc.clearRect(0, 0, w, h); tc.drawImage(img, sx, sy, sw, sh, 0, 0, w, h);
+  tc.globalCompositeOperation = 'source-in'; tc.fillStyle = colour; tc.fillRect(0, 0, w, h);
+  ctx.drawImage(tint, 0, 0, w, h, x, y, w, h);
+}
+/** The horse: a soft cloud of light around it in the colour it has just left; itself white where the light falls on it; and in its shade the colour of the moment, which lower down turns into the colour it has just left, darker: that is what shows its shape. A little of the colour also lies on its tail, mane, muzzle and legs. hot: 1 when it is struck white, 0 in its colours. */
+function horse(l, cx, cy, f, hot) {
+  const { dw, dh, gp } = G, c = f % 4, r = f >> 2, x = Math.round(cx - dw / 2), y = Math.round(cy - dh / 2), h = l.hue;
+  light(glow, c * (FW + 2 * GP), r * (FH + 2 * GP), FW + 2 * GP, FH + 2 * GP, `hsl(${(h + 315) % 360},100%,${66 + 34 * hot}%)`, x - gp, y - gp, dw + 2 * gp, dh + 2 * gp);
+  ctx.drawImage(white, c * FW, r * FH, FW, FH, x, y, dw, dh);
+  const shade = tc.createLinearGradient(0, dh * .37, 0, dh * .755);
+  shade.addColorStop(0, `hsl(${h},100%,${64 + 36 * hot}%)`); shade.addColorStop(1, `hsl(${(h + 315) % 360},100%,${52 + 48 * hot}%)`);
+  light(rim, c * FW, r * FH, FW, FH, shade, x, y, dw, dh);
+}
+/** The strip that says who has just won a run: the flag, the name, a crown, one more. */
+function banner(q, t) {
+  const age = t - q.at, a = Math.min(1, age / .12, (BANNER - age) / .25);
+  if (a <= 0) return;
+  const { top, lane } = G, h = Math.round(lane * .74), px = Math.round(h * .5), cy = top + lane / 2;
+  ctx.font = `700 ${px}px Tajawal, "Segoe UI", sans-serif`; ctx.direction = 'rtl'; ctx.textBaseline = 'middle';
+  const name = q.l.c.name, nw = ctx.measureText(name).width, plus = '+1', pw = ctx.measureText(plus).width, cr = px * 1.05, gap = px * .35, w = h + gap + nw + gap + cr + gap * .6 + pw + h * .45, x = Math.round((W - w) / 2), y = Math.round(cy - h / 2);
+  ctx.globalAlpha = a;
+  ctx.shadowColor = '#d6f03c'; ctx.shadowBlur = h * .3; ctx.fillStyle = '#0d3a1b'; rounded(ctx, x, y, w, h, h / 2); ctx.fill(); ctx.shadowBlur = 0; ctx.shadowColor = 'transparent';
+  ctx.strokeStyle = '#d6f03ccc'; ctx.lineWidth = Math.max(1.5, h * .05); ctx.stroke();
+  // from the right, as Arabic reads: the flag in a round, the name, the crown, one more
+  let at = x + w - h / 2;
+  if (q.l.flag) { const r = h / 2 - h * .08; ctx.save(); ctx.beginPath(); ctx.arc(at, cy, r, 0, 7); ctx.clip(); ctx.drawImage(q.l.flag, at - r * 4 / 3, cy - r, r * 8 / 3, r * 2); ctx.restore(); ctx.strokeStyle = '#ffffffcc'; ctx.lineWidth = Math.max(1, h * .04); ctx.beginPath(); ctx.arc(at, cy, r, 0, 7); ctx.stroke(); }
+  at -= h / 2 + gap;
+  ctx.fillStyle = '#fff'; ctx.textAlign = 'right'; ctx.fillText(name, at, cy + px * .08); at -= nw + gap;
+  const cx = at - cr / 2, cw = cr * .9, ch = cr * .62, cyy = cy + ch * .42;          // the crown
+  ctx.fillStyle = '#ffcf33'; ctx.beginPath(); ctx.moveTo(cx - cw / 2, cyy); ctx.lineTo(cx - cw / 2, cyy - ch * .8); ctx.lineTo(cx - cw / 4, cyy - ch * .42); ctx.lineTo(cx, cyy - ch); ctx.lineTo(cx + cw / 4, cyy - ch * .42); ctx.lineTo(cx + cw / 2, cyy - ch * .8); ctx.lineTo(cx + cw / 2, cyy); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#c98a00'; ctx.fillRect(cx - cw / 2, cyy - ch * .16, cw, ch * .16);
+  at -= cr + gap * .6;
+  ctx.fillStyle = '#fff'; ctx.direction = 'ltr'; ctx.fillText(plus, at, cy + px * .08);
+  ctx.globalAlpha = 1;
+}
+const BANNER = 1.5, GROUND = .5, HUES = 144, SLIDE = .3;      // seconds a winner's strip stays; how fast the ground runs back, in screens a second; degrees of colour a second; seconds for a horse to come back from the line
+let last = 0, cost = 0;
+function draw(now) {
+  requestAnimationFrame(draw);
+  const t = clock = now / 1000, dt = Math.min(.1, Math.max(0, t - last)), began = performance.now(); last = t;
+  if (!ready || !size()) return;
+  const { top, lane, strip, dw, pad, fw, icon, left, behind, tok, from, to, span } = G;
+  let changed = false;
+  ctx.drawImage(G.back, 0, 0);
+  const run = t * GROUND * W;                       // how far the ground has run back
+  ctx.drawImage(G.marks, -Math.round(run % span), 0);
+
+  for (const l of lanes) {
+    l.y += (l.row - l.y) * Math.min(1, dt * 11); if (Math.abs(l.row - l.y) < .002) l.y = l.row;      // a lane that has changed rows slides to its new one
+    const y0 = top + l.y * lane, yc = y0 + lane / 2, i = l.n, w = l.word;
+    if (w) { const way = W + w.width; ctx.drawImage(w, Math.round(W - (run + l.drift * way) % way), Math.round(y0 + (lane - w.height) / 2)); }
+    const since = t - l.hit, lit = Math.max(0, 1 - since / .55);
+    if (lit > 0) { ctx.globalAlpha = lit; ctx.drawImage(G.shine, Math.round(W - (t * 1.1 * W) % (W * 1.5)), Math.round(y0), G.shine.width, Math.round(lane)); ctx.globalAlpha = 1; }
+    if (l.icon) ctx.drawImage(l.icon, Math.round(left), Math.round(yc - icon / 2), icon, icon);
+
+    // it steps up to the points that have landed
+    const gap = race.pts[i] - l.flying - l.shown;
+    if (gap > .01) l.shown = Math.min(race.pts[i] - l.flying, l.shown + Math.max(14, gap * 9) * dt);
+    const laps = Math.floor(l.shown / LAP);
+    if (laps > l.wins) { l.wins = laps; l.out = t; banners.push({ l, at: Math.max(t, (banners.at(-1)?.at ?? -9) + BANNER) }); order(); changed = true; }
+    l.stride += dt / STRIDE; l.hue = (l.hue + dt * HUES) % 360;
+    const f = Math.floor(l.stride % 1 * FRAMES), p = l.shown / LAP - laps, back = t - l.out, u = Math.min(1, back / SLIDE);
+    const cx = from + p * (to - from) + (back < SLIDE ? (to - from) * (1 - p) * (1 - u) ** 3 : 0), cy = yc - lane * .03;      // over the line, and straight back to the start
+    const hot = Math.max(since < .09 ? 1 : 1 - (since - .09) / .16, back < .9 ? 1 : 1 - (back - .9) / .4, 0);
+    const tail = cx - dw / 2 + pad - behind, fp = l.flagPic;
+    if (since < .4) { const k = 1 - since / .4, s = lane * (.55 + .5 * (1 - k)); ctx.globalAlpha = k; ctx.drawImage(G.puff, Math.round(cx - s / 2), Math.round(yc + lane * .3 - s / 2), Math.round(s), Math.round(s)); ctx.globalAlpha = 1; }
+    if (fp) ctx.drawImage(fp, Math.round(tail - fw + (fw - fp.width) / 2), Math.round(yc - lane * .1 - fp.height / 2));
+    horse(l, cx, cy, f, hot);
+    // the support on its way: from the lane's gift to the horse
+    const x0 = left + icon / 2, x1 = cx - dw * .12;
+    for (let k = 0; k < l.tokens.length; k++) {
+      const q = l.tokens[k], age = t - q.at; if (age < 0) continue;
+      const time = Math.max(.14, (x1 - x0) / (1.35 * W)), v = Math.min(1, age / time);
+      if (v >= 1) { l.flying = Math.max(0, l.flying - q.share); l.hit = t; l.tokens.splice(k--, 1); if (!l.tokens.length) l.flying = 0; continue; }
+      ctx.drawImage(tokenOf(l, q), Math.round(x0 + (x1 - x0) * (1 - (1 - v) ** 1.6) - tok / 2), Math.round(yc - tok / 2));
+    }
+  }
+  while (banners.length && t - banners[0].at > BANNER) banners.shift();
+  if (banners.length) banner(banners[0], t);
+  if (changed) medals();
+  cost += (performance.now() - began - cost) * .05;
+}
+
+/* ---------- a made-up audience, for looking at the game with no stream: always said on the picture ---------- */
+let quiet = false;                                  // a check of the game stops the made-up audience to count for itself
+function pretend() {
+  if (!trial || quiet || document.hidden) return;
+  const i = Math.floor(Math.random() ** 1.6 * lanes.length), l = lanes[(i * 7 + 3) % lanes.length], k = Math.floor(Math.random() * 6), who = { user: `made-up-${l.c.id}-${k}`, name: 'مشاهد' }, r = Math.random();
+  take({ ...who, type: 'comment', text: l.c.name });
+  if (r < .5) take({ ...who, type: 'like', count: 10 + Math.floor(Math.random() * 50) });
+  else if (r < .68) take({ ...who, type: 'gift', coins: [1, 1, 1, 5, 5, 10, 30][Math.floor(Math.random() * 7)], id: l.gift?.id, gift: l.gift?.name });
+}
+// in the trial, a touch on a lane is a supporter of its country
+view.addEventListener('pointerdown', e => {
+  if (!trial || !G.lane) return;
+  const box = view.getBoundingClientRect(), row = Math.floor(((e.clientY - box.top) / box.height * H - G.top) / G.lane), l = lanes.find(l => l.row === row);
+  if (l) { take({ type: 'comment', user: 'made-up-you', name: 'أنت', text: l.c.name }); take({ type: 'gift', user: 'made-up-you', name: 'أنت', coins: 8, id: l.gift?.id, gift: l.gift?.name }); }
+});
+
+/* ---------- start ---------- */
+$('try').hidden = !trial;
+if (trial) lanes.forEach((l, i) => { race.pts[i] = Math.floor(Math.random() ** 2 * 420); });
+lanes.forEach((l, i) => { l.shown = race.pts[i]; l.wins = race.wins(i); });
+order(); lanes.forEach(l => { l.y = l.row; });
+medals();
+if (trial) setInterval(pretend, 320);
+requestAnimationFrame(draw);
+const game = { take, fly, host, show, setGift, lanes, race, order, get cost() { return cost; }, get trial() { return trial; }, set quiet(on) { quiet = !!on; } };
+const sheets = Promise.all(['horse.webp', 'horse_glow.webp', 'horse_rim.webp'].map(picture));
+// on its own address the game is linked to the host's stream and to the control page (air.js); the page for trying it out has neither
+if (!trial) await import('./air.js').then(m => m.begin(game)).catch(e => console.error(e));
+await Promise.all(lanes.map(async l => { const g = l.gift, [flag, icon] = await Promise.all([picture(`${UP}assets/flag_${l.c.id}.png`), iconOf(g)]); l.flag = flag; if (l.gift === g) l.icon = icon; }));
+await Promise.race([document.fonts?.load('40px Lalezar', 'اليمن') ?? 0, new Promise(r => setTimeout(r, 2500))]).catch(() => {});
+[white, glow, rim] = await sheets;
+W = 0; ready = !!(white && glow && rim);
+window.game = game;
+if ($('wait')) $('wait').hidden = ready;

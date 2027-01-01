@@ -14,6 +14,8 @@ button.dataset.own = said.dataset.own = 1;                          // the page 
 $('onair').after(button, said);
 
 let wire = null, code = '', state = null, heard = 0, skew = 0, began = 0, busy = null, sure = 0;
+/** The game chosen at the top of the page, and when: the laptop shows the one chosen last, whichever phone chose it. */
+const chosen = () => ({ g: mine('game') === 'horses' ? 'horses' : 'f35', gAt: +mine('gameAt') || 0 }), hello = () => wire?.send({ k: 'hello', ...chosen() });
 const there = () => state && Date.now() - heard < 9000;
 
 function follow() {                                 // the code this page is linked by, whenever it changes
@@ -21,9 +23,9 @@ function follow() {                                 // the code this page is lin
   if (now !== code) { wire?.close(); wire = null; code = now; state = null; heard = 0; began = Date.now(); }
   if (!code) return paint();
   const known = mine('laptop') === code, look = known || Date.now() - began < 25000;
-  if (look && !wire) { const mineNow = wire = line(code, 'control', m => { if (wire === mineNow) hear(m); }, n => { if (n) wire?.send({ k: 'hello' }); }); wire.open().catch(() => {}); }
+  if (look && !wire) { const mineNow = wire = line(code, 'control', m => { if (wire === mineNow) hear(m); }, n => { if (n) hello(); }); wire.open().catch(() => {}); }
   else if (!look && wire) { wire.close(); wire = null; }          // no laptop: the phone's own game is the one controlled
-  else if (!document.hidden) wire?.send({ k: 'hello' });
+  else if (!document.hidden) hello();
   paint();
 }
 function hear(m) {
@@ -36,7 +38,7 @@ function hear(m) {
 async function order(k) {
   const message = { k, n: Math.random().toString(36).slice(2) }, at = Date.now();
   busy = { n: message.n, k }; paint();
-  while (busy?.n === message.n && Date.now() - at < 12000) { wire?.send({ ...message, at: Date.now() + skew }); await new Promise(r => setTimeout(r, 1500)); }
+  while (busy?.n === message.n && Date.now() - at < 12000) { wire?.send({ ...message, ...chosen(), at: Date.now() + skew }); await new Promise(r => setTimeout(r, 1500)); }
   if (busy?.n === message.n) { busy = null; said.textContent = 'ما وصل الأمر للابتوب. حاول مرة ثانية.'; said.dataset.until = Date.now() + 5000; }
   paint();
 }
@@ -44,8 +46,8 @@ function paint() {
   const on = there(), s = state;
   button.hidden = !on; if (!on) { if (!(said.dataset.until > Date.now())) said.textContent = ''; return; }
   const cut = s.on || s.wanted && s.has && !s.wrong, stop = Date.now() < sure;
-  button.className = cut && !busy ? 'off' : ''; button.disabled = !!busy || !s.ready; button.dataset.does = cut ? 'off' : 'on';
-  button.textContent = !s.ready ? 'اللعبة تتحمّل في اللابتوب…' : busy ? (busy.k === 'on' ? 'جاري الاتصال…' : 'جاري قطع الاتصال…') : cut ? (stop ? 'اضغط مرة ثانية لقطع الاتصال' : s.on ? 'اقطع الاتصال بالبث' : 'وقّف المحاولة') : 'اتصل بالبث';
+  button.className = cut && !busy ? 'off' : ''; button.disabled = !!busy || !s.ready || !!s.g && s.g !== chosen().g; button.dataset.does = cut ? 'off' : 'on';
+  button.textContent = s.g && s.g !== chosen().g ? 'جاري تبديل اللعبة في اللابتوب…' : !s.ready ? 'اللعبة تتحمّل في اللابتوب…' : busy ? (busy.k === 'on' ? 'جاري الاتصال…' : 'جاري قطع الاتصال…') : cut ? (stop ? 'اضغط مرة ثانية لقطع الاتصال' : s.on ? 'اقطع الاتصال بالبث' : 'وقّف المحاولة') : 'اتصل بالبث';
   if (said.dataset.until > Date.now()) return;
   const why = s.on || busy || /^جاري/.test(s.said) || $('onair').textContent.includes(s.said) ? '' : s.said;      // the page says most of it itself, above the button
   said.textContent = s.wrong && !busy ? `${why} عدّله في صفحة اللابتوب، والصق الرابط الجديد.`.trim() : why;

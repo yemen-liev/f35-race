@@ -52,6 +52,11 @@ h2{font-size:17.5px;line-height:1.4}
 .main.stop.sure{background:#e0334d14;color:#ff8c9d;box-shadow:inset 0 0 0 1.5px #e0334d8c}             /* a race is on: the first press only asks */
 .busy{opacity:.6}
 
+/* which game this page drives: the race of aircraft or the race of horses. What only the aircraft have is put away for the horses */
+#games{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:16px;background:var(--panel);border:1px solid var(--hair)}
+#games button{min-height:44px;border-radius:12px;background:none;color:var(--muted);font-size:17px;padding-top:4px}
+#games button[aria-pressed=true]{background:linear-gradient(180deg,var(--gold-hi),var(--gold) 55%,var(--gold-lo));color:var(--ink);box-shadow:inset 0 1px 0 #fff9}
+body.horses :is(#go,#clock,[data-open=foldHost],[data-open=foldSound],[data-open=foldSongs],#autoNext,#long,#icons,label[for=launch]){display:none!important}
 /* the race */
 #raceCard{flex:1 0 auto;display:flex;flex-direction:column;justify-content:space-between;background:radial-gradient(120% 95% at 100% 0,#4b3017 0,#24170d 46%,var(--panel) 100%)}
 #stand{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:auto 0;padding-bottom:8px;min-height:54px}
@@ -239,6 +244,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;heigh
 <header><div><button id="back" type="button" aria-label="رجوع" hidden></button><h1 id="title">لوحة التحكم</h1><p id="link" role="status">غير مربوط</p></div></header>
 <div id="stage">
 <main>
+<div id="games" role="group" aria-label="اللعبة التي تتحكم فيها"><button type="button" data-game="f35" data-own="1" aria-pressed="true">الطيران</button><button type="button" data-game="horses" data-own="1" aria-pressed="false">الخيل</button></div>
 <section class="card" id="pair" hidden>
   <h2>اربط هذا الجوال باللعبة</h2>
   <p>في جوال البث افتح الإعدادات، ثم «التحكم من جوال ثاني»، وشغّله. اكتب هنا الكود الذي يظهر هناك.</p>
@@ -362,7 +368,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;heigh
   <div id="long"><p>مدة السباق</p><div></div></div>
   <div class="more" id="counts">
     <label class="line" for="launch">ينطلق السباق<select id="launch"><option value="support">عند أول دعم</option><option value="off">بدون انتظار</option></select></label>
-    <label class="line" for="comment">نقاط كتابة اسم الدولة<input id="comment" type="number" inputmode="numeric" min="0" max="1000"></label>
+    <label class="line" for="comment"><span id="commentWord">نقاط كتابة اسم الدولة</span><input id="comment" type="number" inputmode="numeric" min="0" max="1000"></label>
     <label class="line" for="likesPerPoint">إعجابات لكل نقطة<input id="likesPerPoint" type="number" inputmode="numeric" min="1" max="1000"></label>
     <label class="line" for="coin">نقاط كل عملة<input id="coin" type="number" inputmode="numeric" min="1" max="1000"></label>
   </div>

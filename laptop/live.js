@@ -16,6 +16,17 @@ if (given) {
 
 const AGAIN = 45e3, LATER = 300e3, LONG = 7200e3, DAY = 12 * 3600e3;      // between tries while no stream is on, and after two hours of that; how long a press of «link» holds if the program opens this page again
 let wanted = Date.now() - (store.get('laptopOn') ?? 0) < DAY, tried = 0, been = false, since = Date.now(), quiet = 0, now = { ready: false };
+// Which game is the picture: the race of aircraft, or the race of horses. The control page chooses; the one chosen last is shown, and shown again the next time this page opens.
+const GAMES = { f35: '../index.html', horses: '../horses/index.html' };
+let shown = store.get('laptopGame') === 'horses' ? 'horses' : 'f35';
+function show(game, at) {
+  if (!Object.hasOwn(GAMES, game) || !(at > (store.get('laptopGameAt') ?? 0))) return;
+  store.set('laptopGameAt', at);
+  if (game === shown) return;
+  shown = game; store.set('laptopGame', game);
+  tried = quiet = 0; since = Date.now(); now = { ready: false };      // the other game begins from nothing: if the host had asked for the stream, it is linked again as soon as the game is up
+  frame.classList.remove('on'); frame.src = GAMES[game];
+}
 
 function look() {
   const w = frame.contentWindow, $ = id => w.document.getElementById(id);
@@ -35,13 +46,14 @@ function look() {
 /* ---------- the control page ---------- */
 let wire, got = '';
 function hear(m) {
+  if (m.g) show(m.g, +m.gAt);
   if ((m.k === 'on' || m.k === 'off') && m.n && m.n !== got && timely(m) && now.ready) {
     const $ = id => frame.contentWindow.document.getElementById(id);
     got = m.n; wanted = m.k === 'on'; store.set('laptopOn', wanted ? Date.now() : 0);
     if (!wanted && !$('leave').hidden) $('leave').click();
     tried = 0; since = Date.now(); look();
   }
-  wire.send({ k: 'laptop', now: Date.now(), got, ...now });
+  wire.send({ k: 'laptop', now: Date.now(), got, g: shown, ...now });
 }
 const code = tidy(store.get('remote')?.code);
 if (code) { wire = line(code, 'game', hear); wire.open().catch(e => console.error(e)); }
@@ -53,5 +65,5 @@ frame.addEventListener('load', () => {
   d.body.classList.add('clean');
   frame.classList.add('on');
 });
-frame.src = '../index.html';
+frame.src = GAMES[shown];
 setInterval(() => { try { look(); } catch (e) { console.error(e); } }, 1000);
