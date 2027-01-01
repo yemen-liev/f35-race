@@ -141,17 +141,15 @@ function seen() {
 }
 /**
  * What viewers see is this picture under TikTok's own buttons: two rows of them on top, and the line they write in at the bottom. So the
- * ground fills the whole picture, but the medals stand below those rows and the last lane above that line. Answers how much is kept
- * free at the top and at the bottom, in widths of the picture. A picture of 9 by 16 (a streaming program) sits between the clock
- * and the line, as the one on the recording does: its board begins .156 down and ends at the very bottom. A whole phone is taller and goes under both:
- * the rows end .205 down on a viewer's Android, as in the picture of the host's own stream, and the medals stand against them (on an iPhone they
- * end .274 down: the small words at their two ends lie over the first and the last medal); the line begins .18 up, and a lane's height is left empty above it. What a browser keeps of the screen for itself, above the page and below it, is free already.
+ * ground fills the whole picture, but the medals begin a tenth of the screen down and the last lane ends a tenth of it up (the host's
+ * measures). Answers how much is kept free at the top and at the bottom, in widths of the picture. On the host's own stream the two rows
+ * end .095 of the screen down on a viewer's Android (on an iPhone .127: the small words at their two ends lie over the first and the last
+ * medal), and the line begins .083 up. What a browser keeps of the screen for itself, above the page and below it, is free already.
  */
 function edges(w, h) {
   if (trial) return [0, 0];
   const { tall, bar } = device(h), above = Math.min(tall - h, bar), below = tall - h - above;      // what stands above the page: an iPhone's clock; an Android's clock and the address
-  const s = Math.max(0, Math.min(1, (tall / w - 16 / 9) / (2.16 - 16 / 9)));
-  return [Math.max(0, .156 + .045 * s - above / w), Math.max(0, .285 * s - below / w)];
+  return [Math.max(0, .1 * tall / w - .0115 - above / w), Math.max(0, (.1 * tall - below) / w)];
 }
 function size() {
   seen(); const box = $('stage').getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 3);
