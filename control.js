@@ -2,6 +2,7 @@
 // the game answers every order, and a button is done only when that answer has come. See "the host's second phone" in game.js.
 import { Link, relays, tidy, grouped } from './remote.js';
 import { COUNTRIES, GIFTS, said, nameKey, normalize } from './rules.js';
+import { keepFresh } from './fresh.js';
 
 const $ = id => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
@@ -426,3 +427,4 @@ if (g !== null) asked.delete('g');
 if ((g === 'f35' || g === 'horses') && g !== playing) { playing = g; store.set('game', g); store.set('gameAt', Date.now()); }      // the link a game gives says which game it is
 if (given || g !== null) history.replaceState(null, '', location.pathname + (g === null ? location.search : asked.size ? '?' + asked : ''));
 if (given || tidy(store.get('code'))) join(given || tidy(store.get('code'))); else paint();
+keepFresh();      // left open for days, it still takes up what is changed on the site
