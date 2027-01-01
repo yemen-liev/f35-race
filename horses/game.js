@@ -48,7 +48,7 @@ function fly(went, ev = {}) {
     const share = went.points / n;
     if (l.tokens.length >= 14) { l.tokens[l.tokens.length - 1].share += share; l.flying += share; continue; }      // a flood of them: the last carries the rest
     const at = Math.max(clock, l.last + .085); l.last = at; l.flying += share;
-    l.tokens.push({ at, share, own, src, tone, host: !!ev.host });
+    l.tokens.push({ at, share, own, src, tone, host: !!ev.host, gift: !!went.push });
   }
   if (src && !faces.has(src)) { faces.set(src, null); picture(src).then(img => { faces.set(src, img); if (faces.size > 80) faces.delete(faces.keys().next().value); tokenPics.delete(src); }); }
 }
@@ -252,7 +252,7 @@ function draw(now) {
     for (let k = 0; k < l.tokens.length; k++) {
       const q = l.tokens[k], age = t - q.at; if (age < 0) continue;
       const time = Math.max(.14, (x1 - x0) / (1.35 * W)), v = Math.min(1, age / time);
-      if (v >= 1) { l.flying = Math.max(0, l.flying - q.share); l.hit = t; l.tokens.splice(k--, 1); if (!l.tokens.length) l.flying = 0; continue; }
+      if (v >= 1) { l.flying = Math.max(0, l.flying - q.share); l.hit = t; if (q.gift) pop(); l.tokens.splice(k--, 1); if (!l.tokens.length) l.flying = 0; continue; }
       ctx.drawImage(tokenOf(l, q), Math.round(x0 + (x1 - x0) * (1 - (1 - v) ** 1.6) - tok / 2), Math.round(yc - tok / 2));
     }
   }
@@ -277,6 +277,37 @@ view.addEventListener('pointerdown', e => {
   const box = view.getBoundingClientRect(), row = Math.floor(((e.clientY - box.top) / box.height * H - G.top) / G.lane), l = lanes.find(l => l.row === row);
   if (l) { take({ type: 'comment', user: 'made-up-you', name: 'أنت', text: l.c.name }); take({ type: 'gift', user: 'made-up-you', name: 'أنت', coins: 8, id: l.gift?.id, gift: l.gift?.name }); }
 });
+
+/* ---------- the sound ---------- */
+// One sound: the pop of a gift's bubble as it lands on its horse, a click that falls at once into a low thud, over in less than a
+// tenth of a second. It is made here, not played from a file. A page may make no sound before it has been touched: the first
+// touch wakes it.
+let audio = null, loud = null, popSound = null, popped = 0;
+function wake() {
+  try {
+    if (!audio) {
+      audio = new (window.AudioContext ?? window.webkitAudioContext)();
+      if (navigator.audioSession) navigator.audioSession.type = 'playback';      // or the silent switch of an iPhone mutes the page
+      const rate = audio.sampleRate, n = Math.ceil(rate * .09), d = (popSound = audio.createBuffer(1, n, rate)).getChannelData(0), TAU = 2 * Math.PI;
+      for (let i = 0; i < n; i++) {
+        const u = i / rate, click = .915 * Math.sin(TAU * 871 * u + .717) * Math.exp(-u / .00255), thud = .42 * Math.sin(.134 + TAU * (20.6 * u + 6.44 * (1 - Math.exp(-u / .0503)))) * Math.exp(-u / .023);
+        d[i] = (click + thud) * (1 - Math.exp(-u / .000083)) * Math.min(1, (n - i) / (rate * .008));
+      }
+      loud = audio.createGain(); loud.gain.value = .7; loud.connect(audio.destination);
+      audio.onstatechange = heard;
+    }
+    if (audio.state !== 'running') audio.resume().then(heard, () => {});      // an iPhone also stops the sound when another program comes up
+  } catch { audio = null; }
+  heard();
+}
+/** The laptop's page reads here whether the sound is held back, and asks for one touch if it is. */
+function heard() { const s = $('sound'), r = $('ready'); if (s) s.checked = true; if (r) r.textContent = audio?.state === 'running' ? '✓ الصوت يعمل' : '✗ الصوت متوقف'; }
+function pop() {
+  if (audio?.state !== 'running' || clock - popped < .03) return;      // two at the very same moment would only be one, too loud
+  popped = clock; const s = audio.createBufferSource(); s.buffer = popSound; s.connect(loud); s.start();
+}
+for (const t of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(t, wake);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && audio && audio.state !== 'running') audio.resume().catch(() => {}); });
 
 /* ---------- start ---------- */
 $('try').hidden = !trial;
