@@ -6,5 +6,5 @@
 - **الركضة:** زوايا المفاصل في كل لحظة من الخطوة مقروءة من الجنب من تحريك «Horse Run Cycle On Place» لصاحبه Amitesh Nandan (creatureanimator)، برخصة CC BY 4.0:
   https://sketchfab.com/3d-models/8451f03cb1564436bfaa3964dd619a86
   أُخذت الحركة وحدها؛ مجسّم ذلك الحصان وهيكله وألوانه لم يُستعمل منها شيء.
-- الصور `horse.webp` و`horse_glow.webp` و`horse_rim.webp` مشتقة من الحصان والركضة أعلاه.
+- الصور `horse60.webp` و`horse60_glow.webp` و`horse60_rim.webp` مشتقة من الحصان والركضة أعلاه.
 - الأعلام وصور الهدايا والخطوط من ملفات اللعبة الأصلية (انظر README هناك).

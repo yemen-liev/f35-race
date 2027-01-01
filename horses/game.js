@@ -1,7 +1,8 @@
 // The race of horses: every country has a lane and a white horse lit in two colours, and the race never stops. A hundred points
 // take a horse to the line: that is one more win for its country, and it sets off again from the left. Nothing here is
-// three-dimensional: the horse is sixteen pictures of one stride (horse.webp), the light around each (horse_glow.webp) and the
-// light on its edges (horse_rim.webp), coloured as they are drawn. A weak computer draws it without effort.
+// three-dimensional: the horse is sixty pictures of one stride (horse60.webp: one for every picture the screen shows in the second a
+// stride takes, so it never skips), the light around each (horse60_glow.webp, at half the size: it is only a soft cloud) and the
+// colour that lies on it (horse60_rim.webp), coloured as they are drawn. A weak computer draws it without effort.
 // The rules are in race.js; this file is the picture.
 import { COUNTRIES, GIFTS, DEFAULT_GIFTS } from '../rules.js';
 import { makeRace, LAP } from './race.js';
@@ -10,7 +11,8 @@ const UP = '../';                                   // the files this game share
 const TRIAL = false;                                // the page for trying the game out is built with this turned on (build_horses.mjs): a made-up audience, and nothing kept
 const $ = id => document.getElementById(id), view = $('view'), ctx = view.getContext('2d');
 const START = ['yemen', 'saudi', 'uae', 'kuwait', 'qatar', 'oman', 'bahrain', 'iraq', 'egypt', 'syria', 'palestine', 'jordan', 'lebanon', 'morocco', 'algeria', 'sudan'];
-const FW = 384, FH = 256, FRAMES = 16, STRIDE = .9, GP = 48;     // one picture of the sheet, how many there are, seconds for a stride; the sheet of the light around the horse has this much more on every side
+const FW = 384, FH = 256, FRAMES = 60, COLS = 10, STRIDE = 1, GP = 48;     // one picture of the sheet, how many there are and how many in a row, seconds for a stride; the light around the horse reaches this much further on every side
+const GW = (FW + 2 * GP) / 2, GH = (FH + 2 * GP) / 2;     // one picture of the sheet of the light around the horse
 const MEDALS = [['#ffe14a', '#46400f', '#d8322c', '#8f1713', '#f7b733', '#c9801a'], ['#d4d4d4', '#383838', '#3fa9e8', '#1d5fa8', '#d3d6da', '#8b9098'], ['#c98345', '#38240e', '#46b53c', '#1f7320', '#ee8a50', '#b2562a']];
 const medal = (n, [, , band, back, disc, rim]) => `<svg viewBox="0 0 64 64" aria-hidden="true"><g stroke="#0b0906" stroke-width="5" stroke-linejoin="round"><path d="M14 4h36L38 32H26z"/><path d="M4 4h16l20 30-10 8z"/><path d="M60 4H44L24 34l10 8z"/><circle cx="32" cy="45" r="15.5"/></g><path d="M14 4h36L38 32H26z" fill="${back}"/><path d="M4 4h16l20 30-10 8z" fill="${band}"/><path d="M9.5 4h5l20.500 33-3 2.500z" fill="#fff"/><path d="M60 4H44L24 34l10 8z" fill="${band}"/><path d="M54.500 4h-5L29 37l3 2.500z" fill="#fff"/><circle cx="32" cy="45" r="15.5" fill="${disc}"/><circle cx="32" cy="45" r="11.5" fill="none" stroke="${rim}" stroke-width="2"/><text x="32" y="51.5" text-anchor="middle" font-family="Tajawal,sans-serif" font-weight="700" font-size="18" fill="${rim}" stroke="${rim}">${n}</text></svg>`;
 const short = n => n > 9999 ? (n / 1000).toFixed(n > 99999 ? 0 : 1) + 'K' : String(n);
@@ -21,7 +23,7 @@ function rounded(g, x, y, w, h, r) { g.beginPath(); if (g.roundRect) g.roundRect
 /* ---------- the lanes ---------- */
 // what the picture keeps of each country: how far its horse is shown (it steps up to its points as each support lands, it does
 // not jump), where in its stride and in its colours, and which row it runs in (the rows are in order of points)
-const lanes = START.map((id, n) => ({ c: COUNTRIES.find(c => c.id === id), gift: GIFTS.find(g => g.id === DEFAULT_GIFTS[id]), n, shown: 0, flying: 0, wins: 0, stride: Math.random(), hue: n * 137.5 % 360, drift: Math.random(), row: n, y: n, tokens: [], last: -9, hit: -9, out: -9 })).filter(l => l.c);
+const lanes = START.map((id, n) => ({ c: COUNTRIES.find(c => c.id === id), gift: GIFTS.find(g => g.id === DEFAULT_GIFTS[id]), n, shown: 0, speed: 0, flying: 0, wins: 0, stride: Math.random(), hue: n * 137.5 % 360, drift: Math.random(), row: n, y: n, tokens: [], last: -9, hit: -9, out: -9 })).filter(l => l.c);
 lanes.forEach((l, i) => { l.n = l.row = l.y = i; });
 const race = makeRace(lanes);
 let clock = 0;
@@ -55,7 +57,7 @@ function host(lane, points) { if (!lanes[lane] || !(points > 0)) return false; r
 /** The points as they were kept, shown at once: nothing flies and nobody is announced. */
 function show(kept) {
   race.pts.fill(0); race.load(kept);
-  lanes.forEach((l, i) => { l.shown = race.pts[i]; l.wins = race.wins(i); l.flying = 0; l.tokens.length = 0; l.out = -9; });
+  lanes.forEach((l, i) => { l.shown = race.pts[i]; l.speed = 0; l.wins = race.wins(i); l.flying = 0; l.tokens.length = 0; l.out = -9; });
   banners.length = 0; order(); lanes.forEach(l => { l.y = l.row; }); medals();
 }
 /** A lane's own gift, or none: its picture stands at the start of the lane and flies from there. */
@@ -75,7 +77,7 @@ function medals() {
 }
 
 /* ---------- the picture ---------- */
-let W = 0, H = 0, G = {}, white, glow, rim, ready = false;
+let W = 0, H = 0, G = {}, white, glow, rim, cut = {}, ready = false;
 const tint = sheet(1, 1), tc = tint.getContext('2d'), faces = new Map(), tokenPics = new Map();
 function size() {
   const box = $('stage').getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 3);
@@ -84,14 +86,26 @@ function size() {
   if (w === W && h === H) return true;
   W = view.width = w; H = view.height = h;
   const top = Math.round(.115 * W), foot = trial ? Math.round(.04 * W) : 0, lane = (H - top - foot) / lanes.length, strip = Math.round(.032 * W);
-  const dw = Math.round(Math.min(lane * 1.42, .21 * W)), dh = Math.round(dw * FH / FW), pad = dw * 62 / FW, nose = dw * 52 / FW;      // how much of its picture is empty behind the tail, and before the nose
+  const dw = Math.round(Math.min(lane * 1.42, .21 * W)), dh = Math.round(dw * FH / FW), pad = dw * 40 / FW, nose = dw * 52 / FW;      // how much of its picture is empty behind the tail, and before the nose
   // the start of a lane, measured on the recording against the height of its lanes: the lane's gift at the very left, half a lane
   // high; a little further the flag; and the horse's tail a lane and a third from the edge. `behind`: between the flag and the tail it follows
   const u = dw / 1.42, fw = Math.round(.43 * u), fh = Math.round(fw * .72), icon = Math.round(.5 * u), left = .045 * u, behind = .19 * u;
   G = { top, foot, lane, strip, dw, dh, pad, fw, fh, icon, left, behind, tok: Math.round(Math.min(lane * .62, .06 * W)), from: 1.34 * u + dw / 2 - pad, to: W - strip - dw / 2 + nose };
   G.gp = Math.round(dw * GP / FW); tint.width = dw + 2 * G.gp; tint.height = dh + 2 * G.gp;
-  dress();
+  fitSheets(); dress();
   return true;
+}
+/** The three sheets made once at the size of this screen, so that a picture of the horse is laid as it is, not shrunk sixty times a second: sharper, and far less work. */
+function fitSheets() {
+  for (const k in cut) cut[k].width = cut[k].height = 0;      // what the last size took is given back at once
+  cut = {}; if (!white || !glow || !rim) return;
+  const { dw, dh, gp } = G, rows = Math.ceil(FRAMES / COLS);
+  const fit = (img, sw, sh, w, h) => {
+    const c = sheet(COLS * w, rows * h), g = c.getContext('2d'); g.imageSmoothingQuality = 'high';
+    for (let f = 0; f < FRAMES; f++) g.drawImage(img, (f % COLS) * sw, Math.floor(f / COLS) * sh, sw, sh, (f % COLS) * w, Math.floor(f / COLS) * h, w, h);
+    return c;
+  };
+  cut = { white: fit(white, FW, FH, dw, dh), rim: fit(rim, FW, FH, dw, dh), glow: fit(glow, GW, GH, dw + 2 * gp, dh + 2 * gp) };
 }
 /** What does not change from one moment to the next is drawn once, at the size of this screen: the ground, the line, the flags, the names. */
 function dress() {
@@ -162,20 +176,20 @@ function tokenOf(l, q) {
   if (!pic) { pic = token(q.src ? faces.get(q.src) : null, q.tone, G.tok, false); tokenPics.set(key, pic); if (tokenPics.size > 120) tokenPics.delete(tokenPics.keys().next().value); }
   return pic;
 }
-/** One picture of a sheet of light, in one colour (or a run of colours), laid on the picture. */
-function light(img, sx, sy, sw, sh, colour, x, y, w, h) {
-  tc.globalCompositeOperation = 'source-over'; tc.clearRect(0, 0, w, h); tc.drawImage(img, sx, sy, sw, sh, 0, 0, w, h);
+/** One picture of a sheet of light (the c-th of its r-th row, w by h), in one colour (or a run of colours), laid on the picture. */
+function light(img, c, r, colour, x, y, w, h) {
+  tc.globalCompositeOperation = 'source-over'; tc.clearRect(0, 0, w, h); tc.drawImage(img, c * w, r * h, w, h, 0, 0, w, h);
   tc.globalCompositeOperation = 'source-in'; tc.fillStyle = colour; tc.fillRect(0, 0, w, h);
   ctx.drawImage(tint, 0, 0, w, h, x, y, w, h);
 }
 /** The horse: a soft cloud of light around it in the colour it has just left; itself white where the light falls on it; and in its shade the colour of the moment, which lower down turns into the colour it has just left, darker: that is what shows its shape. A little of the colour also lies on its tail, mane, muzzle and legs. hot: 1 when it is struck white, 0 in its colours. */
 function horse(l, cx, cy, f, hot) {
-  const { dw, dh, gp } = G, c = f % 4, r = f >> 2, x = Math.round(cx - dw / 2), y = Math.round(cy - dh / 2), h = l.hue;
-  light(glow, c * (FW + 2 * GP), r * (FH + 2 * GP), FW + 2 * GP, FH + 2 * GP, `hsl(${(h + 315) % 360},100%,${66 + 34 * hot}%)`, x - gp, y - gp, dw + 2 * gp, dh + 2 * gp);
-  ctx.drawImage(white, c * FW, r * FH, FW, FH, x, y, dw, dh);
+  const { dw, dh, gp } = G, c = f % COLS, r = Math.floor(f / COLS), x = Math.round(cx - dw / 2), y = Math.round(cy - dh / 2), h = l.hue;
+  light(cut.glow, c, r, `hsl(${(h + 315) % 360},100%,${66 + 34 * hot}%)`, x - gp, y - gp, dw + 2 * gp, dh + 2 * gp);
+  ctx.drawImage(cut.white, c * dw, r * dh, dw, dh, x, y, dw, dh);
   const shade = tc.createLinearGradient(0, dh * .37, 0, dh * .755);
   shade.addColorStop(0, `hsl(${h},100%,${64 + 36 * hot}%)`); shade.addColorStop(1, `hsl(${(h + 315) % 360},100%,${52 + 48 * hot}%)`);
-  light(rim, c * FW, r * FH, FW, FH, shade, x, y, dw, dh);
+  light(cut.rim, c, r, shade, x, y, dw, dh);
 }
 /** The strip that says who has just won a run: the flag, the name, a crown, one more. */
 function banner(q, t) {
@@ -199,7 +213,7 @@ function banner(q, t) {
   ctx.fillStyle = '#fff'; ctx.direction = 'ltr'; ctx.fillText(plus, at, cy + px * .08);
   ctx.globalAlpha = 1;
 }
-const BANNER = 1.5, GROUND = .5, HUES = 144, SLIDE = .3;      // seconds a winner's strip stays; how fast the ground runs back, in screens a second; degrees of colour a second; seconds for a horse to come back from the line
+const BANNER = 1.5, GROUND = .5, HUES = 144, SLIDE = .3, GLIDE = 5, EASE = 3;      // seconds a winner's strip stays; how fast the ground runs back, in screens a second; degrees of colour a second; seconds for a horse to come back from the line; how briskly it takes up the points it is given, and the least it moves at while it has any to take up (points a second: too slow to be seen as a start or a stop, and it keeps the last of the way to the line short)
 let last = 0, cost = 0;
 function draw(now) {
   requestAnimationFrame(draw);
@@ -219,15 +233,16 @@ function draw(now) {
     if (lit > 0) { ctx.globalAlpha = lit; ctx.drawImage(G.shine, Math.round(W - (t * 1.1 * W) % (W * 1.5)), Math.round(y0), G.shine.width, Math.round(lane)); ctx.globalAlpha = 1; }
     if (l.icon) ctx.drawImage(l.icon, Math.round(left), Math.round(yc - icon / 2), icon, icon);
 
-    // it steps up to the points that have landed
-    const gap = race.pts[i] - l.flying - l.shown;
-    if (gap > .01) l.shown = Math.min(race.pts[i] - l.flying, l.shown + Math.max(14, gap * 9) * dt);
+    // it glides up to the points that have landed: it gathers speed and eases off, and support that keeps coming keeps it going, with no jerk between
+    const landed = race.pts[i] - l.flying, gap = landed - l.shown;
+    if (gap > 0) { l.speed = Math.max(EASE, l.speed + (GLIDE * GLIDE * gap - 2 * GLIDE * l.speed) * dt); l.shown = Math.min(landed, l.shown + l.speed * dt); }
+    else l.speed = 0;
     const laps = Math.floor(l.shown / LAP);
     if (laps > l.wins) { l.wins = laps; l.out = t; banners.push({ l, at: Math.max(t, (banners.at(-1)?.at ?? -9) + BANNER) }); order(); changed = true; }
     l.stride += dt / STRIDE; l.hue = (l.hue + dt * HUES) % 360;
     const f = Math.floor(l.stride % 1 * FRAMES), p = l.shown / LAP - laps, back = t - l.out, u = Math.min(1, back / SLIDE);
     const cx = from + p * (to - from) + (back < SLIDE ? (to - from) * (1 - p) * (1 - u) ** 3 : 0), cy = yc - lane * .03;      // over the line, and straight back to the start
-    const hot = Math.max(since < .09 ? 1 : 1 - (since - .09) / .16, back < .9 ? 1 : 1 - (back - .9) / .4, 0);
+    const hot = Math.max(since < .32 ? 1 : 1 - (since - .32) / .4, back < .9 ? 1 : 1 - (back - .9) / .4, 0);      // white while support keeps landing, then back into its colours without a flicker
     const tail = cx - dw / 2 + pad - behind, fp = l.flagPic;
     if (since < .4) { const k = 1 - since / .4, s = lane * (.55 + .5 * (1 - k)); ctx.globalAlpha = k; ctx.drawImage(G.puff, Math.round(cx - s / 2), Math.round(yc + lane * .3 - s / 2), Math.round(s), Math.round(s)); ctx.globalAlpha = 1; }
     if (fp) ctx.drawImage(fp, Math.round(tail - fw + (fw - fp.width) / 2), Math.round(yc - lane * .1 - fp.height / 2));
@@ -272,7 +287,7 @@ medals();
 if (trial) setInterval(pretend, 320);
 requestAnimationFrame(draw);
 const game = { take, fly, host, show, setGift, lanes, race, order, get cost() { return cost; }, get trial() { return trial; }, set quiet(on) { quiet = !!on; } };
-const sheets = Promise.all(['horse.webp', 'horse_glow.webp', 'horse_rim.webp'].map(picture));
+const sheets = Promise.all(['horse60.webp', 'horse60_glow.webp', 'horse60_rim.webp'].map(picture));
 // on its own address the game is linked to the host's stream and to the control page (air.js); the page for trying it out has neither
 if (!trial) await import('./air.js').then(m => m.begin(game)).catch(e => console.error(e));
 await Promise.all(lanes.map(async l => { const g = l.gift, [flag, icon] = await Promise.all([picture(`${UP}assets/flag_${l.c.id}.png`), iconOf(g)]); l.flag = flag; if (l.gift === g) l.icon = icon; }));
