@@ -34,7 +34,7 @@ export function begin(game) {
   const snd = { on: true, fx: 100, song: 60, songs: true, ...store.get('horses.sound', {}) }, pieces = new Map();
   const music = makeMusic();
   const tune = () => { game.popLoud(snd.on ? snd.fx / 100 : 0); music.set({ on: !!(snd.on && snd.songs), level: snd.song / 100 }); };
-  tune(); game.onwake = a => music.wake(a); if (game.audio) music.wake(game.audio);
+  tune(); game.onwake = a => music.wake(a); game.singing = () => music.sounding; if (game.audio) music.wake(game.audio);
   game.show(store.get('horses.points', {}));
   race.recall(store.get('horses.viewers', []));
   let connected = false, aired = '', rehearsed = false, watching = null, chatN = 0, keptViewers = '';

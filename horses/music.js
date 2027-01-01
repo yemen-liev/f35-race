@@ -59,11 +59,15 @@ export function makeMusic(tell = () => {}) {
   el.addEventListener('ended', () => { if (now !== null) next(); });
   el.addEventListener('error', () => { if (now !== null && el.src === url) bad(turn); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && on && now !== null && el.paused) play(); });      // a phone stops it when another program comes up
+  // A phone may stop the player without a word (a call, another player): what should be heard is begun again. A song that stays
+  // stopped all the same is said to wait for a touch.
+  let idle = 0;
+  setInterval(() => { if (!on || now === null || document.hidden || el.src !== url || !el.paused || el.ended) { if (idle) { idle = 0; tell(); } return; } if (++idle === 2) tell(); if (!stuck) play(); }, 2500);
 
   return {
     ready,
     /** For the control page: the songs in their order, which is on now, whether they wait for a touch on the game's screen. */
-    list: () => songs.map(s => [s.id, s.name]), get now() { return now; }, get stuck() { return stuck && on && songs.length > 0; }, get on() { return on; },
+    list: () => songs.map(s => [s.id, s.name]), get now() { return now; }, get stuck() { return (stuck || idle >= 2) && on && songs.length > 0; }, get sounding() { return on && songs.length > 0; }, get on() { return on; },
     set({ on: to, level: much }) {
       if (much !== undefined) { level = Math.max(0, Math.min(1, +much || 0)); loud(); }
       if (to !== undefined && !!to !== on) { on = !!to; if (on) go(); else { turn++; el.pause(); } tell(); }

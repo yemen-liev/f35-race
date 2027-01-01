@@ -373,15 +373,24 @@ function pop() {
 }
 for (const t of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(t, wake);
 /* ---------- the screen ---------- */
-// A stream must not end because the device dimmed its screen: the page asks for it to stay on, at every touch (the first request has to
-// come from one), whenever the page comes back, and now and then, since a call or another program can take it away without a word.
-// An iPhone also plays a black, silent film out of sight: it holds the screen where the request is refused. As in the race of aircraft.
+// A stream must not end because the device dimmed its screen: the page asks for it to stay on, at every touch, whenever the page
+// comes back, and now and then, since a call or another program can take it away without a word.
+// Only where it cannot be asked (an older iPhone), or the device refuses even after a touch, a black, silent film plays out of sight
+// and holds the screen instead. On an iPhone the film gives way to the host's songs: two players do not sound together there, and
+// the film would stop the song.
 const iPhone = /iPhone|iPad|iPod/.test(navigator.userAgent) || /Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1;
-let lock = null, asking = false, film = null;
-const holds = () => !!lock && !lock.released || !!film && !film.paused;
+let lock = null, asking = false, film = null, refused = !navigator.wakeLock, touched = false;
+const held = () => !!lock && !lock.released, holds = () => held() || !!film && !film.paused;
 function awake() {
   if (document.hidden) return;
-  if (iPhone || !navigator.wakeLock) {
+  if (navigator.wakeLock && !asking && !held()) {
+    asking = true;
+    navigator.wakeLock.request('screen').then(l => { lock = l; refused = false; }, () => { if (touched) refused = true; }).then(() => { asking = false; reel(); });
+  }
+  reel();
+}
+function reel() {
+  if (refused && !held() && !(iPhone && game.singing?.())) {
     if (!film) {
       film = Object.assign(document.createElement('video'), { id: 'film', src: `${UP}assets/awake.mp4`, playsInline: true });
       film.setAttribute('playsinline', '');
@@ -390,16 +399,22 @@ function awake() {
       document.body.append(film);
     }
     if (film.paused) film.play().catch(() => {});
-  }
+  } else if (film && !film.paused) film.pause();
   tellAwake();
-  if (asking || lock && !lock.released || !navigator.wakeLock) return;
-  asking = true;
-  navigator.wakeLock.request('screen').then(l => { lock = l; }, () => {}).then(() => { asking = false; tellAwake(); });
 }
 function tellAwake() { const n = $('awakeNote'); if (n) { n.textContent = holds() ? '✓ الشاشة ما تنام والسباق مفتوح' : '✗ الشاشة قد تنام: المس الشاشة مرة'; n.className = holds() ? 'small ok' : 'small warn'; } }
-for (const t of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(t, awake);
+for (const t of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(t, () => { touched = true; awake(); });
 document.addEventListener('visibilitychange', awake);
-setInterval(awake, 2500);
+// Starting a broadcast or a call can take the sound away without a word: it says it runs, and its clock stands still. Then it is
+// stopped and begun again; and a sound that is held back is asked for again. As in the race of aircraft.
+let clockWas = -1, stood = 0;
+setInterval(() => {
+  awake();
+  if (document.hidden || !audio) return;
+  if (audio.state !== 'running') { audio.resume().then(heard, () => {}); return; }
+  stood = audio.currentTime === clockWas ? stood + 1 : 0; clockWas = audio.currentTime;
+  if (stood === 2) { stood = 0; audio.suspend().then(() => audio.resume()).then(heard, () => {}); }
+}, 2500);
 setTimeout(awake, 0);
 setTimeout(wake, 0);      // a streaming program lets a page sound with no touch: there the sound is on from the start. Elsewhere it waits for the first touch, as before
 document.addEventListener('visibilitychange', () => { if (!document.hidden && audio && audio.state !== 'running') audio.resume().catch(() => {}); });
@@ -412,7 +427,7 @@ order(); lanes.forEach(l => { l.y = l.row; });
 medals();
 if (trial) setInterval(pretend, 320);
 requestAnimationFrame(draw);
-const game = { take, fly, host, show, setGift, relap, zero, seat, setCountry, popLoud, pop, onwake: null, get awake() { return holds(); }, get audio() { return audio; }, lanes, race, order, get cost() { return cost; }, get trial() { return trial; }, set quiet(on) { quiet = !!on; } };
+const game = { take, fly, host, show, setGift, relap, zero, seat, setCountry, popLoud, pop, onwake: null, singing: null, get awake() { return holds(); }, get audio() { return audio; }, lanes, race, order, get cost() { return cost; }, get trial() { return trial; }, set quiet(on) { quiet = !!on; } };
 const sheets = Promise.all(['horse60.webp', 'horse60_glow.webp', 'horse60_rim.webp'].map(picture));
 // on its own address the game is linked to the host's stream and to the control page (air.js); the page for trying it out has neither
 if (!trial) await import('./air.js').then(m => m.begin(game)).catch(e => console.error(e));
