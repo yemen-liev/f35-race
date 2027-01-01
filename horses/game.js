@@ -124,23 +124,37 @@ function medals() {
 /* ---------- the picture ---------- */
 let W = 0, H = 0, G = {}, white, glow, rim, cut = {}, ready = false;
 const tint = sheet(1, 1), tc = tint.getContext('2d'), faces = new Map(), tokenPics = new Map();
+/** The screen this page is on: how tall it is, and how much of it stands above a page. In a window of a computer the picture is all there is. */
+function device(h = 0) {
+  const android = /Android/.test(navigator.userAgent), ios = /iPhone|iPod/.test(navigator.userAgent), phone = window === window.top && innerWidth <= 760 && (android || ios);
+  const tall = phone ? Math.max(screen.height, screen.width, h) : h;
+  return { ios: phone && ios, tall, bar: !phone || document.fullscreenElement ? 0 : android ? 80 : tall < 800 ? 20 : [812, 844, 896, 926].includes(tall) ? 47 : 60 };
+}
+/**
+ * An iPhone that comes back to this page from TikTok may tell it that it is taller than what can be seen of it (34 px on the host's,
+ * measured on a picture of the stream): the whole board went down, and the last lane off the screen. A page begins under the clock
+ * and can be seen to the bottom of the screen and no further: the picture is never let be taller than that.
+ */
+function seen() {
+  const { ios, tall, bar } = device(), most = ios && innerWidth < innerHeight ? tall - bar + 'px' : '', root = document.documentElement.style;
+  if (root.getPropertyValue('--seen') !== most) most ? root.setProperty('--seen', most) : root.removeProperty('--seen');
+}
 /**
  * What viewers see is this picture under TikTok's own buttons: two rows of them on top, and the line they write in at the bottom. So the
  * ground fills the whole picture, but the medals stand below those rows and the last lane above that line. Answers how much is kept
  * free at the top and at the bottom, in widths of the picture. A picture of 9 by 16 (a streaming program) sits between the clock
  * and the line, as the one on the recording does: its board begins .156 down and ends at the very bottom. A whole phone is taller and goes under both:
- * the rows end .222 down on a viewer's Android and .274 on an iPhone, the line begins .144 up and .18. What a browser keeps of the screen for itself, above the page and below it, is free already.
+ * the rows end .222 down on a viewer's Android and .274 on an iPhone (two small words of theirs touch the edge of the medals there, as on
+ * the recording), the line begins .144 up and .18. What a browser keeps of the screen for itself, above the page and below it, is free already.
  */
 function edges(w, h) {
   if (trial) return [0, 0];
-  const android = /Android/.test(navigator.userAgent), phone = window === window.top && innerWidth <= 760 && (android || /iPhone|iPod/.test(navigator.userAgent));
-  const tall = phone ? Math.max(screen.height, screen.width, h) : h, bar = android ? 80 : tall < 800 ? 20 : [812, 844, 896, 926].includes(tall) ? 47 : 60;      // what stands above the page: an iPhone's clock; an Android's clock and the address
-  const above = Math.min(tall - h, bar), below = tall - h - above;
+  const { tall, bar } = device(h), above = Math.min(tall - h, bar), below = tall - h - above;      // what stands above the page: an iPhone's clock; an Android's clock and the address
   const s = Math.max(0, Math.min(1, (tall / w - 16 / 9) / (2.16 - 16 / 9)));
-  return [Math.max(0, .156 + .107 * s - above / w), Math.max(0, .185 * s - below / w)];
+  return [Math.max(0, .156 + .0915 * s - above / w), Math.max(0, .185 * s - below / w)];
 }
 function size() {
-  const box = $('stage').getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 3);
+  seen(); const box = $('stage').getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 3);
   if (!box.width || !box.height) return false;
   const w = Math.max(270, Math.min(1080, Math.round(box.width * dpr))), h = Math.round(w * box.height / box.width);
   if (w === W && h === H) return true;
