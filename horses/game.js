@@ -23,11 +23,12 @@ function rounded(g, x, y, w, h, r) { g.beginPath(); if (g.roundRect) g.roundRect
 /* ---------- the lanes ---------- */
 // what the picture keeps of each country: how far its horse is shown (it steps up to its points as each support lands, it does
 // not jump), where in its stride and in its colours, and which row it runs in (the rows are in order of points)
-const lanes = START.map((id, n) => ({ c: COUNTRIES.find(c => c.id === id), gift: GIFTS.find(g => g.id === DEFAULT_GIFTS[id]), n, shown: 0, speed: 0, flying: 0, wins: 0, stride: Math.random(), hue: n * 137.5 % 360, drift: Math.random(), row: n, y: n, tokens: [], queue: [], waiting: 0, next: -9, hit: -9, out: -9, slide: 0, rush: -9 })).filter(l => l.c);
+const lanes = START.map((id, n) => ({ c: COUNTRIES.find(c => c.id === id), gift: GIFTS.find(g => g.id === DEFAULT_GIFTS[id]), n, shown: 0, speed: 0, flying: 0, wins: 0, stride: Math.random(), hue: n * 137.5 % 360, drift: Math.random(), row: n, y: n, tokens: [], queue: [], waiting: 0, turn: 0, next: -9, hit: -9, out: -9, slide: 0, rush: -9 })).filter(l => l.c);
 lanes.forEach((l, i) => { l.n = l.row = l.y = i; });
 const race = makeRace(lanes);
 let clock = 0;
 const trial = TRIAL, banners = [];
+let turns = 0;
 /** The rows, by points: the country with most at the top. Two with the same stay as they were. A country whose great support is still
  *  being run counts as far as the run its horse is on: it rises run by run, as its wins do, not all at once ahead of them. */
 function order() { const lap = race.rate.lap, at = l => Math.min(race.pts[l.n], (l.wins + 1) * lap - 1e-6); [...lanes].sort((a, b) => at(b) - at(a) || a.row - b.row).forEach((l, r) => { l.row = r; }); }
@@ -40,14 +41,23 @@ function take(ev) {
 }
 /**
  * The support flies along the lane to the horse, and the horse steps forward as each piece lands: a gift as the lane's own
- * picture, one piece for each coin (ten at most); a comment or likes as the picture of who sent them; the host's own as a microphone.
+ * picture, one piece for each coin; a comment or likes as the picture of who sent them; the host's own as a microphone.
  */
 function fly(went, ev = {}) {
   const l = lanes[went.lane], lap = race.rate.lap, own = !ev.host && went.push && l.gift && l.icon;
   const src = own || ev.host ? null : ev.face || null, tone = [...String(ev.user ?? '')].reduce((k, c) => (k * 31 + c.charCodeAt(0)) % 360, 7);
+  const made = share => ({ share, own, src, tone, host: !!ev.host, gift: !!went.push });
+  // A comment, or likes: what somebody has just done is seen at once, whatever the lane is still waiting for. It is never kept
+  // behind the pieces of a great gift.
+  if (!went.push) {
+    const n = Math.max(1, Math.min(PER_RUN, Math.ceil(went.points / (lap / PER_RUN))));
+    for (let k = 0; k < n; k++) { const q = made(went.points / n); q.at = clock + k * BEAT; l.flying += q.share; if (l.tokens.length >= 14) l.tokens.at(-1).share += q.share; else l.tokens.push(q); }
+    return;
+  }
+  const turn = ++turns;      // the gifts waiting on a lane take turns, a piece each: a small one is not kept waiting behind a great one
   const piece = (share, rest) => {
     if (!rest && l.queue.length >= 4000) l.queue.at(-1).share += share;      // a flood of them: the last carries the rest
-    else l.queue[rest ? 'unshift' : 'push']({ share, own, src, tone, host: !!ev.host, gift: !!went.push, rest });
+    else l.queue[rest ? 'unshift' : 'push']({ ...made(share), rest, turn });
     l.flying += share; l.waiting += share;
   };
   // A gift is one piece for each of its coins, and each that lands pushes the horse on: a run of a hundred points is a hundred points
@@ -280,8 +290,9 @@ function draw(now) {
     // the next piece leaves on the beat, unless the horse is still a second's run behind those that have left: so they fly for as long
     // as it runs, run after run, and it is never left to run a long way alone
     if (l.queue.length && t >= l.next && !(t - l.out < l.slide) && (l.queue[0].rest || todo - l.waiting <= pace)) {
-      const q = l.queue.shift(), want = Math.min(pace, need) * BEAT; l.waiting -= q.share;
-      while (!q.rest && l.queue.length && q.share + l.queue[0].share / 2 <= want) { const x = l.queue.shift(); q.share += x.share; l.waiting -= x.share; }      // a long wait ahead: pieces go together
+      let k = l.queue[0].rest ? 0 : Math.max(0, l.queue.findIndex(q => q.turn > l.turn));      // the next gift's turn; after the last, the first again
+      const q = l.queue.splice(k, 1)[0], want = Math.min(pace, need) * BEAT; l.waiting -= q.share; l.turn = q.turn;
+      while (!q.rest && l.queue.length && q.share + l.queue[k %= l.queue.length].share / 2 <= want) { const x = l.queue.splice(k, 1)[0]; q.share += x.share; l.waiting -= x.share; }      // a long wait ahead: pieces go together
       q.at = l.next > t - .1 ? l.next : t;      // on its own beat, not on that of the pictures drawn
       if (l.tokens.length >= 14) l.tokens[l.tokens.length - 1].share += q.share; else l.tokens.push(q);
       l.next = q.at + (q.rest ? BEAT : Math.max(BEAT, q.share / pace));
