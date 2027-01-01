@@ -6,24 +6,35 @@ import { EulerLink, counted, recount } from '../euler.js';
 import { streaks, resume } from '../events.js';
 import { Reach } from '../reach.js';
 import { COUNTRIES, GIFTS, sameGift } from '../rules.js';
+import { makeMusic } from './music.js';
 
 const $ = id => document.getElementById(id);
 const store = {
   get(k, d = null) { try { return JSON.parse(localStorage.getItem('f35race.' + k)) ?? d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem('f35race.' + k, JSON.stringify(v)); } catch { /* a browser that keeps nothing: the race goes on */ } },
 };
-const LIMITS = { comment: [0, 1000], likes: [1, 1000], coin: [1, 1000] }, NAMES = { comment: 'comment', likesPerPoint: 'likes', coin: 'coin' };
+const LIMITS = { comments: [0, 1000], likes: [0, 100000], coin: [1, 1000], lap: [5, 100000] }, NAMES = { commentsPerPoint: 'comments', likesPerPoint: 'likes', coin: 'coin', lap: 'lap' };      // the host's own words for what things are worth, and between which numbers
+const VERSION = 2;                                  // told to the control page, which says so when this page is an older one than it needs
 const ONLY = 'هذا الخيار للعبة الطيران فقط', recent = at => Date.now() - at < 600e3;
 
 export function begin(game) {
   const { race, lanes } = game, laneOf = id => lanes.findIndex(l => l.c.id === id);
 
   /* ---------- what is kept in this device: the points of every country, who cheers for which, what things are worth, the countries' gifts ---------- */
-  const worth = store.get('horses.settings', {});
+  const worth = store.get('horses.settings', {}) ?? {};
+  if (worth.comment === 0 && worth.comments === undefined) worth.comments = 0;      // kept by an earlier version: comments worth nothing
   for (const k in LIMITS) if (Number.isFinite(worth[k]) && worth[k] >= LIMITS[k][0] && worth[k] <= LIMITS[k][1]) race.rate[k] = Math.round(worth[k]);
   const seen = [].concat(store.get('horses.seen', []) ?? []).filter(g => g?.id && g.name).slice(0, 60), all = () => [...GIFTS, ...seen];
+  game.seat([].concat(store.get('horses.lanes', []) ?? []).map(id => COUNTRIES.find(c => c.id === id)));      // the countries the host has put in the lanes
   const own = store.get('horses.gifts', {}) ?? {};
-  for (const l of lanes) if (own[l.c.id] === null) l.gift = undefined; else if (own[l.c.id]) l.gift = all().find(g => g.id === own[l.c.id]) ?? l.gift;
+  /** The gift the host gave a country, its usual one where the host said nothing (`undefined`), or none (`null`): never one another lane has. */
+  const giftOf = (id, l) => { const g = own[id] === null ? null : own[id] ? all().find(g => g.id === own[id]) : undefined; return g && lanes.some(x => x !== l && x.gift?.id === g.id) ? null : g; };
+  for (const l of lanes) { const g = giftOf(l.c.id, l); if (g !== undefined) l.gift = g ?? undefined; }
+  /* the sound: the pop of a gift and the host's songs, each as loud as the host says */
+  const snd = { on: true, fx: 100, song: 60, songs: true, ...store.get('horses.sound', {}) }, pieces = new Map();
+  const music = makeMusic();
+  const tune = () => { game.popLoud(snd.on ? snd.fx / 100 : 0); music.set({ on: !!(snd.on && snd.songs), level: snd.song / 100 }); };
+  tune(); game.onwake = a => music.wake(a); if (game.audio) music.wake(game.audio);
   game.show(store.get('horses.points', {}));
   race.recall(store.get('horses.viewers', []));
   let connected = false, aired = '', rehearsed = false, watching = null, chatN = 0, keptViewers = '';
@@ -114,11 +125,12 @@ export function begin(game) {
   /** What the second phone shows: the lanes from the top down with their points and wins, whose support waits for a country, how the link stands. */
   function state() {
     const held = race.held();
-    return { k: 'state', game: 'horses', boot: BOOT, n: ++handN, now: Date.now(), phase: 'race', left: 0, live: connected, coin: race.rate.coin, sound: false, raceSeconds: 0, autoNext: false,
+    return { k: 'state', game: 'horses', boot: BOOT, n: ++handN, now: Date.now(), phase: 'race', left: 0, live: connected, coin: race.rate.coin, lap: race.rate.lap, sound: !!snd.on, raceSeconds: 0, autoNext: false,
       air: onAir.state, airNote: onAir.note, reach: connected || reach.word ? reach.read(Date.now()) : { level: 'off' }, viewers: connected ? watching : null, coins: earned.coins, gifts: earned.gifts,
       row: [...lanes].sort((a, b) => a.row - b.row).map(l => [l.c.id, race.pts[l.n], race.wins(l.n)]), held: held.slice(0, 20), more: Math.max(0, held.length - 20) };
   }
-  const setup = () => ({ k: 'setup', game: 'horses', engine: false, songsOn: false, icons: true, mix: { fx: 0, song: 0, talk: 0 }, launch: 'off', comment: race.rate.comment, likesPerPoint: race.rate.likes, own: {},
+  const setup = () => ({ k: 'setup', game: 'horses', v: VERSION, engine: false, songsOn: !!snd.songs, icons: true, mix: { fx: snd.fx, song: snd.song, talk: 0 }, launch: 'off', comment: 1, commentsPerPoint: race.rate.comments, likesPerPoint: race.rate.likes, own: {},
+    songs: music.list(), songNow: music.now, songStuck: music.stuck,
     gifts: Object.fromEntries(lanes.filter(l => l.gift).map(l => [l.c.id, l.gift.id])), seen: seen.map(g => [g.id, g.ar || g.name]) });
   /** Does what the second phone asked. Returns '' when done, or why not, in words for the host. */
   function handDo(m) {
@@ -136,8 +148,32 @@ export function begin(game) {
       game.fly(went, { user: String(m.key) });
     } else if (m.do === 'set' && Object.hasOwn(NAMES, m.what)) {
       const k = NAMES[m.what], to = Math.round(+m.to);
-      if (!(to >= LIMITS[k][0] && to <= LIMITS[k][1])) return 'الرقم غير صحيح';
-      race.rate[k] = to; store.set('horses.settings', { ...race.rate });
+      if (!(to >= LIMITS[k][0] && to <= LIMITS[k][1])) return `الرقم من ${LIMITS[k][0]} إلى ${LIMITS[k][1]}`;
+      if (k === 'lap') { if (to !== race.rate.lap) game.relap(to); } else race.rate[k] = to;
+      store.set('horses.settings', { ...race.rate });
+    } else if (m.do === 'set' && (m.what === 'sound' || m.what === 'songsOn')) { snd[m.what === 'sound' ? 'on' : 'songs'] = !!m.to; store.set('horses.sound', snd); tune(); }
+    else if (m.do === 'set' && m.what === 'mix' && (m.key === 'fx' || m.key === 'song')) {
+      const to = Math.round(+m.to); if (!(to >= 0 && to <= 100)) return 'الرقم غير صحيح';
+      snd[m.key] = to; store.set('horses.sound', snd); tune();
+    } else if (m.do === 'zero') { game.zero(); store.set('horses.points', race.keep()); }      // the race begins again: every country from nothing
+    else if (m.do === 'lane') {                     // another country takes a lane: the one that leaves keeps its points for the day it is back
+      const c = COUNTRIES.find(c => c.id === m.to);
+      if (i < 0) return NOT;
+      if (!c) return 'الدولة غير معروفة';
+      if (laneOf(c.id) >= 0) return 'هذه الدولة في السباق';
+      game.setCountry(lanes[i], c, giftOf(c.id, lanes[i])).catch(e => console.error(e));
+      store.set('horses.lanes', lanes.map(l => l.c.id));
+    } else if (m.do === 'part') return handPart(m);
+    else if (m.do === 'song') {                     // every piece has come: one more song, after the ones there are
+      const file = handFile(m.file, m.name, m.type);
+      if (!file) return 'لم يصل الملف كاملاً. حاول مرة ثانية';
+      music.add(file).then(saved => handSay(saved ? '✓ انحفظت الأغنية في جهاز البث' : '✓ الأغنية تعمل حتى تُغلق صفحة السباق: المتصفح لم يسمح بالحفظ'),
+        e => handSay(e?.message === 'many' ? '✗ وصلت أقصى عدد من الأغاني. احذف واحدة أول' : '✗ جهاز البث ما قدر يشغّل هذا الملف. جرّب ملف صوت مثل MP3'));
+    } else if (m.do === 'songDrop') { if (!music.drop(+m.song)) return 'الأغنية غير موجودة'; }
+    else if (m.do === 'songPlay') {
+      if (!snd.on) return 'الصوت مقفول. شغّله من «الصوت»';
+      if (!snd.songs) { snd.songs = true; store.set('horses.sound', snd); tune(); }
+      if (!music.choose(+m.song)) return 'الأغنية غير موجودة';
     } else if (m.do === 'gift') {                   // a country's own gift, or none: its name is enough then
       const g = m.gift ? all().find(x => x.id === String(m.gift)) : undefined;
       if (i < 0) return NOT;
@@ -145,14 +181,32 @@ export function begin(game) {
       const other = g ? lanes.find(l => l.gift?.id === g.id) : null, mine = lanes[i];
       if (other && other !== mine) game.setGift(other, mine.gift);      // two countries never share a gift: they change places
       game.setGift(mine, g);
-      store.set('horses.gifts', Object.fromEntries(lanes.map(l => [l.c.id, l.gift?.id ?? null])));
+      store.set('horses.gifts', Object.assign(own, Object.fromEntries(lanes.map(l => [l.c.id, l.gift?.id ?? null]))));      // and of the countries that are out of the race, what was said before
     } else if (m.do === 'earned') { earned.coins = earned.gifts = 0; }      // the count of the stream's coins starts again
     else if (m.do === 'start' || m.do === 'stop') return 'سباق الخيل لا يتوقف';
-    else if (['set', 'move', 'part', 'song', 'songDrop'].includes(m.do)) return ONLY;
+    else if (['set', 'move'].includes(m.do)) return ONLY;
     else return 'أمر غير معروف';
     keep();
     return '';
   }
+  /** A file from the second phone comes in pieces, each one answered; a piece said twice is kept once. */
+  function handPart(m) {
+    const n = Math.round(+m.n), k = Math.round(+m.i);
+    if (typeof m.file !== 'string' || !(n >= 1 && n <= 400) || !(k >= 0 && k < n) || typeof m.data !== 'string' || m.data.length > 70000) return 'ملف غير صالح';
+    if (!pieces.has(m.file)) { for (const old of pieces.keys()) if (pieces.size >= 2) pieces.delete(old); pieces.set(m.file, Array(n).fill(null)); }      // one file at a time, or two: an abandoned one makes way
+    const list = pieces.get(m.file);
+    if (list.length !== n) return 'ملف غير صالح';
+    list[k] ??= Uint8Array.from(atob(m.data), ch => ch.charCodeAt(0));
+    return '';
+  }
+  /** The whole file, once every piece is here; null until then. It is handed over once. */
+  function handFile(id, name, type = '') {
+    const list = pieces.get(id);
+    if (!list || list.some(p => !p)) return null;
+    pieces.delete(id);
+    return new File(list, String(name || 'أغنية').slice(0, 80), { type: String(type).slice(0, 40) });
+  }
+  const handSay = text => hand?.send({ k: 'note', text });
   function handHear(m) {
     handSeen = Date.now();
     if (m.k === 'cmd') {
@@ -195,5 +249,6 @@ export function begin(game) {
   addEventListener('online', () => hand?.wake());
   document.addEventListener('visibilitychange', () => { if (!document.hidden) hand?.wake(); });
   if (far.on) handStart();
+  import('../fresh.js').then(m => m.keepFresh({ once: true })).catch(() => {});      // opened again, the page is the newest there is; while it is on a stream it is left alone
   game.air = { get connected() { return connected; }, get aired() { return aired; }, earned, state, setup, handDo, live, keep };
 }

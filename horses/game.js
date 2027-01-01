@@ -1,11 +1,11 @@
 // The race of horses: every country has a lane and a white horse lit in two colours, and the race never stops. A hundred points
-// take a horse to the line: that is one more win for its country, and it sets off again from the left. Nothing here is
+// (or as many as the host says) take a horse to the line: that is one more win for its country, and it sets off again from the left. Nothing here is
 // three-dimensional: the horse is sixty pictures of one stride (horse60.webp: one for every picture the screen shows in the second a
 // stride takes, so it never skips), the light around each (horse60_glow.webp, at half the size: it is only a soft cloud) and the
 // colour that lies on it (horse60_rim.webp), coloured as they are drawn. A weak computer draws it without effort.
 // The rules are in race.js; this file is the picture.
 import { COUNTRIES, GIFTS, DEFAULT_GIFTS } from '../rules.js';
-import { makeRace, LAP } from './race.js';
+import { makeRace } from './race.js';
 
 const UP = '../';                                   // the files this game shares with the site it sits in
 const TRIAL = false;                                // the page for trying the game out is built with this turned on (build_horses.mjs): a made-up audience, and nothing kept
@@ -39,10 +39,10 @@ function take(ev) {
 }
 /**
  * The support flies along the lane to the horse, and the horse steps forward as each piece lands: a gift as the lane's own
- * picture, one piece for each few coins; a comment or likes as the picture of who sent them; the host's own as a microphone.
+ * picture, one piece for each coin (ten at most); a comment or likes as the picture of who sent them; the host's own as a microphone.
  */
 function fly(went, ev = {}) {
-  const l = lanes[went.lane], n = went.push ? Math.max(1, Math.min(10, Math.round(went.points / 3))) : 1, own = !ev.host && went.push && l.gift && l.icon;
+  const l = lanes[went.lane], n = went.push ? Math.max(1, Math.min(10, Math.round(went.points / race.rate.coin))) : 1, own = !ev.host && went.push && l.gift && l.icon;
   const src = own || ev.host ? null : ev.face || null, tone = [...String(ev.user ?? '')].reduce((k, c) => (k * 31 + c.charCodeAt(0)) % 360, 7);
   for (let k = 0; k < n; k++) {
     const share = went.points / n;
@@ -55,10 +55,33 @@ function fly(went, ev = {}) {
 /** The host's own support, from the control page: it moves the horse as a gift does, and flies as a microphone, never as a viewer's gift. */
 function host(lane, points) { if (!lanes[lane] || !(points > 0)) return false; race.pts[lane] += points; fly({ lane, points, push: true }, { host: true }); return true; }
 /** The points as they were kept, shown at once: nothing flies and nobody is announced. */
-function show(kept) {
-  race.pts.fill(0); race.load(kept);
+function show(kept) { race.load(kept); still(); lanes.forEach(l => { l.y = l.row; }); }
+/** Every horse where its points are, at once: nothing on its way, nobody announced. */
+function still() {
   lanes.forEach((l, i) => { l.shown = race.pts[i]; l.speed = 0; l.wins = race.wins(i); l.flying = 0; l.tokens.length = 0; l.out = -9; });
-  banners.length = 0; order(); lanes.forEach(l => { l.y = l.row; }); medals();
+  banners.length = 0; order(); medals();
+}
+/** The host's word that a run is so many points from now on: the runs finished stay, and every horse stays where it is on the way. */
+function relap(to) { race.relap(to); still(); }
+/** The host begins the race again: every country from nothing. */
+function zero() { race.zero(); still(); }
+/** The countries of the lanes as the host left them, at the start, before anything is drawn. Each has the gift it has by habit, unless a lane above has it. */
+function seat(cs) {
+  if (cs.length !== lanes.length || cs.some(c => !c) || new Set(cs).size !== cs.length) return false;
+  race.seat(cs);
+  lanes.forEach((l, i) => { const g = GIFTS.find(g => g.id === DEFAULT_GIFTS[l.c.id]); l.gift = g && !lanes.slice(0, i).some(x => x.gift === g) ? g : undefined; });
+  return true;
+}
+/** Another country in a lane while the race runs: its flag, its name on the ground, its own gift (`gift`, or the one it has by habit, unless another lane has it). */
+async function setCountry(l, c, gift) {
+  if (!race.swap(l.n, c)) return false;
+  const g = gift === undefined ? GIFTS.find(g => g.id === DEFAULT_GIFTS[c.id]) : gift;
+  l.flag = l.flagPic = null; still(); if (W) dress();      // its name on the ground at once; the flag as soon as it has come
+  const flag = await picture(`${UP}assets/flag_${c.id}.png`);
+  if (l.c !== c) return true;                     // changed again meanwhile
+  l.flag = flag; await setGift(l, g && !lanes.some(x => x !== l && x.gift === g) ? g : undefined);
+  if (l.c === c && W) dress();
+  return true;
 }
 /** A lane's own gift, or none: its picture stands at the start of the lane and flies from there. */
 async function setGift(l, gift) {
@@ -219,7 +242,7 @@ function draw(now) {
   requestAnimationFrame(draw);
   const t = clock = now / 1000, dt = Math.min(.1, Math.max(0, t - last)), began = performance.now(); last = t;
   if (!ready || !size()) return;
-  const { top, lane, strip, dw, pad, fw, icon, left, behind, tok, from, to, span } = G;
+  const { top, lane, strip, dw, pad, fw, icon, left, behind, tok, from, to, span } = G, LAP = race.rate.lap;
   let changed = false;
   ctx.drawImage(G.back, 0, 0);
   const run = t * GROUND * W;                       // how far the ground has run back
@@ -235,7 +258,7 @@ function draw(now) {
 
     // it glides up to the points that have landed: it gathers speed and eases off, and support that keeps coming keeps it going, with no jerk between
     const landed = race.pts[i] - l.flying, gap = landed - l.shown;
-    if (gap > 0) { l.speed = Math.max(EASE, l.speed + (GLIDE * GLIDE * gap - 2 * GLIDE * l.speed) * dt); l.shown = Math.min(landed, l.shown + l.speed * dt); }
+    if (gap > 0) { l.speed = Math.max(EASE * LAP / 100, l.speed + (GLIDE * GLIDE * gap - 2 * GLIDE * l.speed) * dt); l.shown = Math.min(landed, l.shown + l.speed * dt); }
     else l.speed = 0;
     const laps = Math.floor(l.shown / LAP);
     if (laps > l.wins) { l.wins = laps; l.out = t; banners.push({ l, at: Math.max(t, (banners.at(-1)?.at ?? -9) + BANNER) }); order(); changed = true; }
@@ -282,7 +305,7 @@ view.addEventListener('pointerdown', e => {
 // One sound: the pop of a gift's bubble as it lands on its horse, a click that falls at once into a low thud, over in less than a
 // tenth of a second. It is made here, not played from a file. A page may make no sound before it has been touched: the first
 // touch wakes it.
-let audio = null, loud = null, popSound = null, popped = 0;
+let audio = null, loud = null, popSound = null, popped = 0, popLevel = 1;
 function wake() {
   try {
     if (!audio) {
@@ -293,17 +316,20 @@ function wake() {
         const u = i / rate, click = .915 * Math.sin(TAU * 871 * u + .717) * Math.exp(-u / .00255), thud = .42 * Math.sin(.134 + TAU * (20.6 * u + 6.44 * (1 - Math.exp(-u / .0503)))) * Math.exp(-u / .023);
         d[i] = (click + thud) * (1 - Math.exp(-u / .000083)) * Math.min(1, (n - i) / (rate * .008));
       }
-      loud = audio.createGain(); loud.gain.value = .7; loud.connect(audio.destination);
+      loud = audio.createGain(); loud.gain.value = .7 * popLevel; loud.connect(audio.destination);
       audio.onstatechange = heard;
     }
     if (audio.state !== 'running') audio.resume().then(heard, () => {});      // an iPhone also stops the sound when another program comes up
   } catch { audio = null; }
   heard();
+  try { game.onwake?.(audio); } catch (e) { console.error(e); }      // the host's songs wait for the same touch (music.js)
 }
+/** How loud the pop is, from nothing to one: the host's word, from the control page. */
+function popLoud(v) { popLevel = Math.max(0, Math.min(1, +v || 0)); if (loud) loud.gain.value = .7 * popLevel; }
 /** The laptop's page reads here whether the sound is held back, and asks for one touch if it is. */
 function heard() { const s = $('sound'), r = $('ready'); if (s) s.checked = true; if (r) r.textContent = audio?.state === 'running' ? '✓ الصوت يعمل' : '✗ الصوت متوقف'; }
 function pop() {
-  if (audio?.state !== 'running' || clock - popped < .03) return;      // two at the very same moment would only be one, too loud
+  if (audio?.state !== 'running' || !popLevel || clock - popped < .03) return;      // two at the very same moment would only be one, too loud
   popped = clock; const s = audio.createBufferSource(); s.buffer = popSound; s.connect(loud); s.start();
 }
 for (const t of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(t, wake);
@@ -317,7 +343,7 @@ order(); lanes.forEach(l => { l.y = l.row; });
 medals();
 if (trial) setInterval(pretend, 320);
 requestAnimationFrame(draw);
-const game = { take, fly, host, show, setGift, lanes, race, order, get cost() { return cost; }, get trial() { return trial; }, set quiet(on) { quiet = !!on; } };
+const game = { take, fly, host, show, setGift, relap, zero, seat, setCountry, popLoud, onwake: null, get audio() { return audio; }, lanes, race, order, get cost() { return cost; }, get trial() { return trial; }, set quiet(on) { quiet = !!on; } };
 const sheets = Promise.all(['horse60.webp', 'horse60_glow.webp', 'horse60_rim.webp'].map(picture));
 // on its own address the game is linked to the host's stream and to the control page (air.js); the page for trying it out has neither
 if (!trial) await import('./air.js').then(m => m.begin(game)).catch(e => console.error(e));

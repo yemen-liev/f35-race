@@ -95,8 +95,9 @@ function paint() {
   $('link').className = paired && on ? 'ok' : paired ? 'bad' : '';
   if (!paired) return open('');
   $('mine').textContent = grouped(code);
-  $('alert').hidden = on;
-  $('alert').textContent = up ? (horses() ? 'سباق الخيل لا يجيب. تأكد أن رابط سباق الخيل مفتوح في جهاز البث، وأن «التحكم من جوال ثاني» مشغّل في إعداداته بنفس الكود.' : 'اللعبة لا تجيب. تأكد أن اللعبة مفتوحة في جوال البث، وأن «التحكم من جوال ثاني» مشغّل في إعداداتها بنفس الكود.') : 'هذا الجوال لم يتصل بخط التحكم بعد. تأكد من الإنترنت.';
+  const old = on && horses() && !!setup && !(setup.v >= 2);      // the page of the horses on the streaming device is an earlier one: it does not know what this page asks of it
+  $('alert').hidden = on && !old;
+  $('alert').textContent = old ? 'صفحة سباق الخيل في جهاز البث نسخة قديمة. حدّثها هناك مرة: سكّرها وافتحها من جديد.' : up ? (horses() ? 'سباق الخيل لا يجيب. تأكد أن رابط سباق الخيل مفتوح في جهاز البث، وأن «التحكم من جوال ثاني» مشغّل في إعداداته بنفس الكود.' : 'اللعبة لا تجيب. تأكد أن اللعبة مفتوحة في جوال البث، وأن «التحكم من جوال ثاني» مشغّل في إعداداتها بنفس الكود.') : 'هذا الجوال لم يتصل بخط التحكم بعد. تأكد من الإنترنت.';
   const lock = () => { for (const b of document.querySelectorAll('#board button, #pages button:not(#change)')) if (!b.dataset.own) b.disabled = !on; };      // nothing can be pressed that would not arrive
   $('raceCard').hidden = $('pulse').hidden = !state;                          // until the game has spoken there is nothing to show
   for (const e of document.querySelectorAll('.tile, .more')) e.hidden = e.dataset.open !== 'foldLink' && (!state || e.classList.contains('more') && !setup);      // a game of an earlier version does not know the ones marked `more`
@@ -167,6 +168,7 @@ function paint() {
   $('share').textContent = $('moneyNow').textContent = dollars((s.coins ?? 0) * money.price / 100 * money.rate / 100);
   $('moneyOf').textContent = `نصيبك التقريبي من ${num(s.coins ?? 0)} عملة`;
   if (setup) paintSetup(setup);
+  if (setup && horses()) paintHorses(setup, s);
   lock();
 }
 
@@ -211,20 +213,20 @@ $('earnedZero').addEventListener('click', () => {
 });
 
 /* ---------- the rest of what the game lets this phone change ---------- */
-const LEVELS = [['fx', 'الطائرات واللعبة'], ['song', 'الأغنية'], ['talk', 'المعلّق']], levels = {};
+const LEVELS = [['fx', 'الطائرات واللعبة'], ['song', 'الأغنية'], ['talk', 'المعلّق']], levels = {}, HORSE_LEVELS = { fx: 'فقاعة الهدية', song: 'الأغاني' };
 const mic = () => { const m = el('i', { className: 'mic' }); m.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.500a3.700 3.700 0 0 0-3.700 3.700v5.400a3.700 3.700 0 0 0 7.400 0V6.200A3.700 3.700 0 0 0 12 2.500z"/><path d="M5.300 11.500a6.700 6.700 0 0 0 13.400 0M12 18.200v3.300M8.500 21.500h7"/></svg>'; return m; };
 const gem = g => { const sign = () => el('i', { className: 'gem', textContent: g?.icon ?? '🎁' }); if (!g?.img) return sign(); const im = el('img', { className: 'gem', src: g.img, alt: '' }); im.addEventListener('error', () => im.replaceWith(sign())); return im; };
 const gifts = () => [...GIFTS, ...(setup?.seen ?? []).map(([id, ar]) => ({ id, ar, name: ar }))];
 for (const [key, name] of LEVELS) {
-  const bar = el('input', { type: 'range', min: 0, max: 100, step: 5 }), n = el('b'), mute = el('button', { type: 'button', className: 'mute', textContent: 'كتم' });
+  const bar = el('input', { type: 'range', min: 0, max: 100, step: 5 }), n = el('b'), mute = el('button', { type: 'button', className: 'mute', textContent: 'كتم' }), word = document.createTextNode(name);
   bar.setAttribute('aria-label', 'مستوى صوت ' + name);
   const show = v => { n.textContent = v; bar.style.setProperty('--at', v + '%'); };
   const set = to => { levels[key].till = Date.now() + 2500; bar.value = to; show(to); return { do: 'set', what: 'mix', key, to }; };
-  levels[key] = { till: 0, paint(v) { if (Date.now() < this.till) return; bar.value = v; show(v); pressed(mute, v === 0); if (v > 0) store.set('loud.' + key, v); } };
+  levels[key] = { till: 0, name(to) { if (word.nodeValue !== to) { word.nodeValue = to; bar.setAttribute('aria-label', 'مستوى صوت ' + to); } }, paint(v) { if (Date.now() < this.till) return; bar.value = v; show(v); pressed(mute, v === 0); if (v > 0) store.set('loud.' + key, v); } };
   bar.addEventListener('input', () => { levels[key].till = Date.now() + 2500; show(+bar.value); });      // while a finger is on it, the game's word waits
   bar.addEventListener('change', () => order(set(+bar.value)));
   mute.addEventListener('click', () => press(mute, set(isPressed(mute) ? store.get('loud.' + key) || 50 : 0)));
-  $('levels').append(el('div', { className: 'level' }, el('p', {}, name, n, mute), bar));
+  $('levels').append(el('div', { className: 'level' }, el('p', {}, word, n, mute), bar));
 }
 $('levels').append(el('p', { className: 'small', textContent: 'صوت المعلّق يُسمع في التجربة فقط.' }));
 for (const id of ['engine', 'songs', 'icons']) $(id).addEventListener('click', () => press($(id), { do: 'set', what: id, to: !isPressed($(id)) }));
@@ -258,7 +260,7 @@ const byHand = () => { mine.n = 0; keepMine(); paint(); };
 function paintSetup(u) {
   const s = state;
   pressed($('engine'), u.engine); pressed($('songs'), u.songsOn); pressed($('icons'), u.icons);
-  for (const [key] of LEVELS) levels[key].paint(u.mix[key]);
+  for (const [key, name] of LEVELS) { levels[key].name(horses() ? HORSE_LEVELS[key] ?? name : name); levels[key].paint(u.mix[key]); }
   for (const [id, v] of [['launch', u.launch], ['comment', u.comment], ['likesPerPoint', u.likesPerPoint], ['coin', s.coin]]) if (document.activeElement !== $(id) && +$(id).value !== v) $(id).value = v;
 
   // the comments, the newest first
@@ -335,6 +337,75 @@ $('songDrop').addEventListener('click', () => {
   const b = $('songDrop'), rest = 'احذف أغنيتي لهذه الدولة';
   if (Date.now() > dropAt) { dropAt = Date.now() + 3000; b.textContent = 'اضغط مرة ثانية للحذف'; setTimeout(() => { b.textContent = rest; }, 3000); return; }
   dropAt = 0; b.textContent = rest; press(b, { do: 'songDrop', country: song });
+});
+
+/* ---------- what only the race of horses has: what things are worth, its songs one after the other, the countries of its lanes ---------- */
+const WORTH = [['hLikes', 'likesPerPoint'], ['hComments', 'commentsPerPoint'], ['hCoin', 'coin'], ['hLap', 'lap']];
+let laneOut = '', sureSong = 0, sureSongAt = 0;
+function paintHorses(u, s) {
+  const lap = s.lap ?? 100, worth = { likesPerPoint: u.likesPerPoint, commentsPerPoint: u.commentsPerPoint ?? 1, coin: s.coin, lap };
+  for (const [id, what] of WORTH) if (document.activeElement !== $(id) && +$(id).value !== worth[what]) $(id).value = worth[what];
+  $('hSum').textContent = `الجولة الواحدة = ${num(Math.ceil(lap / s.coin))} عملة` + (worth.commentsPerPoint ? `، أو ${num(lap * worth.commentsPerPoint)} تعليق` : '') + (worth.likesPerPoint ? `، أو ${num(lap * worth.likesPerPoint)} لايك` : '') + '. اكتب 0 عند اللايكات أو التعليقات إذا ما تبيها تنحسب.';
+
+  // the songs: in the order they are played, the one that is on marked
+  const songs = u.songs ?? [], on = !!u.songsOn && s.sound;
+  pressed($('hSongsOn'), u.songsOn);
+  $('hSongsNote').textContent = !s.sound && songs.length ? 'الصوت مقفول. شغّله من «الصوت».' : u.songStuck ? 'الأغاني تنتظر لمسة وحدة على شاشة السباق في جهاز البث.' : 'تشتغل بالترتيب وتنعاد من الأولى. لو حطيت أغنية وحدة تنعاد لحالها.';
+  $('hSongsNote').classList.toggle('warn', !s.sound && songs.length > 0 || !!u.songStuck);
+  if (Date.now() > sureSongAt) sureSong = 0;
+  part('hSongList', [songs, u.songNow, on, sureSong], () => $('hSongList').replaceChildren(...(songs.length ? songs.map(([id, name], i) => {
+    const play = el('button', { type: 'button', className: 'mute', textContent: on && id === u.songNow ? 'تشتغل' : 'شغّل' }), drop = el('button', { type: 'button', className: 'mute', textContent: sureSong === id ? 'تأكيد؟' : 'حذف' });
+    pressed(drop, sureSong === id);
+    play.addEventListener('click', () => press(play, { do: 'songPlay', song: id }));
+    drop.addEventListener('click', () => {
+      if (sureSong !== id) { sureSong = id; sureSongAt = Date.now() + 3000; paint(); setTimeout(paint, 3100); return; }      // a song is long to send again: taking one away takes two presses
+      sureSong = 0; press(drop, { do: 'songDrop', song: id });
+    });
+    return el('li', { className: on && id === u.songNow ? 'on' : '' }, el('i', { textContent: i + 1 }), el('span', { dir: 'auto', textContent: name }), play, drop);
+  }) : [el('li', { className: 'none', textContent: 'ما فيه أغاني. أضف أول أغنية.' })])));
+  $('hSongPick').classList.toggle('off', sending || !answering()); $('hSongFile').disabled = sending || !answering();
+  if (!sending) $('hSongPickText').textContent = songs.length ? 'أضف أغنية ثانية' : 'أضف أغنية';
+
+  // the countries of the lanes: one is pressed, and the one that comes in its place is found by typing
+  const ids = s.row.map(r => r[0]);
+  if (!ids.includes(laneOut)) laneOut = '';
+  part('lanePicks', [ids, laneOut], () => $('lanePicks').replaceChildren(...ids.map(id => {
+    const c = of(id); if (!c) return '';
+    const b = el('button', { type: 'button' }, flag(c), el('span', { textContent: c.name }));
+    b.dataset.own = 1; pressed(b, id === laneOut);
+    b.addEventListener('click', () => { laneOut = id === laneOut ? '' : id; paint(); if (laneOut) $('laneBox').scrollIntoView({ block: 'nearest' }); });
+    return b;
+  })));
+  $('laneBox').hidden = !laneOut;
+  part('laneOf', laneOut, () => laneOut && $('laneOf').replaceChildren(flag(of(laneOut)), el('p', {}, `تطلع ${of(laneOut).name}`, el('small', { textContent: 'اكتب تحت اسم الدولة اللي تدخل مكانها' }))));
+}
+for (const [id, what] of WORTH) $(id).addEventListener('change', () => { if ($(id).value !== '') order({ do: 'set', what, to: +$(id).value }); $(id).blur(); });
+let hZeroAt = 0;
+$('hZero').addEventListener('click', () => {
+  const b = $('hZero'), word = 'صفّر النقاط والانتصارات';
+  if (Date.now() > hZeroAt) { hZeroAt = Date.now() + 3000; b.textContent = 'اضغط مرة ثانية للتأكيد'; setTimeout(() => { b.textContent = word; }, 3000); return; }
+  hZeroAt = 0; b.textContent = word; press(b, { do: 'zero' });
+});
+$('hSongsOn').addEventListener('click', () => press($('hSongsOn'), { do: 'set', what: 'songsOn', to: !isPressed($('hSongsOn')) }));
+finder('laneSeek', 'laneFound', id => {
+  const out = laneOut;
+  if (!out) return;
+  if (state?.row.some(r => r[0] === id)) return say('✗ هذه الدولة في السباق');
+  order({ do: 'lane', country: out, to: id }).then(ok => { if (ok && laneOut === out) laneOut = ''; paint(); });
+});
+$('hSongFile').addEventListener('change', async () => {
+  const file = $('hSongFile').files[0]; $('hSongFile').value = '';
+  if (!file || sending) return;
+  if (file.size > PIECE * MOST) return say('✗ الملف كبير (أكثر من 14 ميجا). اختر ملف صوت أصغر مثل MP3', false, 6000);
+  sending = true; $('hSongBar').hidden = false;
+  const tell = k => { $('hSongBar').firstElementChild.style.width = k * 100 + '%'; $('hSongPickText').textContent = `جاري الإرسال ${Math.round(k * 100)}%`; };
+  tell(0); paint();
+  try {
+    const id = await post(file, tell), r = await carry({ do: 'song', file: id, name: file.name, type: file.type });
+    if (!r.ok) throw new Error(r.why);
+    say('وصل الملف. جاري الحفظ في جهاز البث…', true, 8000);
+  } catch (e) { say('✗ ' + (e?.message || 'لم يصل الملف'), false, 6000); }
+  sending = false; $('hSongBar').hidden = true; paint();
 });
 
 /* ---------- a song goes from this phone to the other in pieces, each answered; four on the way at a time ---------- */
