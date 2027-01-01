@@ -411,7 +411,8 @@ finder('laneSeek', 'laneFound', id => {
 $('hSongFile').addEventListener('change', async () => {
   const file = $('hSongFile').files[0]; $('hSongFile').value = '';
   if (!file || sending) return;
-  if (file.size > PIECE * MOST) return say('✗ الملف كبير (أكثر من 14 ميجا). اختر ملف صوت أصغر مثل MP3', false, 6000);
+  if (file.size > PIECE * HMOST) return say('✗ الملف كبير (أكثر من 50 ميجا). اختر ملف صوت أصغر مثل MP3', false, 6000);
+  if (file.size > PIECE * MOST && !(setup?.v >= 4)) return say('✗ صفحة السباق في جهاز البث قديمة على هذا الحجم. سكّرها وافتحها من جديد، ثم أضف الأغنية', false, 8000);
   sending = true; $('hSongBar').hidden = false;
   const tell = k => { $('hSongBar').firstElementChild.style.width = k * 100 + '%'; $('hSongPickText').textContent = `جاري الإرسال ${Math.round(k * 100)}%`; };
   tell(0); paint();
@@ -424,7 +425,7 @@ $('hSongFile').addEventListener('change', async () => {
 });
 
 /* ---------- a song goes from this phone to the other in pieces, each answered; four on the way at a time ---------- */
-const PIECE = 36000, MOST = 400;
+const PIECE = 36000, MOST = 400, HMOST = 1400;      // a file goes in pieces: about 14 MB for the aircraft game's songs, about 50 MB for the songs of the race of horses
 async function post(file, tell) {
   const bytes = new Uint8Array(await file.arrayBuffer()), n = Math.ceil(bytes.length / PIECE), id = Math.random().toString(36).slice(2, 12);
   let next = 0, done = 0, why = '';

@@ -14,7 +14,7 @@ const store = {
   set(k, v) { try { localStorage.setItem('f35race.' + k, JSON.stringify(v)); } catch { /* a browser that keeps nothing: the race goes on */ } },
 };
 const LIMITS = { comments: [0, 1000], likes: [0, 100000], coin: [1, 1000], lap: [5, 100000] }, NAMES = { commentsPerPoint: 'comments', likesPerPoint: 'likes', coin: 'coin', lap: 'lap' };      // the host's own words for what things are worth, and between which numbers
-const VERSION = 3;                                  // told to the control page, which says so when this page is an older one than it needs
+const VERSION = 4;                                  // told to the control page, which says so when this page is an older one than it needs
 const ONLY = 'هذا الخيار للعبة الطيران فقط', recent = at => Date.now() - at < 600e3;
 
 export function begin(game) {
@@ -205,7 +205,7 @@ export function begin(game) {
   /** A file from the second phone comes in pieces, each one answered; a piece said twice is kept once. */
   function handPart(m) {
     const n = Math.round(+m.n), k = Math.round(+m.i);
-    if (typeof m.file !== 'string' || !(n >= 1 && n <= 400) || !(k >= 0 && k < n) || typeof m.data !== 'string' || m.data.length > 70000) return 'ملف غير صالح';
+    if (typeof m.file !== 'string' || !(n >= 1 && n <= 1400) || !(k >= 0 && k < n) || typeof m.data !== 'string' || m.data.length > 70000) return 'ملف غير صالح';
     if (!pieces.has(m.file)) { for (const old of pieces.keys()) if (pieces.size >= 2) pieces.delete(old); pieces.set(m.file, Array(n).fill(null)); }      // one file at a time, or two: an abandoned one makes way
     const list = pieces.get(m.file);
     if (list.length !== n) return 'ملف غير صالح';
