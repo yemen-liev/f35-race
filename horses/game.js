@@ -141,8 +141,8 @@ function seen() {
 }
 /**
  * What viewers see is this picture under TikTok's own buttons: two rows of them on top, and the line they write in at the bottom. So the
- * ground fills the whole picture, but the medals begin a tenth of the screen down and the last lane ends a tenth of it up (the host's
- * measures). Answers how much is kept free at the top and at the bottom, in widths of the picture. On the host's own stream the two rows
+ * picture fills the whole screen, but the medals begin a tenth of it down and the last lane ends a tenth of it up, with black there (the
+ * host's measures). Answers how much is kept free at the top and at the bottom, in widths of the picture. On the host's own stream the two rows
  * end .095 of the screen down on a viewer's Android (on an iPhone .127: the small words at their two ends lie over the first and the last
  * medal), and the line begins .083 up. What a browser keeps of the screen for itself, above the page and below it, is free already.
  */
@@ -163,7 +163,7 @@ function size() {
   // the start of a lane, measured on the recording against the height of its lanes: the lane's gift at the very left, half a lane
   // high; a little further the flag; and the horse's tail a lane and a third from the edge. `behind`: between the flag and the tail it follows
   const u = dw / 1.42, fw = Math.round(.43 * u), fh = Math.round(fw * .72), icon = Math.round(.5 * u), left = .045 * u, behind = .19 * u;
-  G = { top, foot, up: high, lane, strip, dw, dh, pad, fw, fh, icon, left, behind, tok: Math.round(Math.min(lane * .62, .06 * W)), from: 1.34 * u + dw / 2 - pad, to: W - strip - dw / 2 + nose };
+  G = { top, foot, lane, strip, dw, dh, pad, fw, fh, icon, left, behind, tok: Math.round(Math.min(lane * .62, .06 * W)), from: 1.34 * u + dw / 2 - pad, to: W - strip - dw / 2 + nose };
   G.gp = Math.round(dw * GP / FW); tint.width = dw + 2 * G.gp; tint.height = dh + 2 * G.gp;
   fitSheets(); dress();
   return true;
@@ -182,18 +182,17 @@ function fitSheets() {
 }
 /** What does not change from one moment to the next is drawn once, at the size of this screen: the ground, the line, the flags, the names. */
 function dress() {
-  const { top, foot, up, lane, strip, fw, fh, tok } = G, n = lanes.length, px1 = Math.max(1, Math.round(W / 540)), row = i => Math.round(top + i * lane);
+  const { top, foot, lane, strip, fw, fh, tok } = G, n = lanes.length, px1 = Math.max(1, Math.round(W / 540)), row = i => Math.round(top + i * lane);
   const back = G.back = sheet(W, H), b = back.getContext('2d');
-  b.fillStyle = '#0b0b0b'; b.fillRect(0, 0, W, H);
+  b.fillStyle = '#000'; b.fillRect(0, 0, W, H);      // black above the lanes and below them
   for (let i = 0; i < n; i++) {
     const y = row(i), h = row(i + 1) - y, g = b.createLinearGradient(0, y, 0, y + h), [hi, lo] = i % 2 ? ['#34762f', '#2c6829'] : ['#4a9440', '#3f8637'];
     g.addColorStop(0, hi); g.addColorStop(1, lo); b.fillStyle = g; b.fillRect(0, y, W, h);
     b.fillStyle = '#0000002e'; b.fillRect(0, y + h - 1, W, 1);
   }
-  if (!trial) for (const [y, h] of [[0, up], [H - foot, foot]]) { b.fillStyle = '#255a22'; b.fillRect(0, y, W, h); }      // the ground goes on to the edges of the screen, under TikTok's buttons
   const sq = strip / 2;                            // the line
-  b.fillStyle = '#0b0b0b'; b.fillRect(W - strip - px1, top, px1, H - top - (trial ? foot : 0));
-  const end = trial ? H - foot : H;
+  b.fillStyle = '#0b0b0b'; b.fillRect(W - strip - px1, top, px1, H - top - foot);
+  const end = H - foot;
   for (let y = top, k = 0; y < end - 1; y += sq, k++) for (let c = 0; c < 2; c++) { b.fillStyle = (k + c) % 2 ? '#141414' : '#f3dc8c'; b.fillRect(Math.round(W - strip + c * sq), Math.round(y), Math.ceil(sq), Math.min(Math.ceil(sq) + 1, end - Math.round(y))); }
   // the marks between the lanes: they run back under the horses, so they are a strip wider than the screen by one step of theirs
   const span = G.span = Math.round(W / 3), marks = G.marks = sheet(W + span, H - foot), m = marks.getContext('2d'), dash = Math.round(.12 * W), thick = Math.max(2, Math.round(lane * .035));
