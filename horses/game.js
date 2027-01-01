@@ -372,6 +372,35 @@ function pop() {
   popped = clock; const s = audio.createBufferSource(); s.buffer = popSound; s.connect(loud); s.start();
 }
 for (const t of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(t, wake);
+/* ---------- the screen ---------- */
+// A stream must not end because the device dimmed its screen: the page asks for it to stay on, at every touch (the first request has to
+// come from one), whenever the page comes back, and now and then, since a call or another program can take it away without a word.
+// An iPhone also plays a black, silent film out of sight: it holds the screen where the request is refused. As in the race of aircraft.
+const iPhone = /iPhone|iPad|iPod/.test(navigator.userAgent) || /Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1;
+let lock = null, asking = false, film = null;
+const holds = () => !!lock && !lock.released || !!film && !film.paused;
+function awake() {
+  if (document.hidden) return;
+  if (iPhone || !navigator.wakeLock) {
+    if (!film) {
+      film = Object.assign(document.createElement('video'), { id: 'film', src: `${UP}assets/awake.mp4`, playsInline: true });
+      film.setAttribute('playsinline', '');
+      film.addEventListener('timeupdate', () => { if (film.currentTime > 18) film.currentTime = 0; });      // `loop` would let the screen sleep
+      film.addEventListener('ended', () => { film.currentTime = 0; film.play().catch(() => {}); });
+      document.body.append(film);
+    }
+    if (film.paused) film.play().catch(() => {});
+  }
+  tellAwake();
+  if (asking || lock && !lock.released || !navigator.wakeLock) return;
+  asking = true;
+  navigator.wakeLock.request('screen').then(l => { lock = l; }, () => {}).then(() => { asking = false; tellAwake(); });
+}
+function tellAwake() { const n = $('awakeNote'); if (n) { n.textContent = holds() ? '✓ الشاشة ما تنام والسباق مفتوح' : '✗ الشاشة قد تنام: المس الشاشة مرة'; n.className = holds() ? 'small ok' : 'small warn'; } }
+for (const t of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(t, awake);
+document.addEventListener('visibilitychange', awake);
+setInterval(awake, 2500);
+setTimeout(awake, 0);
 setTimeout(wake, 0);      // a streaming program lets a page sound with no touch: there the sound is on from the start. Elsewhere it waits for the first touch, as before
 document.addEventListener('visibilitychange', () => { if (!document.hidden && audio && audio.state !== 'running') audio.resume().catch(() => {}); });
 
@@ -383,7 +412,7 @@ order(); lanes.forEach(l => { l.y = l.row; });
 medals();
 if (trial) setInterval(pretend, 320);
 requestAnimationFrame(draw);
-const game = { take, fly, host, show, setGift, relap, zero, seat, setCountry, popLoud, pop, onwake: null, get audio() { return audio; }, lanes, race, order, get cost() { return cost; }, get trial() { return trial; }, set quiet(on) { quiet = !!on; } };
+const game = { take, fly, host, show, setGift, relap, zero, seat, setCountry, popLoud, pop, onwake: null, get awake() { return holds(); }, get audio() { return audio; }, lanes, race, order, get cost() { return cost; }, get trial() { return trial; }, set quiet(on) { quiet = !!on; } };
 const sheets = Promise.all(['horse60.webp', 'horse60_glow.webp', 'horse60_rim.webp'].map(picture));
 // on its own address the game is linked to the host's stream and to the control page (air.js); the page for trying it out has neither
 if (!trial) await import('./air.js').then(m => m.begin(game)).catch(e => console.error(e));

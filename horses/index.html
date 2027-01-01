@@ -32,6 +32,7 @@ body{display:grid;place-items:center}
 #gear svg{width:26px;height:26px;padding:5px;border-radius:50%;background:#0b0b0bd9;fill:none;stroke:#fff;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 /* the wheel shows for a few seconds after a touch; on a stream, or when the host asks for the whole screen, it is not seen at all: a touch where it is still opens the panel */
 body.live #gear,body.clean #gear,body.idle #gear{opacity:0}
+#film{position:fixed;left:0;bottom:0;width:2px;height:2px;opacity:.01;pointer-events:none}
 #gear:focus-visible{outline:2px solid #fff;opacity:1}
 #panel{position:fixed;inset:0;z-index:5;display:grid;place-items:center;font:700 16px/1.6 Tajawal,"Segoe UI",sans-serif;color:#f2f2f2}
 #shade{position:absolute;inset:0;background:#000000b3}
@@ -73,6 +74,7 @@ body.live #gear,body.clean #gear,body.idle #gear{opacity:0}
     <header><h1 id="panelTitle">سباق الخيل</h1><button id="shut" type="button" aria-label="إغلاق">×</button></header>
     <button id="clean" class="main" type="button">شاشة كاملة للبث</button>
     <p class="small">علامة الإعدادات تختفي لحالها بعد ثواني، وما تظهر أبداً أثناء البث. للرجوع اضغط مكانها في الزاوية تحت.</p>
+    <p class="small" id="awakeNote" role="status"></p>
     <h2>البث</h2>
     <p id="status" role="status">غير متصل</p>
     <form id="join">

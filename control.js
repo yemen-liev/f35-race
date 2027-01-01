@@ -515,7 +515,29 @@ async function handOut(b) {
 $('hMake').addEventListener('click', () => { join(newCode()); handOut($('hLink')); });      // no code yet: this page makes one, and the game takes it from its link
 for (const id of ['hLink', 'hLink2']) $(id).addEventListener('click', () => handOut($(id)));
 addEventListener('online', () => link?.wake());
-document.addEventListener('visibilitychange', () => { if (!document.hidden && link) { link.wake(); greet(); } });
+/* ---------- a phone that slept (the race of horses) ---------- */
+// The host's hand is on this page through a whole stream: while it drives the race of horses, its screen is asked to stay on.
+// And a phone that slept all the same can come back holding lines that are dead and do not know it: back in sight after a while,
+// or after its clock stood still, every line is opened anew, so that it is linked again in a second or two.
+let lock = null, asking = false, left = 0, ticked = Date.now(), anewAt = 0;
+function awake() {
+  if (!horses() || !link) { if (lock && !lock.released) lock.release().catch(() => {}); return; }
+  if (document.hidden || asking || lock && !lock.released || !navigator.wakeLock) return;
+  asking = true;
+  navigator.wakeLock.request('screen').then(l => { lock = l; }, () => {}).then(() => { asking = false; if (!horses() || !link) awake(); });
+}
+function anew() {
+  if (!link || Date.now() - anewAt < 3000) return; anewAt = Date.now();
+  for (const w of link.wires) { const old = w.ws; w.ws = null; w.up = false; w.tries = 0; try { old?.close(); } catch { /* gone already */ } w.open(); }
+  link.count();
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { left = Date.now(); return; }
+  if (link) { if (horses() && left && Date.now() - left > 8000) anew(); else link.wake(); greet(); }
+  awake();
+});
+setInterval(() => { const now = Date.now(), gap = now - ticked; ticked = now; if (gap > 10000 && horses() && !document.hidden) { anew(); greet(); } awake(); }, 2000);
+for (const t of ['pointerup', 'keydown']) addEventListener(t, awake);      // the first request has to come from a touch
 setInterval(paint, 1000);
 
 // the link the game gives carries the code after the #: it is taken from the address at once, and kept on this phone

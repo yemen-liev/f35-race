@@ -265,7 +265,16 @@ export function begin(game) {
     });
   }
   addEventListener('online', () => hand?.wake());
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) hand?.wake(); });
+  // A device that slept can come back holding lines that are dead and do not know it, and the control page would wait on them:
+  // back in sight after a while, or after its clock stood still (a screen that slept), every line is opened anew.
+  let left = 0, ticked = Date.now(), anewAt = 0;
+  const anew = () => {
+    if (!hand || Date.now() - anewAt < 3000) return; anewAt = Date.now();
+    for (const w of hand.wires) { const old = w.ws; w.ws = null; w.up = false; w.tries = 0; try { old?.close(); } catch { /* gone already */ } w.open(); }
+    hand.count();
+  };
+  document.addEventListener('visibilitychange', () => { if (document.hidden) left = Date.now(); else if (left && Date.now() - left > 8000) anew(); else hand?.wake(); });
+  setInterval(() => { const now = Date.now(), gap = now - ticked; ticked = now; if (gap > 10000 && !document.hidden) anew(); }, 2000);
   if (far.on) handStart();
   import('../fresh.js').then(m => m.keepFresh({ once: true })).catch(() => {});      // opened again, the page is the newest there is; while it is on a stream it is left alone
   game.air = { get connected() { return connected; }, get aired() { return aired; }, earned, state, setup, handDo, live, keep };
