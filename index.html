@@ -32,6 +32,13 @@ body{margin:0;background:var(--sand);color:var(--ink);font:700 16px/1.5 Tajawal,
 #pops{inset:0;direction:ltr;pointer-events:none}
 /* What viewers see is this picture under TikTok's own: two rows of buttons on top, comments from the right over the lower part.
    The flags stand right below the buttons, then one line of news; the results take their place. */
+/* the three countries that came first most often, and how many times: a medal, the flag, the number. A place nobody has taken is left empty.
+   The flags, the news and the leader's nose come below it; game.js moves the last aircraft down by as much, so the course between the first and the last is as long as without it */
+#medals{top:var(--top);inset-inline:1.6cqw;height:9.2cqw;direction:ltr;display:grid;grid-template-columns:repeat(3,1fr);gap:1.9cqw;pointer-events:none}.won #medals{display:none}
+#medals>div{display:flex;align-items:center;border:.5cqw solid var(--edge);border-radius:1.5cqw;background:var(--fill);padding-inline:1.5cqw 2.1cqw;gap:1.5cqw;color:#fff}
+#medals svg{width:6.6cqw;height:6.6cqw;flex:none;display:block;overflow:visible}#medals img{width:8.1cqw;height:5.6cqw;object-fit:cover;flex:none;border-radius:.8cqw;box-shadow:0 0 0 .18cqw #ffffff73}
+#medals b{margin-inline-start:auto;font:900 5.2cqw/1 Tajawal,"Segoe UI",sans-serif;-webkit-text-stroke:.26cqw #fff;transform:translateY(.7cqw);font-variant-numeric:tabular-nums}#medals b.long{font-size:4.1cqw;-webkit-text-stroke-width:.18cqw}
+#stage.medals .top{top:calc(var(--top) + 9.6cqw)}#stage.medals #banner{top:calc(var(--top) + 9.8cqw)}#stage.medals #pad{top:calc(var(--top) + 10.4cqw);--row:min(9.2cqw,(57cqh - 10.4cqw - var(--top))/var(--n))}
 .top{top:var(--top);inset-inline:2.5cqw;display:grid;gap:.8cqw;text-align:center;color:#fff;pointer-events:none}
 /* boards rendered in Blender: enamel in a brass frame, stretched from their middle */
 #banner{border-style:solid;border-color:transparent;border-image:var(--board) 54 fill/var(--rim)/0 stretch;border-width:calc(var(--rim)*.5)}
@@ -214,6 +221,7 @@ body.clean #gear{opacity:0}body.clean #gear:hover,body.clean #gear:focus-visible
     <canvas id="view" aria-label="سباق الطائرات"></canvas>
     <div id="veil"></div>
     <div id="pops"></div>
+    <div id="medals" aria-label="الأكثر فوزًا بالمركز الأول" hidden></div>
     <div class="top">
       <div id="slot"><div id="ways" hidden></div></div>
     </div>

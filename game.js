@@ -790,7 +790,16 @@ function nextAct(act) {
 const badge = (i, up = false, level = race.levels[i]) => el('b', { className: 'lv ' + ['bronze', 'silver', 'goldlv', 'royal', 'legend'][Math.floor(level / 10)], dir: 'ltr', textContent: `LV ${level}${up ? ' ▲' : ''}` });
 // ▲: its points of this race lifted it; beside it, how many they were
 const rise = i => { const x = race.result.xp[i]; const up = levelOf(x.to) > levelOf(x.from); return el('span', { className: 'rise' }, ...up ? [badge(i, true)] : [], el('small', { dir: 'ltr', textContent: '+' + short(x.to - x.from) })); };
+/** The three that came first most often, above everything: medal, flag and how many times. */
+const MEDALS = [['#ffe14a', '#46400f', '#d8322c', '#8f1713', '#f7b733', '#c9801a'], ['#d4d4d4', '#383838', '#3fa9e8', '#1d5fa8', '#d3d6da', '#8b9098'], ['#c98345', '#38240e', '#46b53c', '#1f7320', '#ee8a50', '#b2562a']];
+const medal = (n, [, , band, back, disc, rim]) => `<svg viewBox="0 0 64 64" aria-hidden="true"><g stroke="#0b0906" stroke-width="5" stroke-linejoin="round"><path d="M14 4h36L38 32H26z"/><path d="M4 4h16l20 30-10 8z"/><path d="M60 4H44L24 34l10 8z"/><circle cx="32" cy="45" r="15.5"/></g><path d="M14 4h36L38 32H26z" fill="${back}"/><path d="M4 4h16l20 30-10 8z" fill="${band}"/><path d="M9.5 4h5l20.5 33-3 2.500z" fill="#fff"/><path d="M60 4H44L24 34l10 8z" fill="${band}"/><path d="M54.5 4h-5L29 37l3 2.500z" fill="#fff"/><circle cx="32" cy="45" r="15.5" fill="${disc}"/><circle cx="32" cy="45" r="11.5" fill="none" stroke="${rim}" stroke-width="2"/><text x="32" y="51.5" text-anchor="middle" font-family="Tajawal,sans-serif" font-weight="700" font-size="18" fill="${rim}" stroke="${rim}">${n}</text></svg>`;
+function medals() {
+  const on = !BEASTS, best = COUNTRIES.map((_, i) => i).filter(i => race.wins[i] > 0).sort((a, b) => race.wins[b] - race.wins[a] || race.xp[b] - race.xp[a]);      // as often: the higher level first
+  $('stage').classList.toggle('medals', on); $('medals').hidden = !on;
+  if (on) $('medals').replaceChildren(...MEDALS.map((m, n) => { const i = best[n], box = el('div', { innerHTML: medal(n + 1, m) }); box.style.cssText = `--edge:${m[0]};--fill:${m[1]}`; if (i >= 0) box.append(Object.assign(flag(i), { loading: 'eager' }), el('b', { className: race.wins[i] > 999 ? 'long' : '', textContent: short(race.wins[i]) })); return box; }));
+}
 function tally() {
+  medals();
   const won = COUNTRIES.map((_, i) => i).filter(i => race.wins[i] > 0 || race.xp[i] > 0).sort((a, b) => race.xp[b] - race.xp[a] || race.wins[b] - race.wins[a]);
   $('tally').replaceChildren(...(won.length ? won.map(i => el('li', {}, flag(i), COUNTRIES[i].name, badge(i), el('b', { textContent: race.wins[i] }))) : [el('li', { textContent: 'لم يفز أحد بعد' })]));
 }
@@ -951,15 +960,19 @@ function fit() {
 const v3 = new THREE.Vector3(), back = new THREE.Vector3();
 const EYE = new THREE.Vector3(), LOOK = new THREE.Vector3();
 // the camera steps back as aircraft join; `crew` follows their number smoothly
-let crew = race.active.length, CLOSER = 1, FRONT = -44, REAR = 50, measured = 0, under = .16, foot = 0, nudge = 0, lead = -1;   // lead: whose aircraft is first, -1 before anyone has points
+let crew = race.active.length, CLOSER = 1, FRONT = -44, REAR = 50, measured = 0, under = .16, foot = 0, lowered = 0, nudge = 0, lead = -1;   // lead: whose aircraft is first, -1 before anyone has points
 function frameCrew(dt) {
   crew += (race.active.length + (lead < 0 ? 0 : .8) - crew) * Math.min(1, dt * 1.8);
   CLOSER = Math.max(.62, Math.min(1, (crew + 3) / 13));
   EYE.set(0, 158 * CLOSER, 128 * CLOSER); LOOK.set(0, 0, 0);
   // how far ahead there is room: a leader's nose just below what TikTok covers, whatever the height of the screen
   if (clock > measured || !H) { measured = clock + 1; foot = H ? $('slot').getBoundingClientRect().top - $('stage').getBoundingClientRect().top : 0; under = H ? (foot + (race.phase === 'race' ? 0 : $('slot').offsetHeight) + W * GAP) / H : .14; }
+  if (H && clock === measured - 1 && $('medals').offsetHeight) lowered = ($('slot').getBoundingClientRect().top - $('medals').getBoundingClientRect().top) / H;
   const up = Math.atan((1 - 2 * (under - .004 - .055)) * Math.tan(camera.fov * Math.PI / 360)), nose = EYE.z - (EYE.y - 20) / Math.tan(Math.max(.3, Math.atan2(EYE.y, EYE.z) - up));
   FRONT = Math.max(-170, Math.min(20, (nose + 11 - nudge) / CLOSER));
+  // as far as the medals push the leader down the picture, so far down goes the last: the course between them stays as long as it was
+  const down = Math.atan2(EYE.y, EYE.z), low = Math.tan(Math.atan2(EYE.y - 20, EYE.z - 50 * CLOSER) - down) + 2 * lowered * Math.tan(camera.fov * Math.PI / 360);
+  REAR = lowered ? (EYE.z - (EYE.y - 20) / Math.tan(down + Math.atan(low))) / CLOSER : 50;
   lanes.position.x += ((race.active.length % 2 ? LANE / 2 : 0) - lanes.position.x) * Math.min(1, dt * 1.8);
 }
 frameCrew(1);
