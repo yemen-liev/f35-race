@@ -1,6 +1,6 @@
 // The host's second phone. It shows the race on the broadcasting phone and sends it orders through remote.js;
 // the game answers every order, and a button is done only when that answer has come. See "the host's second phone" in game.js.
-import { Link, relays, tidy, grouped } from './remote.js';
+import { Link, relays, tidy, grouped, newCode } from './remote.js';
 import { COUNTRIES, GIFTS, said, nameKey, normalize } from './rules.js';
 import { keepFresh } from './fresh.js';
 
@@ -24,12 +24,22 @@ let target = '', extra = [], openKey = '', sureAt = 0;
 let setup = null, latest = [], paid = new Map(), talk = [];         // what else the game lets this phone change, and the latest comments
 const waiting = new Map();                         // orders the game has not answered yet
 const answering = () => Date.now() - heardAt < 5000;
+const seenFrom = new Map(), twice = () => { const now = Date.now(); for (const [b, t] of seenFrom) if (now - t > 4000) seenFrom.delete(b); return seenFrom.size > 1; };      // pages of the race heard lately on this code
 
 /* ---------- the link ---------- */
+/** The address of this page notes the game and the code after the # (nothing of it is sent anywhere): added to the home screen or saved,
+ *  it opens linked even where the browser has kept nothing. It is only a note: what this phone keeps is stronger, and a link from a game stronger still. */
+function address() {
+  const q = new URLSearchParams(location.search); q.delete('g');
+  try { history.replaceState(history.state, '', location.pathname + (q.size ? '?' + q : '') + '#s=' + playing + (code ? '-' + code : '')); } catch { /* a browser that will not: what it keeps serves */ }
+  for (const e of document.querySelectorAll('.linkText')) e.remove();      // a link shown for an earlier code is no longer the link
+}
+/** The link of the race of horses with this page's code in it: opened on the streaming device, it is linked to this page by itself. */
+const gameLink = () => new URL('horses/', location.href.split(/[?#]/)[0]).href + '?c=' + code;
 function join(next) {
   link?.close(); clearInterval(hello);
-  code = next; state = setup = null; talk = []; latest = []; heardAt = up = 0;
-  store.set('code', code);
+  code = next; state = setup = null; talk = []; latest = []; heardAt = up = 0; seenFrom.clear();
+  store.set('code', code); address();
   link = new Link({ code: horses() ? code + ' horses' : code, role: 'control', brokers: relays(location), hear, tell: n => { up = n; if (n) greet(); paint(); } });
   link.open().catch(() => say('هذا المتصفح لا يدعم الربط. افتح الصفحة من Safari أو Chrome.'));
   hello = setInterval(() => { greet(); paint(); }, 3000);      // the game speaks only while somebody listens
@@ -48,6 +58,7 @@ function hear(m) {
     paint(); return;
   }
   if (m.k !== 'state' || (state && m.boot === state.boot && m.n <= state.n)) return;
+  if (horses()) { seenFrom.set(m.boot, Date.now()); if (state && m.boot !== state.boot && Date.now() - heardAt < 2500) return; }      // the race open on two devices by the same link: the first stays the one shown, and the page says so
   if (state && m.boot !== state.boot) { setup = null; talk = []; latest = []; mine.n = 0; greet(); }      // the game was opened again
   state = m; heardAt = Date.now(); skew = m.now - Date.now();      // orders are dated by the game's own clock: the two phones need not agree on the time
   paint();
@@ -95,9 +106,9 @@ function paint() {
   $('link').className = paired && on ? 'ok' : paired ? 'bad' : '';
   if (!paired) return open('');
   $('mine').textContent = grouped(code);
-  const old = on && horses() && !!setup && !(setup.v >= 2);      // the page of the horses on the streaming device is an earlier one: it does not know what this page asks of it
-  $('alert').hidden = on && !old;
-  $('alert').textContent = old ? 'صفحة سباق الخيل في جهاز البث نسخة قديمة. حدّثها هناك مرة: سكّرها وافتحها من جديد.' : up ? (horses() ? 'سباق الخيل لا يجيب. تأكد أن رابط سباق الخيل مفتوح في جهاز البث، وأن «التحكم من جوال ثاني» مشغّل في إعداداته بنفس الكود.' : 'اللعبة لا تجيب. تأكد أن اللعبة مفتوحة في جوال البث، وأن «التحكم من جوال ثاني» مشغّل في إعداداتها بنفس الكود.') : 'هذا الجوال لم يتصل بخط التحكم بعد. تأكد من الإنترنت.';
+  const old = on && horses() && !!setup && !(setup.v >= 3), two = on && horses() && twice();      // the page of the horses on the streaming device is an earlier one: it does not know what this page asks of it
+  $('alert').hidden = on && !old && !two; $('hLinkBox').hidden = on || !up;
+  $('alert').textContent = two ? 'سباق الخيل مفتوح في جهازين بنفس الرابط. سكّره في واحد منهم، وخلّه في جهاز البث فقط.' : old ? 'صفحة سباق الخيل في جهاز البث نسخة قديمة. حدّثها هناك مرة: سكّرها وافتحها من جديد.' : up ? (horses() ? 'سباق الخيل لا يجيب. افتح رابط السباق في جهاز البث من الزر تحت: يرتبط بهذه اللوحة لحاله.' : 'اللعبة لا تجيب. تأكد أن اللعبة مفتوحة في جوال البث، وأن «التحكم من جوال ثاني» مشغّل في إعداداتها بنفس الكود.') : 'هذا الجوال لم يتصل بخط التحكم بعد. تأكد من الإنترنت.';
   const lock = () => { for (const b of document.querySelectorAll('#board button, #pages button:not(#change)')) if (!b.dataset.own) b.disabled = !on; };      // nothing can be pressed that would not arrive
   $('raceCard').hidden = $('pulse').hidden = !state;                          // until the game has spoken there is nothing to show
   for (const e of document.querySelectorAll('.tile, .more')) e.hidden = e.dataset.open !== 'foldLink' && (!state || e.classList.contains('more') && !setup);      // a game of an earlier version does not know the ones marked `more`
@@ -347,6 +358,9 @@ function paintHorses(u, s) {
   for (const [id, what] of WORTH) if (document.activeElement !== $(id) && +$(id).value !== worth[what]) $(id).value = worth[what];
   $('hSum').textContent = `الجولة الواحدة = ${num(Math.ceil(lap / s.coin))} عملة` + (worth.commentsPerPoint ? `، أو ${num(lap * worth.commentsPerPoint)} تعليق` : '') + (worth.likesPerPoint ? `، أو ${num(lap * worth.likesPerPoint)} لايك` : '') + '. اكتب 0 عند اللايكات أو التعليقات إذا ما تبيها تنحسب.';
 
+  $('hHeard').textContent = u.heard ? 'الصوت شغّال في جهاز البث. لو ما تسمعه: ارفع صوت الجهاز وشيل الصامت.' : 'الصوت ينتظر لمسة وحدة على شاشة السباق في جهاز البث.';
+  $('hHeard').classList.toggle('warn', !u.heard);
+
   // the songs: in the order they are played, the one that is on marked
   const songs = u.songs ?? [], on = !!u.songsOn && s.sound;
   pressed($('hSongsOn'), u.songsOn);
@@ -386,6 +400,7 @@ $('hZero').addEventListener('click', () => {
   if (Date.now() > hZeroAt) { hZeroAt = Date.now() + 3000; b.textContent = 'اضغط مرة ثانية للتأكيد'; setTimeout(() => { b.textContent = word; }, 3000); return; }
   hZeroAt = 0; b.textContent = word; press(b, { do: 'zero' });
 });
+$('hPop').addEventListener('click', () => press($('hPop'), { do: 'pop' }));
 $('hSongsOn').addEventListener('click', () => press($('hSongsOn'), { do: 'set', what: 'songsOn', to: !isPressed($('hSongsOn')) }));
 finder('laneSeek', 'laneFound', id => {
   const out = laneOut;
@@ -477,7 +492,7 @@ function play(game) {
   for (const k in drawn) delete drawn[k];
   for (const f of waiting.values()) f(false, 'تغيّرت اللعبة');
   open('');
-  if (code) join(code); else paint();
+  if (code) join(code); else { address(); paint(); }
 }
 for (const b of $('games').children) b.addEventListener('click', () => play(b.dataset.game));
 $('pairForm').addEventListener('submit', e => {
@@ -487,15 +502,27 @@ $('pairForm').addEventListener('submit', e => {
   $('pairNote').textContent = ''; $('code').value = '';
   join(next);
 });
-$('change').addEventListener('click', () => { link?.close(); clearInterval(hello); link = null; code = ''; state = setup = null; store.set('code', ''); paint(); $('code').focus(); });
+$('change').addEventListener('click', () => { link?.close(); clearInterval(hello); link = null; code = ''; state = setup = null; store.set('code', ''); address(); paint(); $('code').focus(); });
+async function handOut(b) {
+  const name = b.dataset.name ??= b.textContent, text = gameLink();
+  try { await navigator.clipboard.writeText(text); b.textContent = '✓ انتسخ الرابط. افتحه في جهاز البث'; setTimeout(() => { b.textContent = name; }, 3500); }
+  catch {                                            // a browser that will not copy: the link is shown under the button, to be copied by hand
+    let box = b.nextElementSibling; if (!box?.classList.contains('linkText')) { box = Object.assign(document.createElement('textarea'), { className: 'linkText', dir: 'ltr', readOnly: true, rows: 3 }); b.after(box); }
+    box.value = text; box.select();
+  }
+}
+$('hMake').addEventListener('click', () => { join(newCode()); handOut($('hLink')); });      // no code yet: this page makes one, and the game takes it from its link
+for (const id of ['hLink', 'hLink2']) $(id).addEventListener('click', () => handOut($(id)));
 addEventListener('online', () => link?.wake());
 document.addEventListener('visibilitychange', () => { if (!document.hidden && link) { link.wake(); greet(); } });
 setInterval(paint, 1000);
 
 // the link the game gives carries the code after the #: it is taken from the address at once, and kept on this phone
-const given = tidy(location.hash.slice(1)), asked = new URLSearchParams(location.search), g = asked.get('g');
-if (g !== null) asked.delete('g');
+const noted = /^#s=(f35|horses)(?:-(.*))?$/.exec(location.hash), given = noted ? '' : tidy(location.hash.slice(1)), asked = new URLSearchParams(location.search), g = asked.get('g');
 if ((g === 'f35' || g === 'horses') && g !== playing) { playing = g; store.set('game', g); store.set('gameAt', Date.now()); }      // the link a game gives says which game it is
-if (given || g !== null) history.replaceState(null, '', location.pathname + (g === null ? location.search : asked.size ? '?' + asked : ''));
-if (given || tidy(store.get('code'))) join(given || tidy(store.get('code'))); else paint();
+else if (g === null && noted && store.get('game') === null && noted[1] !== playing) { playing = noted[1]; store.set('game', playing); }      // this phone has kept nothing: the page's own note serves (and a laptop is not told to change its picture)
+const first = given || tidy(store.get('code')) || tidy(noted?.[2]);
+if (first) join(first); else { address(); paint(); }
+// a link opened in the tab that already shows this page changes only what follows the #: the page is opened anew, and takes it
+addEventListener('hashchange', () => { const h = location.hash; if (!/^#s=/.test(h) && tidy(h.slice(1)) && tidy(h.slice(1)) !== code) location.reload(); });
 keepFresh();      // left open for days, it still takes up what is changed on the site

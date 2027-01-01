@@ -2,6 +2,7 @@
 // over and over). They are for the whole race, not one for each country. The files stay in this device, as they are: nothing is
 // cut or made smaller, the browser plays them as it plays any song. A page may make no sound before it has been touched: the
 // songs wait for the same first touch as the rest of the sound (game.js).
+const KINDS = { mp3: 'audio/mpeg', m4a: 'audio/mp4', aac: 'audio/aac', wav: 'audio/wav', ogg: 'audio/ogg', oga: 'audio/ogg', opus: 'audio/ogg', flac: 'audio/flac', weba: 'audio/webm', webm: 'video/webm', mp4: 'video/mp4', m4v: 'video/mp4', mov: 'video/quicktime' };      // for a file that comes without saying what it is
 const MOST = 12, QUIET = 'data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQIAAAAAAA==';
 const store = {
   get(k, d = null) { try { return JSON.parse(localStorage.getItem('f35race.' + k)) ?? d; } catch { return d; } },
@@ -24,10 +25,14 @@ const plays = (bytes, type) => new Promise(done => {
 export function makeMusic(tell = () => {}) {
   const el = new Audio(), held = new Map();         // `held`: the songs this browser would not write down, kept until the page is closed
   let songs = [].concat(store.get('horses.songs', []) ?? []).filter(s => Number.isFinite(s?.id) && typeof s.name === 'string').slice(0, MOST);      // [{ id, name, type }], in the order they are played
-  let on = true, level = .6, now = null, url = '', turn = 0, failed = 0, stuck = false, gain = null, woke = false;
+  let on = true, level = .6, now = null, url = '', turn = 0, failed = 0, stuck = false, gain = null, woke = false, sound = null;
   el.preload = 'auto'; el.setAttribute('playsinline', '');
+  // The player is made quieter by itself wherever a browser lets it be: then the songs need nothing else, and are heard even while
+  // the rest of the game's sound is held back. An iPhone does not let it: there alone they go through the game's own sound, and
+  // only where that is not silenced by the switch on the phone's side (audioSession). On an older iPhone they play at their full loudness.
+  el.volume = .5; const own = el.volume === .5; el.volume = 1;
   const note = () => { store.set('horses.songs', songs); el.loop = songs.length === 1; tell(); };
-  const loud = () => { if (gain) gain.gain.value = level; else el.volume = level; };
+  const loud = () => { if (gain) gain.gain.value = level; else if (own) el.volume = level; el.muted = !gain && !own && level === 0; };
   const ready = ask('readonly', s => s.getAllKeys()).then(keys => { const n = songs.length; songs = songs.filter(s => keys.includes(s.id)); if (songs.length !== n) note(); }, () => { if (songs.length) { songs = []; note(); } }).then(() => { el.loop = songs.length === 1; if (on) go(); });
 
   function stop() { turn++; now = null; el.pause(); el.removeAttribute('src'); if (url) URL.revokeObjectURL(url); url = ''; tell(); }
@@ -63,17 +68,20 @@ export function makeMusic(tell = () => {}) {
       if (much !== undefined) { level = Math.max(0, Math.min(1, +much || 0)); loud(); }
       if (to !== undefined && !!to !== on) { on = !!to; if (on) go(); else { turn++; el.pause(); } tell(); }
     },
-    /** The first touch on the page, and every one after: the songs may sound now, through the game's own sound so that their loudness can be set on an iPhone too. */
+    /** The first touch on the page, and every one after: the songs may sound now. While the host has no songs, nothing of the sound is touched here. */
     wake(audio) {
-      if (audio && !gain) try { const src = audio.createMediaElementSource(el); gain = audio.createGain(); src.connect(gain).connect(audio.destination); el.volume = 1; loud(); } catch { gain = null; }
-      if (on && songs.length) { if (now === null || el.paused) go(); }
-      else if (!woke && now === null) { el.src = QUIET; el.play().then(() => { if (now === null) el.pause(); }, () => {}); }      // nothing to play yet: the touch is kept for the song that comes later
-      woke = true;
+      sound = audio ?? sound;
+      if (!on || !songs.length) return;
+      if (sound && !gain && !own && navigator.audioSession) try { const src = sound.createMediaElementSource(el); gain = sound.createGain(); src.connect(gain).connect(sound.destination); loud(); } catch { gain = null; }
+      // A phone lets a player begin only in the very moment of a touch, and a song is first fetched from where it is kept, which
+      // is a moment later: so the player is begun now, on a moment of silence, and the song may follow.
+      if (!woke && now === null) { woke = true; el.src = QUIET; el.play().catch(() => { woke = false; }); }
+      if (now === null || el.paused) go();
     },
     /** A file from the host. Resolves to whether it was written down (false: it plays until the page is closed); throws 'many' or 'unknown'. */
     async add(file) {
       if (songs.length >= MOST) throw new Error('many');
-      const bytes = await file.arrayBuffer(), type = String(file.type || '').slice(0, 40), name = String(file.name || 'أغنية').replace(/\.[a-z0-9]{2,5}$/i, '').slice(0, 60) || 'أغنية';
+      const bytes = await file.arrayBuffer(), type = String(file.type || KINDS[/\.([a-z0-9]{2,5})$/i.exec(file.name ?? '')?.[1].toLowerCase()] || '').slice(0, 40), name = String(file.name || 'أغنية').replace(/\.[a-z0-9]{2,5}$/i, '').slice(0, 60) || 'أغنية';
       if (!bytes.byteLength || !(await plays(bytes, type))) throw new Error('unknown');
       const id = Math.max(0, ...songs.map(s => s.id)) + 1;
       const saved = await ask('readwrite', b => b.put({ name, type, bytes }, id)).then(() => true, () => false);

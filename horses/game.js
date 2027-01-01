@@ -23,13 +23,14 @@ function rounded(g, x, y, w, h, r) { g.beginPath(); if (g.roundRect) g.roundRect
 /* ---------- the lanes ---------- */
 // what the picture keeps of each country: how far its horse is shown (it steps up to its points as each support lands, it does
 // not jump), where in its stride and in its colours, and which row it runs in (the rows are in order of points)
-const lanes = START.map((id, n) => ({ c: COUNTRIES.find(c => c.id === id), gift: GIFTS.find(g => g.id === DEFAULT_GIFTS[id]), n, shown: 0, speed: 0, flying: 0, wins: 0, stride: Math.random(), hue: n * 137.5 % 360, drift: Math.random(), row: n, y: n, tokens: [], last: -9, hit: -9, out: -9 })).filter(l => l.c);
+const lanes = START.map((id, n) => ({ c: COUNTRIES.find(c => c.id === id), gift: GIFTS.find(g => g.id === DEFAULT_GIFTS[id]), n, shown: 0, speed: 0, flying: 0, wins: 0, stride: Math.random(), hue: n * 137.5 % 360, drift: Math.random(), row: n, y: n, tokens: [], last: -9, hit: -9, out: -9, slide: 0, rush: -9 })).filter(l => l.c);
 lanes.forEach((l, i) => { l.n = l.row = l.y = i; });
 const race = makeRace(lanes);
 let clock = 0;
 const trial = TRIAL, banners = [];
-/** The rows, by points: the country with most at the top. Two with the same stay as they were. */
-function order() { [...lanes].sort((a, b) => race.pts[b.n] - race.pts[a.n] || a.row - b.row).forEach((l, r) => { l.row = r; }); }
+/** The rows, by points: the country with most at the top. Two with the same stay as they were. A country whose great support is still
+ *  being run counts as far as the run its horse is on: it rises run by run, as its wins do, not all at once ahead of them. */
+function order() { const lap = race.rate.lap, at = l => Math.min(race.pts[l.n], (l.wins + 1) * lap - 1e-6); [...lanes].sort((a, b) => at(b) - at(a) || a.row - b.row).forEach((l, r) => { l.row = r; }); }
 
 /** Everything the stream brings comes through here: a comment, likes, a gift. */
 function take(ev) {
@@ -58,11 +59,16 @@ function host(lane, points) { if (!lanes[lane] || !(points > 0)) return false; r
 function show(kept) { race.load(kept); still(); lanes.forEach(l => { l.y = l.row; }); }
 /** Every horse where its points are, at once: nothing on its way, nobody announced. */
 function still() {
-  lanes.forEach((l, i) => { l.shown = race.pts[i]; l.speed = 0; l.wins = race.wins(i); l.flying = 0; l.tokens.length = 0; l.out = -9; });
-  banners.length = 0; order(); medals();
+  lanes.forEach(rest); banners.length = 0; order(); medals();
 }
+const rest = l => { l.shown = race.pts[l.n]; l.speed = 0; l.wins = race.wins(l.n); l.flying = 0; l.tokens.length = 0; l.out = -9; };
 /** The host's word that a run is so many points from now on: the runs finished stay, and every horse stays where it is on the way. */
-function relap(to) { race.relap(to); still(); }
+function relap(to) {
+  const from = race.rate.lap; race.relap(to); to = race.rate.lap; if (to === from) return;
+  // a horse still running its support keeps the runs it has shown and its place on the way, and runs on; what was in the air has landed
+  lanes.forEach(l => { l.shown = Math.min(race.pts[l.n], Math.floor(l.shown / from) * to + Math.min(to * .999999, l.shown % from / from * to)); l.wins = Math.floor(l.shown / to); l.flying = 0; l.tokens.length = 0; });
+  order(); medals();
+}
 /** The host begins the race again: every country from nothing. */
 function zero() { race.zero(); still(); }
 /** The countries of the lanes as the host left them, at the start, before anything is drawn. Each has the gift it has by habit, unless a lane above has it. */
@@ -76,7 +82,8 @@ function seat(cs) {
 async function setCountry(l, c, gift) {
   if (!race.swap(l.n, c)) return false;
   const g = gift === undefined ? GIFTS.find(g => g.id === DEFAULT_GIFTS[c.id]) : gift;
-  l.flag = l.flagPic = null; still(); if (W) dress();      // its name on the ground at once; the flag as soon as it has come
+  l.flag = l.flagPic = null; rest(l); for (let k = banners.length; k--;) if (banners[k].l === l) banners.splice(k, 1);      // this lane alone: the others run on as they were
+  order(); medals(); if (W) dress();      // its name on the ground at once; the flag as soon as it has come
   const flag = await picture(`${UP}assets/flag_${c.id}.png`);
   if (l.c !== c) return true;                     // changed again meanwhile
   l.flag = flag; await setGift(l, g && !lanes.some(x => x !== l && x.gift === g) ? g : undefined);
@@ -236,6 +243,10 @@ function banner(q, t) {
   ctx.fillStyle = '#fff'; ctx.direction = 'ltr'; ctx.fillText(plus, at, cy + px * .08);
   ctx.globalAlpha = 1;
 }
+// A lane is run, never jumped. A run takes two seconds, however great the support: a hundred coins are three runs, each to the line, each a win.
+// Only when more than ten runs are waiting does the horse make haste, so that they are run within twenty seconds or so, three a second at
+// the very most; and of a support greater still the last thirty runs are shown, the rest counted at once.
+const RUN = .5, RUSH = 3, CLEAR = 20, SEEN = 30;
 const BANNER = 1.5, GROUND = .5, HUES = 144, SLIDE = .3, GLIDE = 5, EASE = 3;      // seconds a winner's strip stays; how fast the ground runs back, in screens a second; degrees of colour a second; seconds for a horse to come back from the line; how briskly it takes up the points it is given, and the least it moves at while it has any to take up (points a second: too slow to be seen as a start or a stop, and it keeps the last of the way to the line short)
 let last = 0, cost = 0;
 function draw(now) {
@@ -257,15 +268,25 @@ function draw(now) {
     if (l.icon) ctx.drawImage(l.icon, Math.round(left), Math.round(yc - icon / 2), icon, icon);
 
     // it glides up to the points that have landed: it gathers speed and eases off, and support that keeps coming keeps it going, with no jerk between
-    const landed = race.pts[i] - l.flying, gap = landed - l.shown;
-    if (gap > 0) { l.speed = Math.max(EASE * LAP / 100, l.speed + (GLIDE * GLIDE * gap - 2 * GLIDE * l.speed) * dt); l.shown = Math.min(landed, l.shown + l.speed * dt); }
-    else l.speed = 0;
-    const laps = Math.floor(l.shown / LAP);
-    if (laps > l.wins) { l.wins = laps; l.out = t; banners.push({ l, at: Math.max(t, (banners.at(-1)?.at ?? -9) + BANNER) }); order(); changed = true; }
+    // A great support is many runs: each is run to the line, then the horse comes back to the start and sets off again with what is left.
+    const landed = race.pts[i] - l.flying, gap = landed - l.shown, rate = Math.min(RUSH, Math.max(RUN, gap / LAP / CLEAR));
+    if (t - l.out < l.slide) { /* on its way back from the line: what is left of its support waits at the start */ }
+    else if (gap > 0) {
+      l.speed = Math.min(rate * LAP, Math.max(EASE * LAP / 100, l.speed + (GLIDE * GLIDE * gap - 2 * GLIDE * l.speed) * dt));
+      l.shown = Math.min(landed, (Math.floor(l.shown / LAP) + 1) * LAP, l.shown + l.speed * dt);      // never past the line in one step
+    } else l.speed = 0;
+    let laps = Math.floor(l.shown / LAP);
+    if (laps > l.wins) {
+      const more = Math.floor((landed - l.shown) / LAP) - SEEN; if (more > 0) { l.shown += more * LAP; laps += more; }
+      l.wins = laps; l.out = t; l.slide = Math.max(.1, SLIDE * RUN / rate);
+      if (!banners.some(q => q.l === l)) banners.push({ l, at: Math.max(t, (banners.at(-1)?.at ?? -9) + BANNER) });      // one strip for a lane at a time while it wins run after run: never a row of them waiting
+      order(); changed = true;
+    }
     l.stride += dt / STRIDE; l.hue = (l.hue + dt * HUES) % 360;
-    const f = Math.floor(l.stride % 1 * FRAMES), p = l.shown / LAP - laps, back = t - l.out, u = Math.min(1, back / SLIDE);
-    const cx = from + p * (to - from) + (back < SLIDE ? (to - from) * (1 - p) * (1 - u) ** 3 : 0), cy = yc - lane * .03;      // over the line, and straight back to the start
-    const hot = Math.max(since < .32 ? 1 : 1 - (since - .32) / .4, back < .9 ? 1 : 1 - (back - .9) / .4, 0);      // white while support keeps landing, then back into its colours without a flicker
+    const f = Math.floor(l.stride % 1 * FRAMES), p = l.shown / LAP - laps, back = t - l.out, u = Math.min(1, back / l.slide);
+    const cx = from + p * (to - from) + (back < l.slide ? (to - from) * (1 - p) * (1 - u) ** 3 : 0), cy = yc - lane * .03;      // over the line, and straight back to the start
+    if (gap > LAP) l.rush = t;
+    const hot = Math.max(since < .32 ? 1 : 1 - (since - .32) / .4, back < .9 ? 1 : 1 - (back - .9) / .4, 1 - (t - l.rush) / .4, 0);      // white while its support lands, at the line, and all through a support of many runs      // white while support keeps landing, then back into its colours without a flicker
     const tail = cx - dw / 2 + pad - behind, fp = l.flagPic;
     if (since < .4) { const k = 1 - since / .4, s = lane * (.55 + .5 * (1 - k)); ctx.globalAlpha = k; ctx.drawImage(G.puff, Math.round(cx - s / 2), Math.round(yc + lane * .3 - s / 2), Math.round(s), Math.round(s)); ctx.globalAlpha = 1; }
     if (fp) ctx.drawImage(fp, Math.round(tail - fw + (fw - fp.width) / 2), Math.round(yc - lane * .1 - fp.height / 2));
@@ -305,7 +326,7 @@ view.addEventListener('pointerdown', e => {
 // One sound: the pop of a gift's bubble as it lands on its horse, a click that falls at once into a low thud, over in less than a
 // tenth of a second. It is made here, not played from a file. A page may make no sound before it has been touched: the first
 // touch wakes it.
-let audio = null, loud = null, popSound = null, popped = 0, popLevel = 1;
+let audio = null, loud = null, popSound = null, popped = 0, popLevel = 1, askedAt = -9;
 function wake() {
   try {
     if (!audio) {
@@ -316,7 +337,7 @@ function wake() {
         const u = i / rate, click = .915 * Math.sin(TAU * 871 * u + .717) * Math.exp(-u / .00255), thud = .42 * Math.sin(.134 + TAU * (20.6 * u + 6.44 * (1 - Math.exp(-u / .0503)))) * Math.exp(-u / .023);
         d[i] = (click + thud) * (1 - Math.exp(-u / .000083)) * Math.min(1, (n - i) / (rate * .008));
       }
-      loud = audio.createGain(); loud.gain.value = .7 * popLevel; loud.connect(audio.destination);
+      loud = audio.createGain(); loud.gain.value = .9 * popLevel; loud.connect(audio.destination);
       audio.onstatechange = heard;
     }
     if (audio.state !== 'running') audio.resume().then(heard, () => {});      // an iPhone also stops the sound when another program comes up
@@ -325,14 +346,16 @@ function wake() {
   try { game.onwake?.(audio); } catch (e) { console.error(e); }      // the host's songs wait for the same touch (music.js)
 }
 /** How loud the pop is, from nothing to one: the host's word, from the control page. */
-function popLoud(v) { popLevel = Math.max(0, Math.min(1, +v || 0)); if (loud) loud.gain.value = .7 * popLevel; }
+function popLoud(v) { popLevel = Math.max(0, Math.min(1, +v || 0)); if (loud) loud.gain.value = .9 * popLevel; }
 /** The laptop's page reads here whether the sound is held back, and asks for one touch if it is. */
 function heard() { const s = $('sound'), r = $('ready'); if (s) s.checked = true; if (r) r.textContent = audio?.state === 'running' ? '✓ الصوت يعمل' : '✗ الصوت متوقف'; }
 function pop() {
+  if (audio && audio.state !== 'running' && clock - askedAt > 3) { askedAt = clock; audio.resume().then(heard, () => {}); }      // held back by the phone (a call, another program): it comes back as soon as it may
   if (audio?.state !== 'running' || !popLevel || clock - popped < .03) return;      // two at the very same moment would only be one, too loud
   popped = clock; const s = audio.createBufferSource(); s.buffer = popSound; s.connect(loud); s.start();
 }
 for (const t of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(t, wake);
+setTimeout(wake, 0);      // a streaming program lets a page sound with no touch: there the sound is on from the start. Elsewhere it waits for the first touch, as before
 document.addEventListener('visibilitychange', () => { if (!document.hidden && audio && audio.state !== 'running') audio.resume().catch(() => {}); });
 
 /* ---------- start ---------- */
@@ -343,7 +366,7 @@ order(); lanes.forEach(l => { l.y = l.row; });
 medals();
 if (trial) setInterval(pretend, 320);
 requestAnimationFrame(draw);
-const game = { take, fly, host, show, setGift, relap, zero, seat, setCountry, popLoud, onwake: null, get audio() { return audio; }, lanes, race, order, get cost() { return cost; }, get trial() { return trial; }, set quiet(on) { quiet = !!on; } };
+const game = { take, fly, host, show, setGift, relap, zero, seat, setCountry, popLoud, pop, onwake: null, get audio() { return audio; }, lanes, race, order, get cost() { return cost; }, get trial() { return trial; }, set quiet(on) { quiet = !!on; } };
 const sheets = Promise.all(['horse60.webp', 'horse60_glow.webp', 'horse60_rim.webp'].map(picture));
 // on its own address the game is linked to the host's stream and to the control page (air.js); the page for trying it out has neither
 if (!trial) await import('./air.js').then(m => m.begin(game)).catch(e => console.error(e));

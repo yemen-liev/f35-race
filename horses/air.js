@@ -14,7 +14,7 @@ const store = {
   set(k, v) { try { localStorage.setItem('f35race.' + k, JSON.stringify(v)); } catch { /* a browser that keeps nothing: the race goes on */ } },
 };
 const LIMITS = { comments: [0, 1000], likes: [0, 100000], coin: [1, 1000], lap: [5, 100000] }, NAMES = { commentsPerPoint: 'comments', likesPerPoint: 'likes', coin: 'coin', lap: 'lap' };      // the host's own words for what things are worth, and between which numbers
-const VERSION = 2;                                  // told to the control page, which says so when this page is an older one than it needs
+const VERSION = 3;                                  // told to the control page, which says so when this page is an older one than it needs
 const ONLY = 'هذا الخيار للعبة الطيران فقط', recent = at => Date.now() - at < 600e3;
 
 export function begin(game) {
@@ -106,7 +106,16 @@ export function begin(game) {
 
   /* ---------- the panel ---------- */
   const shut = () => { $('panel').hidden = true; }, far = { on: false, code: '', ...store.get('remote', {}) };
-  $('gear').addEventListener('click', () => { $('panel').hidden = false; handTell(); });
+  // The game's own link may carry the code (…/horses/?c=CODE, or after a #): opened on any device and by any program, it is the same
+  // game for the same control page, with nothing to type and nothing to read off this screen.
+  const asked = new URLSearchParams(location.search).get('c') ?? new URLSearchParams(location.hash.slice(1)).get('c');
+  if (asked) { far.code = asked; far.on = true; }
+  // The wheel is there for the host, not for the viewers: it shows for a few seconds when the page opens and after a touch, and not at all on a stream.
+  let idle = 0; const stir = () => { document.body.classList.remove('idle'); clearTimeout(idle); idle = setTimeout(() => document.body.classList.add('idle'), 5000); };
+  addEventListener('pointerdown', stir); stir();
+  addEventListener('hashchange', () => { if (new URLSearchParams(location.hash.slice(1)).get('c')) location.reload(); });      // the link opened in the tab that already shows the race: taken as at any opening
+  $('gear').addEventListener('click', () => { document.body.classList.remove('clean'); $('panel').hidden = false; handTell(); });
+  $('clean')?.addEventListener('click', () => { document.body.classList.add('clean'); shut(); document.documentElement.requestFullscreen?.().catch(() => {}); });      // the whole screen for the stream, as in the other game
   $('shut').addEventListener('click', shut); $('shade').addEventListener('click', shut);
   addEventListener('keydown', e => { if (e.key === 'Escape') shut(); });
 
@@ -130,7 +139,7 @@ export function begin(game) {
       row: [...lanes].sort((a, b) => a.row - b.row).map(l => [l.c.id, race.pts[l.n], race.wins(l.n)]), held: held.slice(0, 20), more: Math.max(0, held.length - 20) };
   }
   const setup = () => ({ k: 'setup', game: 'horses', v: VERSION, engine: false, songsOn: !!snd.songs, icons: true, mix: { fx: snd.fx, song: snd.song, talk: 0 }, launch: 'off', comment: 1, commentsPerPoint: race.rate.comments, likesPerPoint: race.rate.likes, own: {},
-    songs: music.list(), songNow: music.now, songStuck: music.stuck,
+    songs: music.list(), songNow: music.now, songStuck: music.stuck, heard: game.audio?.state === 'running',
     gifts: Object.fromEntries(lanes.filter(l => l.gift).map(l => [l.c.id, l.gift.id])), seen: seen.map(g => [g.id, g.ar || g.name]) });
   /** Does what the second phone asked. Returns '' when done, or why not, in words for the host. */
   function handDo(m) {
@@ -155,6 +164,10 @@ export function begin(game) {
     else if (m.do === 'set' && m.what === 'mix' && (m.key === 'fx' || m.key === 'song')) {
       const to = Math.round(+m.to); if (!(to >= 0 && to <= 100)) return 'الرقم غير صحيح';
       snd[m.key] = to; store.set('horses.sound', snd); tune();
+    } else if (m.do === 'pop') {                    // the host tries the sound of a gift
+      if (game.audio?.state !== 'running') return 'الصوت ينتظر لمسة وحدة على شاشة السباق في جهاز البث';
+      if (!snd.on || !snd.fx) return 'الصوت مكتوم من هذه الصفحة';
+      game.pop();
     } else if (m.do === 'zero') { game.zero(); store.set('horses.points', race.keep()); }      // the race begins again: every country from nothing
     else if (m.do === 'lane') {                     // another country takes a lane: the one that leaves keeps its points for the day it is back
       const c = COUNTRIES.find(c => c.id === m.to);
@@ -230,7 +243,9 @@ export function begin(game) {
     if (hand || !far.on) return;
     kit ??= await import('../remote.js');
     if (hand || !far.on) return;
-    if (!kit.tidy(far.code)) { far.code = kit.newCode(); store.set('remote', far); }
+    const code = kit.tidy(far.code) || kit.tidy(store.get('remote')?.code) || kit.newCode();      // a link with a broken code: the one kept here stands
+    if (code !== far.code || store.get('remote')?.code !== code || !store.get('remote')?.on) { far.code = code; store.set('remote', far); }
+    if (asked && store.get('remote')?.code === code) try { history.replaceState(null, '', location.pathname); } catch { /* it stays in the address: no harm */ }      // kept on this device: it need not stay in sight in an address bar
     const mine = hand = new kit.Link({ code: far.code + ' horses', role: 'game', brokers: kit.relays(location), hear: handHear, tell: n => { if (hand === mine) { handUp = n; handTell(); } } });
     handBeat = setInterval(() => { if (near()) { mine.send(state()); handMore(); } if (!$('panel').hidden) handTell(); }, 1000);
     handTell();
@@ -240,12 +255,15 @@ export function begin(game) {
   const handStart = () => handOn().catch(e => { console.error(e); handOff(); handTell(true); });
   $('remoteOn').checked = far.on;
   $('remoteOn').addEventListener('change', e => { far.on = e.target.checked; store.set('remote', far); if (far.on) handStart(); else handOff(); });
-  $('remoteCopy').addEventListener('click', async () => {
-    if (!far.code) return;
-    const link = new URL('../control.html', location.href.split(/[?#]/)[0]).href + '?g=horses#' + far.code;
-    try { await navigator.clipboard.writeText(link); $('remoteCopy').textContent = '✓ انتسخ الرابط'; setTimeout(() => { $('remoteCopy').textContent = 'انسخ رابط لوحة التحكم'; }, 2500); }
-    catch { $('remoteLink').hidden = false; $('remoteLink').value = link; $('remoteLink').select(); }
-  });
+  const here = location.href.split(/[?#]/)[0];
+  for (const [id, link] of [['remoteCopy', () => new URL('../control.html', here).href + '?g=horses#' + far.code], ['gameCopy', () => here + '?c=' + far.code]]) {
+    const b = $(id), name = b.textContent;
+    b.addEventListener('click', async () => {
+      if (!far.code) return;
+      try { await navigator.clipboard.writeText(link()); b.textContent = '✓ انتسخ الرابط'; setTimeout(() => { b.textContent = name; }, 2500); }
+      catch { $('remoteLink').hidden = false; $('remoteLink').value = link(); $('remoteLink').select(); }
+    });
+  }
   addEventListener('online', () => hand?.wake());
   document.addEventListener('visibilitychange', () => { if (!document.hidden) hand?.wake(); });
   if (far.on) handStart();

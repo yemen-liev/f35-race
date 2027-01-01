@@ -30,7 +30,8 @@ body{display:grid;place-items:center}
 #wait{position:absolute;inset:0;margin:0;display:grid;place-items:center;background:#0b0b0b;color:#e9e9e9;font:400 7cqw/1.5 Lalezar,Tajawal,sans-serif;text-align:center}
 #gear{position:absolute;bottom:max(1.2cqw,env(safe-area-inset-bottom));right:0;width:44px;height:44px;border:0;padding:0;border-radius:50%;background:none;cursor:pointer;display:grid;place-items:center;transition:opacity .4s;-webkit-tap-highlight-color:transparent}
 #gear svg{width:26px;height:26px;padding:5px;border-radius:50%;background:#0b0b0bd9;fill:none;stroke:#fff;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-body.live #gear{opacity:.3}
+/* the wheel shows for a few seconds after a touch; on a stream, or when the host asks for the whole screen, it is not seen at all: a touch where it is still opens the panel */
+body.live #gear,body.clean #gear,body.idle #gear{opacity:0}
 #gear:focus-visible{outline:2px solid #fff;opacity:1}
 #panel{position:fixed;inset:0;z-index:5;display:grid;place-items:center;font:700 16px/1.6 Tajawal,"Segoe UI",sans-serif;color:#f2f2f2}
 #shade{position:absolute;inset:0;background:#000000b3}
@@ -70,6 +71,8 @@ body.live #gear{opacity:.3}
   <div id="shade"></div>
   <div role="dialog" aria-modal="true" aria-labelledby="panelTitle">
     <header><h1 id="panelTitle">سباق الخيل</h1><button id="shut" type="button" aria-label="إغلاق">×</button></header>
+    <button id="clean" class="main" type="button">شاشة كاملة للبث</button>
+    <p class="small">علامة الإعدادات تختفي لحالها بعد ثواني، وما تظهر أبداً أثناء البث. للرجوع اضغط مكانها في الزاوية تحت.</p>
     <h2>البث</h2>
     <p id="status" role="status">غير متصل</p>
     <form id="join">
@@ -83,8 +86,9 @@ body.live #gear{opacity:.3}
     <div id="remoteBox" hidden>
       <p id="remoteNote" role="status"></p>
       <p>الكود <b id="remoteCode" dir="ltr"></b></p>
-      <button id="remoteCopy" type="button">انسخ رابط لوحة التحكم</button><textarea id="remoteLink" dir="ltr" readonly hidden rows="3"></textarea>
-      <p class="small">نفس لوحة تحكم الطيران: اختر «الخيل» من أعلاها.</p>
+      <button id="remoteCopy" type="button">انسخ رابط لوحة التحكم</button>
+      <button id="gameCopy" type="button">انسخ رابط اللعبة الثابت</button><textarea id="remoteLink" dir="ltr" readonly hidden rows="3"></textarea>
+      <p class="small">احفظ الرابطين مرة وحدة وافتح منهم دايماً: الكود فيهم، فما يتغيّر ولا ينطلب منك.</p>
     </div>
     <input type="checkbox" id="sound" hidden><p id="ready" hidden></p>
   </div>

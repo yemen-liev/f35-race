@@ -65,7 +65,7 @@ body:not(.horses) .h{display:none!important}
 #hSongList li>span{min-width:0;flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding-top:3px}
 #hSongList li.on>span,#hSongList li.on>i{color:var(--gold-hi)}
 #hSongList li.none{color:var(--muted);font-size:14.5px}
-#hSongPick{margin-top:14px}#hSongsNote.warn{color:#ffb35c}
+#hPair{margin-top:16px;border-top:1px solid var(--line);padding-top:4px}.linkText{width:100%;margin-top:8px;background:#0000;border:1px solid var(--line);border-radius:12px;color:var(--text,#fff);font:13px/1.5 ui-monospace,monospace;padding:8px}#foldLink .h{margin-bottom:14px}#hSongPick{margin-top:14px}#hSongsNote.warn,#hHeard.warn{color:#ffb35c}#hPop{margin-top:10px}
 #hSongBar{height:8px;border-radius:9px;background:#3a2a1c;margin-top:12px;overflow:hidden}#hSongBar i{display:block;height:100%;width:0;background:var(--gold)}
 #hSum{margin-bottom:6px}#laneBox{margin-top:6px}
 /* the race */
@@ -263,9 +263,14 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;heigh
   <form id="pairForm"><input id="code" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCDE-FGHJK" aria-label="الكود">
   <p id="pairNote" role="status"></p>
   <button class="main">اربط</button></form>
+  <div class="h" id="hPair">
+    <p class="small">أو بدون كود: خذ رابط السباق من هنا وافتحه في جهاز البث، ويرتبط لحاله.</p>
+    <button id="hMake" class="ghost" type="button" data-own="1">جهّز رابط سباق الخيل</button>
+  </div>
 </section>
 <div id="board" hidden style="display:contents">
 <p id="alert" role="status" hidden></p>
+<div class="h" id="hLinkBox" hidden><button id="hLink" class="ghost" type="button" data-own="1">انسخ رابط سباق الخيل</button></div>
 <section class="card" id="raceCard" hidden>
   <div id="stand"><p id="phase">…</p><b id="clock"></b></div>
   <button id="go" class="main" type="button" disabled>ابدأ السباق</button>
@@ -351,6 +356,10 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;heigh
   <button class="switch" id="sound" type="button" aria-pressed="false">كل أصوات اللعبة</button>
   <button class="switch" id="engine" type="button" aria-pressed="false">صوت محركات الطائرات</button>
   <div id="levels"></div>
+  <div class="h" id="hSound">
+    <p class="small" id="hHeard"></p>
+    <button id="hPop" class="ghost" type="button">جرّب صوت الفقاعة</button>
+  </div>
 </div></section>
 <section class="page" id="foldSongs" aria-label="الأغاني" hidden><div>
   <button class="switch" id="songs" type="button" aria-pressed="false">أغنية الدولة المتقدمة</button>
@@ -412,6 +421,8 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;heigh
 </div></section>
 <section class="page" id="foldLink" aria-label="ربط الجوالين" hidden><div>
   <p id="codeRow">الكود <b id="mine"></b></p>
+  <div class="h"><button id="hLink2" class="ghost" type="button" data-own="1">انسخ رابط سباق الخيل</button>
+  <p class="small">افتح هذا الرابط في جهاز البث: الكود فيه، فيرتبط بهذه اللوحة لحاله كل مرة.</p></div>
   <button id="change" class="ghost" type="button">تغيير الكود</button>
 </div></section>
 </div>
