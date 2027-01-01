@@ -23,7 +23,7 @@ function rounded(g, x, y, w, h, r) { g.beginPath(); if (g.roundRect) g.roundRect
 /* ---------- the lanes ---------- */
 // what the picture keeps of each country: how far its horse is shown (it steps up to its points as each support lands, it does
 // not jump), where in its stride and in its colours, and which row it runs in (the rows are in order of points)
-const lanes = START.map((id, n) => ({ c: COUNTRIES.find(c => c.id === id), gift: GIFTS.find(g => g.id === DEFAULT_GIFTS[id]), n, shown: 0, speed: 0, flying: 0, wins: 0, stride: Math.random(), hue: n * 137.5 % 360, drift: Math.random(), row: n, y: n, tokens: [], last: -9, hit: -9, out: -9, slide: 0, rush: -9 })).filter(l => l.c);
+const lanes = START.map((id, n) => ({ c: COUNTRIES.find(c => c.id === id), gift: GIFTS.find(g => g.id === DEFAULT_GIFTS[id]), n, shown: 0, speed: 0, flying: 0, wins: 0, stride: Math.random(), hue: n * 137.5 % 360, drift: Math.random(), row: n, y: n, tokens: [], queue: [], waiting: 0, next: -9, hit: -9, out: -9, slide: 0, rush: -9 })).filter(l => l.c);
 lanes.forEach((l, i) => { l.n = l.row = l.y = i; });
 const race = makeRace(lanes);
 let clock = 0;
@@ -43,15 +43,20 @@ function take(ev) {
  * picture, one piece for each coin (ten at most); a comment or likes as the picture of who sent them; the host's own as a microphone.
  */
 function fly(went, ev = {}) {
-  const l = lanes[went.lane], n = went.push ? Math.max(1, Math.min(10, Math.round(went.points / race.rate.coin))) : 1, own = !ev.host && went.push && l.gift && l.icon;
+  const l = lanes[went.lane], lap = race.rate.lap, own = !ev.host && went.push && l.gift && l.icon;
   const src = own || ev.host ? null : ev.face || null, tone = [...String(ev.user ?? '')].reduce((k, c) => (k * 31 + c.charCodeAt(0)) % 360, 7);
-  for (let k = 0; k < n; k++) {
-    const share = went.points / n;
-    if (l.tokens.length >= 14) { l.tokens[l.tokens.length - 1].share += share; l.flying += share; continue; }      // a flood of them: the last carries the rest
-    const at = Math.max(clock, l.last + .085); l.last = at; l.flying += share;
-    l.tokens.push({ at, share, own, src, tone, host: !!ev.host, gift: !!went.push });
-  }
-  if (src && !faces.has(src)) { faces.set(src, null); picture(src).then(img => { faces.set(src, img); if (faces.size > 80) faces.delete(faces.keys().next().value); tokenPics.delete(src); }); }
+  const piece = (share, rest) => {
+    if (!rest && l.queue.length >= 4000) l.queue.at(-1).share += share;      // a flood of them: the last carries the rest
+    else l.queue[rest ? 'unshift' : 'push']({ share, own, src, tone, host: !!ev.host, gift: !!went.push, rest });
+    l.flying += share; l.waiting += share;
+  };
+  // A gift is one piece for each of its coins, and each that lands pushes the horse on: a run of a hundred points is a hundred points
+  // of pieces, one after the other, then the next run has its own, until all that was given has been run. (Where a coin is worth much,
+  // PER_RUN pieces at the least for each run.) Beyond what is shown run by run (SEEN runs), the rest is one piece, counted at once.
+  let points = went.points; const room = Math.max(0, SEEN * lap - l.waiting);
+  if (points > room + lap) { piece(points - room, true); points = room; }
+  const n = Math.min(600, Math.max(went.push ? Math.round(points / race.rate.coin) : 1, Math.ceil(points / (lap / PER_RUN)), 1));
+  if (points > 0) for (let k = 0; k < n; k++) piece(points / n);
 }
 /** The host's own support, from the control page: it moves the horse as a gift does, and flies as a microphone, never as a viewer's gift. */
 function host(lane, points) { if (!lanes[lane] || !(points > 0)) return false; race.pts[lane] += points; fly({ lane, points, push: true }, { host: true }); return true; }
@@ -61,12 +66,12 @@ function show(kept) { race.load(kept); still(); lanes.forEach(l => { l.y = l.row
 function still() {
   lanes.forEach(rest); banners.length = 0; order(); medals();
 }
-const rest = l => { l.shown = race.pts[l.n]; l.speed = 0; l.wins = race.wins(l.n); l.flying = 0; l.tokens.length = 0; l.out = -9; };
+const rest = l => { l.shown = race.pts[l.n]; l.speed = 0; l.wins = race.wins(l.n); l.flying = l.waiting = 0; l.tokens.length = l.queue.length = 0; l.out = -9; };
 /** The host's word that a run is so many points from now on: the runs finished stay, and every horse stays where it is on the way. */
 function relap(to) {
   const from = race.rate.lap; race.relap(to); to = race.rate.lap; if (to === from) return;
   // a horse still running its support keeps the runs it has shown and its place on the way, and runs on; what was in the air has landed
-  lanes.forEach(l => { l.shown = Math.min(race.pts[l.n], Math.floor(l.shown / from) * to + Math.min(to * .999999, l.shown % from / from * to)); l.wins = Math.floor(l.shown / to); l.flying = 0; l.tokens.length = 0; });
+  lanes.forEach(l => { l.shown = Math.min(race.pts[l.n], Math.floor(l.shown / from) * to + Math.min(to * .999999, l.shown % from / from * to)); l.wins = Math.floor(l.shown / to); l.flying = l.waiting = 0; l.tokens.length = l.queue.length = 0; });
   order(); medals();
 }
 /** The host begins the race again: every country from nothing. */
@@ -243,10 +248,11 @@ function banner(q, t) {
   ctx.fillStyle = '#fff'; ctx.direction = 'ltr'; ctx.fillText(plus, at, cy + px * .08);
   ctx.globalAlpha = 1;
 }
-// A lane is run, never jumped. A run takes two seconds, however great the support: a hundred coins are three runs, each to the line, each a win.
-// Only when more than ten runs are waiting does the horse make haste, so that they are run within twenty seconds or so, three a second at
-// the very most; and of a support greater still the last thirty runs are shown, the rest counted at once.
-const RUN = .5, RUSH = 3, CLEAR = 20, SEEN = 30;
+// A lane is run, never jumped, and its support flies to the horse for as long as it runs. The pieces leave one on each beat, a coin
+// a piece, so a run lasts as long as the coins it takes: at the most RUN runs a second. Only when more is waiting than that pace clears
+// in CLEAR seconds do pieces go together and the horse make haste, RUSH runs a second at the very most; and of a support greater still
+// the last SEEN runs are shown, the rest counted at once. PER_RUN: the least pieces of a support for each run it is worth.
+const RUN = .5, RUSH = 3, CLEAR = 20, SEEN = 30, PER_RUN = 6, BEAT = .085;
 const BANNER = 1.5, GROUND = .5, HUES = 144, SLIDE = .3, GLIDE = 5, EASE = 3;      // seconds a winner's strip stays; how fast the ground runs back, in screens a second; degrees of colour a second; seconds for a horse to come back from the line; how briskly it takes up the points it is given, and the least it moves at while it has any to take up (points a second: too slow to be seen as a start or a stop, and it keeps the last of the way to the line short)
 let last = 0, cost = 0;
 function draw(now) {
@@ -269,15 +275,26 @@ function draw(now) {
 
     // it glides up to the points that have landed: it gathers speed and eases off, and support that keeps coming keeps it going, with no jerk between
     // A great support is many runs: each is run to the line, then the horse comes back to the start and sets off again with what is left.
-    const landed = race.pts[i] - l.flying, gap = landed - l.shown, rate = Math.min(RUSH, Math.max(RUN, gap / LAP / CLEAR));
+    const landed = race.pts[i] - l.flying, gap = landed - l.shown, todo = race.pts[i] - l.shown;
+    const need = todo / CLEAR, pace = Math.min(RUSH * LAP, Math.max(RUN * LAP, need)), rate = pace / LAP;      // points a second that would clear what waits in time; the pace the horse may run at
+    // the next piece leaves on the beat, unless the horse is still a second's run behind those that have left: so they fly for as long
+    // as it runs, run after run, and it is never left to run a long way alone
+    if (l.queue.length && t >= l.next && !(t - l.out < l.slide) && (l.queue[0].rest || todo - l.waiting <= pace)) {
+      const q = l.queue.shift(), want = Math.min(pace, need) * BEAT; l.waiting -= q.share;
+      while (!q.rest && l.queue.length && q.share + l.queue[0].share / 2 <= want) { const x = l.queue.shift(); q.share += x.share; l.waiting -= x.share; }      // a long wait ahead: pieces go together
+      q.at = l.next > t - .1 ? l.next : t;      // on its own beat, not on that of the pictures drawn
+      if (l.tokens.length >= 14) l.tokens[l.tokens.length - 1].share += q.share; else l.tokens.push(q);
+      l.next = q.at + (q.rest ? BEAT : Math.max(BEAT, q.share / pace));
+      if (!l.queue.length) l.waiting = 0;
+    }
     if (t - l.out < l.slide) { /* on its way back from the line: what is left of its support waits at the start */ }
     else if (gap > 0) {
-      l.speed = Math.min(rate * LAP, Math.max(EASE * LAP / 100, l.speed + (GLIDE * GLIDE * gap - 2 * GLIDE * l.speed) * dt));
+      l.speed = Math.min(pace * 1.25, Math.max(EASE * LAP / 100, l.speed + (GLIDE * GLIDE * gap - 2 * GLIDE * l.speed) * dt));      // a little faster than its support comes, to make up what it stood still for at the line
       l.shown = Math.min(landed, (Math.floor(l.shown / LAP) + 1) * LAP, l.shown + l.speed * dt);      // never past the line in one step
     } else l.speed = 0;
     let laps = Math.floor(l.shown / LAP);
     if (laps > l.wins) {
-      const more = Math.floor((landed - l.shown) / LAP) - SEEN; if (more > 0) { l.shown += more * LAP; laps += more; }
+      const more = Math.min(Math.floor((landed - l.shown) / LAP), Math.floor((race.pts[i] - l.shown) / LAP) - SEEN); if (more > 0) { l.shown += more * LAP; laps += more; }
       l.wins = laps; l.out = t; l.slide = Math.max(.1, SLIDE * RUN / rate);
       if (!banners.some(q => q.l === l)) banners.push({ l, at: Math.max(t, (banners.at(-1)?.at ?? -9) + BANNER) });      // one strip for a lane at a time while it wins run after run: never a row of them waiting
       order(); changed = true;
@@ -285,7 +302,7 @@ function draw(now) {
     l.stride += dt / STRIDE; l.hue = (l.hue + dt * HUES) % 360;
     const f = Math.floor(l.stride % 1 * FRAMES), p = l.shown / LAP - laps, back = t - l.out, u = Math.min(1, back / l.slide);
     const cx = from + p * (to - from) + (back < l.slide ? (to - from) * (1 - p) * (1 - u) ** 3 : 0), cy = yc - lane * .03;      // over the line, and straight back to the start
-    if (gap > LAP) l.rush = t;
+    if (todo > LAP) l.rush = t;
     const hot = Math.max(since < .32 ? 1 : 1 - (since - .32) / .4, back < .9 ? 1 : 1 - (back - .9) / .4, 1 - (t - l.rush) / .4, 0);      // white while its support lands, at the line, and all through a support of many runs      // white while support keeps landing, then back into its colours without a flicker
     const tail = cx - dw / 2 + pad - behind, fp = l.flagPic;
     if (since < .4) { const k = 1 - since / .4, s = lane * (.55 + .5 * (1 - k)); ctx.globalAlpha = k; ctx.drawImage(G.puff, Math.round(cx - s / 2), Math.round(yc + lane * .3 - s / 2), Math.round(s), Math.round(s)); ctx.globalAlpha = 1; }
@@ -296,7 +313,7 @@ function draw(now) {
     for (let k = 0; k < l.tokens.length; k++) {
       const q = l.tokens[k], age = t - q.at; if (age < 0) continue;
       const time = Math.max(.14, (x1 - x0) / (1.35 * W)), v = Math.min(1, age / time);
-      if (v >= 1) { l.flying = Math.max(0, l.flying - q.share); l.hit = t; if (q.gift) pop(); l.tokens.splice(k--, 1); if (!l.tokens.length) l.flying = 0; continue; }
+      if (v >= 1) { l.flying = Math.max(0, l.flying - q.share); l.hit = t; if (q.gift) pop(); l.tokens.splice(k--, 1); if (!l.tokens.length && !l.queue.length) l.flying = 0; continue; }
       ctx.drawImage(tokenOf(l, q), Math.round(x0 + (x1 - x0) * (1 - (1 - v) ** 1.6) - tok / 2), Math.round(yc - tok / 2));
     }
   }
