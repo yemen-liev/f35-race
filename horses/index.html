@@ -32,6 +32,8 @@ body{display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);place-items:center}
 #gear svg{width:26px;height:26px;padding:5px;border-radius:50%;background:#0b0b0bd9;fill:none;stroke:#fff;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 /* the wheel shows for a few seconds after a touch; on a stream, or when the host asks for the whole screen, it is not seen at all: a touch where it is still opens the panel */
 body.live #gear,body.clean #gear,body.idle #gear{opacity:0}
+/* on a computer that the control page drives: the race and nothing else */
+body.only :is(#gear,#panel){display:none!important}
 #film{position:fixed;left:0;bottom:0;width:2px;height:2px;opacity:.01;pointer-events:none}
 #gear:focus-visible{outline:2px solid #fff;opacity:1}
 #panel{position:fixed;inset:0;z-index:5;display:grid;place-items:center;font:700 16px/1.6 Tajawal,"Segoe UI",sans-serif;color:#f2f2f2}

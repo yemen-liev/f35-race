@@ -67,7 +67,7 @@ body:not(.horses) .h{display:none!important}
 #hSongList li.none{color:var(--muted);font-size:14.5px}
 #hPair{margin-top:16px;border-top:1px solid var(--line);padding-top:4px}.linkText{width:100%;margin-top:8px;background:#0000;border:1px solid var(--line);border-radius:12px;color:var(--text,#fff);font:13px/1.5 ui-monospace,monospace;padding:8px}#foldLink .h{margin-bottom:14px}#hSongPick{margin-top:14px}#hSongsNote.warn,#hHeard.warn{color:#ffb35c}#hPop{margin-top:10px}
 #hSongBar{height:8px;border-radius:9px;background:#3a2a1c;margin-top:12px;overflow:hidden}#hSongBar i{display:block;height:100%;width:0;background:var(--gold)}
-#hSum{margin-bottom:6px}#laneBox{margin-top:6px}
+#hAir{display:grid;gap:6px;margin-top:8px}#hGo{min-height:54px}body.horses #stand{min-height:0;padding-bottom:4px}#hAir[hidden],body:has(#air:not([hidden])) #hAir{display:none}#hAir .ghost{min-height:44px}#hLinkBox{display:grid;gap:8px}#hWho bdi{direction:ltr;unicode-bidi:isolate}#acNote.ok{color:var(--green)}#acNote.warn{color:#ffb35c}#foldAir details{margin-top:14px}#foldAir summary{cursor:pointer;color:var(--gold-hi);font-size:14.5px;min-height:44px;padding-top:10px}#hSum{margin-bottom:6px}#laneBox{margin-top:6px}
 /* the race */
 #raceCard{flex:1 0 auto;display:flex;flex-direction:column;justify-content:space-between;background:radial-gradient(120% 95% at 100% 0,#4b3017 0,#24170d 46%,var(--panel) 100%)}
 #stand{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:auto 0;padding-bottom:8px;min-height:54px}
@@ -232,6 +232,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;heigh
 #toast:empty{opacity:0;transform:translateY(12px);pointer-events:none}
 @media (min-height:730px){#stand{flex-direction:column;justify-content:center;gap:2px}#phase,#clock{text-align:center}}
 @media (max-height:640px){header{padding-bottom:3px}header>div{min-height:38px}#back{height:38px}main{gap:7px;padding-top:7px;padding-bottom:calc(env(safe-area-inset-bottom,0px) + 8px)}.card{padding:8px 12px}#raceCard .main{min-height:46px}#stand{min-height:42px;padding-bottom:3px}#pulse div{padding:6px 6px 2px}#pulse b{font-size:22px}#onair{margin-top:5px;font-size:12.5px;line-height:1.3}}
+@media (max-height:740px){#hAir{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}#hAir>button{min-height:48px;font-size:16px}#hWho{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-inline:8px;font-size:14px}#hWho span{display:none}body.horses #stand{display:none}body.horses #onair{margin-top:0}}      /* a short screen: the two beside each other, so that nothing goes under the fold */
 @media (max-width:350px){.flags button{font-size:11.5px}.flags{gap:6px}#clock{font-size:48px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
 </style>
@@ -270,11 +271,12 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;heigh
 </section>
 <div id="board" hidden style="display:contents">
 <p id="alert" role="status" hidden></p>
-<div class="h" id="hLinkBox" hidden><button id="hLink" class="ghost" type="button" data-own="1">انسخ رابط سباق الخيل</button></div>
+<div class="h" id="hLinkBox" hidden><button id="hLink" class="ghost" type="button" data-own="1">انسخ رابط سباق الخيل</button><button class="ghost" type="button" data-open="foldAir" data-own="1">حساب البث</button></div>
 <section class="card" id="raceCard" hidden>
   <div id="stand"><p id="phase">…</p><b id="clock"></b></div>
   <button id="go" class="main" type="button" disabled>ابدأ السباق</button>
   <p id="onair"></p>
+  <div class="h" id="hAir" hidden><button id="hGo" class="main" type="button">اتصل بالبث</button><button id="hWho" class="ghost" type="button" data-open="foldAir" data-own="1">الحساب</button></div>
 </section>
 <section id="pulse" aria-label="أرقام البث" hidden>
   <div><b id="viewers">—</b><span>يشاهدون الآن</span></div>
@@ -418,6 +420,19 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;heigh
     <input id="laneSeek" type="search" autocomplete="off" placeholder="اكتب اسم الدولة اللي تدخل" aria-label="الدولة اللي تدخل">
     <div class="results" id="laneFound"></div>
   </div>
+</div></section>
+<section class="page" id="foldAir" aria-label="حساب البث" hidden><div>
+  <p class="hint">اكتبه هنا مرة وحدة، وانسخ الرابط وافتحه في الكمبيوتر. بعدها الاتصال والقطع من هذه اللوحة.</p>
+  <label for="acUser">اسم حسابك في تيك توك<input id="acUser" dir="ltr" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="username"></label>
+  <label for="acKey">مفتاح Euler Stream<input id="acKey" type="password" dir="ltr" autocomplete="off" spellcheck="false"></label>
+  <p class="small" id="acNote" role="status"></p>
+  <p class="small">الرابط فيه مفتاحك: لا ترسله لأحد ولا تطلّعه في البث.</p>
+  <details id="acMore"><summary>فتحت الرابط وما وصل الحساب؟</summary>
+    <p class="small">بعض البرامج تقص آخر الرابط. الرابط الثاني ما ينقص، والفرق أن مفتاحك يمر فيه على خادم GitHub اللي فيه اللعبة.</p>
+    <button id="acLink2" class="ghost" type="button" data-own="1">انسخ الرابط الثاني</button>
+  </details>
+</div><div class="foot">
+  <button id="acLink" class="main" type="button" data-own="1">انسخ رابط الكمبيوتر</button>
 </div></section>
 <section class="page" id="foldLink" aria-label="ربط الجوالين" hidden><div>
   <p id="codeRow">الكود <b id="mine"></b></p>

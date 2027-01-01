@@ -35,7 +35,8 @@ function address() {
   for (const e of document.querySelectorAll('.linkText')) e.remove();      // a link shown for an earlier code is no longer the link
 }
 /** The link of the race of horses with this page's code in it: opened on the streaming device, it is linked to this page by itself. */
-const gameLink = () => new URL('horses/', location.href.split(/[?#]/)[0]).href + '?c=' + code;
+const account = () => store.get('account') ?? {};      // the host's own, typed on this page and kept on this device: it goes to the game inside its link, and never over the line between the two pages
+const gameLink = (by = '#') => { const a = account(); return new URL('horses/', location.href.split(/[?#]/)[0]).href + '?c=' + code + (a.user && a.key ? by + new URLSearchParams({ u: a.user, k: a.key }) : ''); };
 function join(next) {
   link?.close(); clearInterval(hello);
   code = next; state = setup = null; talk = []; latest = []; heardAt = up = 0; seenFrom.clear();
@@ -106,7 +107,7 @@ function paint() {
   $('link').className = paired && on ? 'ok' : paired ? 'bad' : '';
   if (!paired) return open('');
   $('mine').textContent = grouped(code);
-  const old = on && horses() && !!setup && !(setup.v >= 3), two = on && horses() && twice();      // the page of the horses on the streaming device is an earlier one: it does not know what this page asks of it
+  const old = on && horses() && !!setup && !(setup.v >= 5), two = on && horses() && twice();      // the page of the horses on the streaming device is an earlier one: it does not know what this page asks of it
   $('alert').hidden = on && !old && !two; $('hLinkBox').hidden = on || !up;
   $('alert').textContent = two ? 'سباق الخيل مفتوح في جهازين بنفس الرابط. سكّره في واحد منهم، وخلّه في جهاز البث فقط.' : old ? 'صفحة سباق الخيل في جهاز البث نسخة قديمة. حدّثها هناك مرة: سكّرها وافتحها من جديد.' : up ? (horses() ? 'سباق الخيل لا يجيب. افتح رابط السباق في جهاز البث من الزر تحت: يرتبط بهذه اللوحة لحاله.' : 'اللعبة لا تجيب. تأكد أن اللعبة مفتوحة في جوال البث، وأن «التحكم من جوال ثاني» مشغّل في إعداداتها بنفس الكود.') : 'هذا الجوال لم يتصل بخط التحكم بعد. تأكد من الإنترنت.';
   const lock = () => { for (const b of document.querySelectorAll('#board button, #pages button:not(#change)')) if (!b.dataset.own) b.disabled = !on; };      // nothing can be pressed that would not arrive
@@ -180,8 +181,42 @@ function paint() {
   $('moneyOf').textContent = `نصيبك التقريبي من ${num(s.coins ?? 0)} عملة`;
   if (setup) paintSetup(setup);
   if (setup && horses()) paintHorses(setup, s);
+  if (horses()) paintAir(s, on);
   lock();
 }
+
+/* ---------- linking the race of horses to the stream: pressed here, where the page of the race has nothing to press ---------- */
+let cutAt = 0;
+const onAirNow = s => ['connecting', 'connected', 'retrying'].includes(s?.air);
+function paintAir(s, on) {
+  const a = setup?.acct, mineNow = account(), user = mineNow.user || a?.user || '', linked = onAirNow(s), sure = linked && Date.now() < cutAt;
+  $('hAir').hidden = !a;
+  $('hGo').textContent = !linked ? 'اتصل بالبث' : sure ? 'اضغط مرة ثانية لقطع الاتصال' : s.air === 'connected' ? 'اقطع الاتصال بالبث' : 'جاري الاتصال… اضغط للإلغاء';
+  $('hGo').classList.toggle('stop', linked); $('hGo').classList.toggle('sure', linked && !sure);
+  part('hWho', [user], () => $('hWho').replaceChildren(...(user ? [el('span', { textContent: 'الحساب: ' }), el('bdi', { textContent: '@' + user })] : ['حساب البث'])));
+  $('acNote').textContent = !on || !a ? '' : a.has ? '✓ المفتاح موجود في صفحة اللعبة' : 'المفتاح ما وصل لصفحة اللعبة بعد: انسخ الرابط وافتحه هناك.';
+  $('acNote').className = 'small ' + (a?.has ? 'ok' : 'warn');
+}
+$('hGo').addEventListener('click', () => {
+  if (onAirNow(state)) {
+    if (state.air === 'connected' && Date.now() > cutAt) { cutAt = Date.now() + 3000; paint(); setTimeout(paint, 3100); return; }      // cutting a stream takes two presses
+    cutAt = 0; return press($('hGo'), { do: 'air', on: false });
+  }
+  if (!setup?.acct?.has) { go('foldAir'); return say('اكتب الحساب والمفتاح، وافتح الرابط في الكمبيوتر'); }
+  press($('hGo'), { do: 'air', on: true, user: account().user || undefined });
+});
+/** The account typed on its page, kept on this device. Answers whether there is a whole one to put in a link. */
+function keepAccount() {
+  const user = $('acUser').value.trim().replace(/^.*tiktok\.com\//, '').replace(/^@/, '').replace(/[/?].*$/, ''), key = $('acKey').value.trim();
+  if (!/^[\w.]{2,30}$/.test(user)) return say('اكتب اسم المستخدم بالإنجليزية كما يظهر في حسابك.');
+  $('acUser').value = user;
+  if (!key && !(answering() && setup?.acct?.has)) return say('الصق مفتاح Euler Stream أولاً.');
+  store.set('account', { user, ...(key && { key }) }); paint();
+  if (!key) say('✓ انحفظ الاسم. ارجع واضغط «اتصل بالبث»', true, 4000);      // the key is already where the race is: nothing to carry there
+  return !!key;
+}
+$('acLink').addEventListener('click', () => { if (keepAccount()) handOut($('acLink')); });
+$('acLink2').addEventListener('click', () => { if (keepAccount()) handOut($('acLink2'), '&'); });
 
 /* ---------- whether TikTok still shows the stream to new people: its own word, and beside it bare numbers, never a guess (reach.js) ---------- */
 const PENALTY = { stop: 'أوقف البث', hidden: 'أوقف ظهور البث للناس الجدد', few: 'حدّد عدد المشاهدين', ban: 'منع الحساب من البث المباشر' };
@@ -479,9 +514,14 @@ function open(id) {
   for (const p of $('pages').children) p.hidden = p.id !== id;
   document.querySelector('main').inert = !!id; $('back').hidden = !id;
   $('title').textContent = id ? $(id).getAttribute('aria-label') : 'لوحة التحكم';
+  if (id === 'foldAir') {                            // what this page keeps; or, on a device the game itself runs on, what the game keeps there
+    const a = account(), own = k => { try { return JSON.parse(localStorage.getItem('f35race.' + k)) ?? ''; } catch { return ''; } };
+    $('acUser').value = a.user || setup?.acct?.user || own('user'); $('acKey').value = a.key || own('key');
+  }
   if (id) $(id).scrollTop = 0; (id ? $('back') : document.querySelector(`[data-open=${was}]`))?.focus({ preventScroll: true });
 }
-for (const b of $('tiles').children) b.addEventListener('click', () => { open(b.dataset.open); history.pushState({ page: opened }, ''); });
+const go = id => { open(id); history.pushState({ page: opened }, ''); };
+for (const b of document.querySelectorAll('[data-open]')) b.addEventListener('click', () => go(b.dataset.open));
 $('back').addEventListener('click', () => { if (history.state?.page) history.back(); setTimeout(open, 60, ''); });
 addEventListener('popstate', e => open(e.state?.page ?? ''));
 if (history.state?.page) history.replaceState(null, '');      // opened again, it begins at the first page
@@ -504,8 +544,8 @@ $('pairForm').addEventListener('submit', e => {
   join(next);
 });
 $('change').addEventListener('click', () => { link?.close(); clearInterval(hello); link = null; code = ''; state = setup = null; store.set('code', ''); address(); paint(); $('code').focus(); });
-async function handOut(b) {
-  const name = b.dataset.name ??= b.textContent, text = gameLink();
+async function handOut(b, by) {
+  const name = b.dataset.name ??= b.textContent, text = gameLink(by);
   try { await navigator.clipboard.writeText(text); b.textContent = '✓ انتسخ الرابط. افتحه في جهاز البث'; setTimeout(() => { b.textContent = name; }, 3500); }
   catch {                                            // a browser that will not copy: the link is shown under the button, to be copied by hand
     let box = b.nextElementSibling; if (!box?.classList.contains('linkText')) { box = Object.assign(document.createElement('textarea'), { className: 'linkText', dir: 'ltr', readOnly: true, rows: 3 }); b.after(box); }

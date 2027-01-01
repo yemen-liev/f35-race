@@ -14,7 +14,8 @@ const store = {
   set(k, v) { try { localStorage.setItem('f35race.' + k, JSON.stringify(v)); } catch { /* a browser that keeps nothing: the race goes on */ } },
 };
 const LIMITS = { comments: [0, 1000], likes: [0, 100000], coin: [1, 1000], lap: [5, 100000] }, NAMES = { commentsPerPoint: 'comments', likesPerPoint: 'likes', coin: 'coin', lap: 'lap' };      // the host's own words for what things are worth, and between which numbers
-const VERSION = 4;                                  // told to the control page, which says so when this page is an older one than it needs
+const VERSION = 5;                                  // told to the control page, which says so when this page is an older one than it needs
+const COMPUTER = !/Android|iPhone|iPad|iPod/.test(navigator.userAgent) && !(/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 const ONLY = 'هذا الخيار للعبة الطيران فقط', recent = at => Date.now() - at < 600e3;
 
 export function begin(game) {
@@ -83,16 +84,31 @@ export function begin(game) {
     } else if (ev.type === 'comment') { chat.push([++chatN, ev.name, ev.text.slice(0, 140)]); if (chat.length > 40) chat.shift(); }
   }
   const euler = new EulerLink(live, status);
+  /** Opens the link to the stream with the account this device has. Answers '' or what is missing, in words for the host. */
   function direct() {
+    const why = begun(); if (why) complain(why);
+    return why;
+  }
+  function begun() {
     const user = $('user').value.trim().replace(/^.*tiktok\.com\//, '').replace(/^@/, '').replace(/[/?].*$/, ''), key = $('key').value.trim();
-    if (!/^[\w.]{2,30}$/.test(user)) return complain('اكتب اسم المستخدم بالإنجليزية كما يظهر في حسابك.');
-    if (!key) return complain('الصق مفتاح Euler Stream أولاً.');
+    if (!/^[\w.]{2,30}$/.test(user)) return 'اكتب اسم المستخدم بالإنجليزية كما يظهر في حسابك.';
+    if (!key) return 'الصق مفتاح Euler Stream أولاً.';
     store.set('user', user); store.set('key', key);
     euler.connect(user, key);
+    return '';
   }
-  $('user').value = store.get('user', ''); $('key').value = store.get('key', '');
+  const undo = () => { euler.close(); status({ state: 'idle' }); };
+  // The link the control page makes may bring the account with it (#u=…&k=…, which a browser sends to no server; or after the ? where a
+  // program cuts a link at its #). It is taken once, leaves the address at once, and the same link opened again undoes nothing set since.
+  const link = k => new URLSearchParams(location.search).get(k) ?? new URLSearchParams(location.hash.slice(1)).get(k), asked = link('c'), came = { user: link('u'), key: link('k') };
+  if (came.user && came.key) {
+    const text = came.user + ' ' + came.key;
+    if (store.get('horses.came') !== text) { store.set('user', came.user); store.set('key', came.key); store.set('horses.came', text); }
+    try { history.replaceState(null, '', location.pathname + (asked ? '?c=' + encodeURIComponent(asked) : '')); } catch { /* it stays in the address: on this device only */ }
+  }
+  $('user').value = store.get('user') ?? came.user ?? ''; $('key').value = store.get('key') ?? came.key ?? '';
   $('join').addEventListener('submit', e => { e.preventDefault(); direct(); });
-  $('leave').addEventListener('click', () => { euler.close(); status({ state: 'idle' }); });
+  $('leave').addEventListener('click', undo);
   addEventListener('online', () => euler.wake());
   document.addEventListener('visibilitychange', () => { if (!document.hidden) euler.wake(8000); });
   status({ state: 'idle' });
@@ -108,12 +124,14 @@ export function begin(game) {
   const shut = () => { $('panel').hidden = true; }, far = { on: false, code: '', ...store.get('remote', {}) };
   // The game's own link may carry the code (…/horses/?c=CODE, or after a #): opened on any device and by any program, it is the same
   // game for the same control page, with nothing to type and nothing to read off this screen.
-  const asked = new URLSearchParams(location.search).get('c') ?? new URLSearchParams(location.hash.slice(1)).get('c');
-  if (asked) { far.code = asked; far.on = true; }
+  if (asked) { far.code = asked; far.on = far.link = true; }
+  // On a computer that was given the link, the page is the race and nothing else: no wheel, no panel. Whatever there is to set or to
+  // press is on the control page. The sound is asked for at once: a streaming program lets a page play without a touch.
+  if (COMPUTER && far.on && far.link) { document.body.classList.add('only'); setTimeout(() => dispatchEvent(new Event('pointerup')), 0); }
   // The wheel is there for the host, not for the viewers: it shows for a few seconds when the page opens and after a touch, and not at all on a stream.
   let idle = 0; const stir = () => { document.body.classList.remove('idle'); clearTimeout(idle); idle = setTimeout(() => document.body.classList.add('idle'), 5000); };
   addEventListener('pointerdown', stir); stir();
-  addEventListener('hashchange', () => { if (new URLSearchParams(location.hash.slice(1)).get('c')) location.reload(); });      // the link opened in the tab that already shows the race: taken as at any opening
+  addEventListener('hashchange', () => { if (link('c') && location.hash) location.reload(); });      // the link opened in the tab that already shows the race: taken as at any opening
   $('gear').addEventListener('click', () => { document.body.classList.remove('clean'); $('panel').hidden = false; handTell(); });
   $('clean')?.addEventListener('click', () => { document.body.classList.add('clean'); shut(); document.documentElement.requestFullscreen?.().catch(() => {}); });      // the whole screen for the stream, as in the other game
   $('shut').addEventListener('click', shut); $('shade').addEventListener('click', shut);
@@ -138,7 +156,8 @@ export function begin(game) {
       air: onAir.state, airNote: onAir.note, reach: connected || reach.word ? reach.read(Date.now()) : { level: 'off' }, viewers: connected ? watching : null, coins: earned.coins, gifts: earned.gifts,
       row: [...lanes].sort((a, b) => a.row - b.row).map(l => [l.c.id, race.pts[l.n], race.wins(l.n)]), held: held.slice(0, 20), more: Math.max(0, held.length - 20) };
   }
-  const setup = () => ({ k: 'setup', game: 'horses', v: VERSION, engine: false, songsOn: !!snd.songs, icons: true, mix: { fx: snd.fx, song: snd.song, talk: 0 }, launch: 'off', comment: 1, commentsPerPoint: race.rate.comments, likesPerPoint: race.rate.likes, own: {},
+  const setup = () => ({ k: 'setup', game: 'horses', v: VERSION, acct: { user: $('user').value, has: !!$('key').value },      // whose stream, and whether its key is here; never the key
+    engine: false, songsOn: !!snd.songs, icons: true, mix: { fx: snd.fx, song: snd.song, talk: 0 }, launch: 'off', comment: 1, commentsPerPoint: race.rate.comments, likesPerPoint: race.rate.likes, own: {},
     songs: music.list(), songNow: music.now, songStuck: music.stuck, heard: game.audio?.state === 'running',
     gifts: Object.fromEntries(lanes.filter(l => l.gift).map(l => [l.c.id, l.gift.id])), seen: seen.map(g => [g.id, g.ar || g.name]) });
   /** Does what the second phone asked. Returns '' when done, or why not, in words for the host. */
@@ -155,6 +174,13 @@ export function begin(game) {
       const went = race.assign(String(m.key), i);
       if (!went) return 'هذا الدعم وصل دولته قبل';
       game.fly(went, { user: String(m.key) });
+    } else if (m.do === 'air') {                    // the host links the game to the stream, or cuts it, from the control page
+      if (!m.on) { undo(); return ''; }
+      const user = typeof m.user === 'string' && /^[\w.]{2,30}$/.test(m.user) ? m.user : '', same = !user || user.toLowerCase() === $('user').value.toLowerCase();
+      if (!$('key').value) return 'المفتاح ما وصل لصفحة اللعبة. انسخ رابط اللعبة من «الحساب» وافتحه هناك';
+      if (same && ['connecting', 'connected', 'retrying'].includes(onAir.state)) return '';
+      if (!same) $('user').value = user;
+      return direct();
     } else if (m.do === 'set' && Object.hasOwn(NAMES, m.what)) {
       const k = NAMES[m.what], to = Math.round(+m.to);
       if (!(to >= LIMITS[k][0] && to <= LIMITS[k][1])) return `الرقم من ${LIMITS[k][0]} إلى ${LIMITS[k][1]}`;
