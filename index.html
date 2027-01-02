@@ -102,9 +102,16 @@ img.gift{width:4.6cqw;height:4.6cqw;object-fit:contain}
 #route .rail{inset:0 -.65cqw;width:3.8cqw;height:100%}#route>i{left:-.65cqw;width:3.8cqw;bottom:0;height:calc(var(--p)*100%);overflow:hidden}#route>i img{position:absolute;left:0;bottom:0;width:100%;height:var(--long)}
 #route .end{left:50%;bottom:calc(100% + .6cqw);width:8cqw;transform:translateX(-50%)}#route.alive #spot{z-index:1}
 .digits{display:inline-flex;direction:ltr;align-items:center}
-.hole span,.who{left:26%;top:22.8%;width:48%;height:48%;border-radius:50%}.who{object-fit:cover}
-.hole span{display:grid;place-items:center;color:#fff;font-size:calc(var(--s)*.24cqw);line-height:1;text-shadow:0 0 .6cqw #1a0c04}
-.spot>p{margin:0;left:26%;width:48%;top:75%;height:11%;display:flex;align-items:center;justify-content:center;overflow:hidden;white-space:nowrap;color:#fff;font:700 calc(var(--s)*.1cqw*var(--fit,1))/1 Tajawal,sans-serif;padding-top:.8%;text-shadow:0 .15cqw .3cqw #000}
+#faces{inset:0;pointer-events:none;overflow:hidden}
+.face{position:absolute;left:0;top:0;width:calc(var(--s)*1cqw);aspect-ratio:1;transition:opacity .35s;will-change:transform}
+.face>*{position:absolute}.face .frame,.face .shine,.face .ember{inset:0;width:100%;height:100%}
+.face .glow{inset:-6%;width:112%;height:112%;animation:breathe 2.3s ease-in-out infinite alternate}
+/* the shine wanders over the gold: two photographs of the frame, the light standing elsewhere in each. And from inside the ring a little light breathes */
+.face .shine{animation:wander 3.4s ease-in-out infinite alternate}@keyframes wander{from{opacity:0}}
+.face .ember{animation:breathe 2.3s ease-in-out infinite alternate}@keyframes breathe{from{opacity:.35}}
+.face span,.hole span,.who{left:26%;top:22.8%;width:48%;height:48%;border-radius:50%}.who{object-fit:cover}
+.face span,.hole span{display:grid;place-items:center;color:#fff;font-size:calc(var(--s)*.24cqw);line-height:1;text-shadow:0 0 .6cqw #1a0c04}
+.face p,.spot>p{margin:0;left:26%;width:48%;top:75%;height:11%;display:flex;align-items:center;justify-content:center;overflow:hidden;white-space:nowrap;color:#fff;font:700 calc(var(--s)*.1cqw*var(--fit,1))/1 Tajawal,sans-serif;padding-top:.8%;text-shadow:0 .15cqw .3cqw #000}
 .pop{position:absolute;white-space:nowrap;color:#fff;font-size:3cqw;-webkit-text-stroke:.6cqw var(--ink);paint-order:stroke fill;animation:rise 1.5s ease-out forwards;pointer-events:none}
 .pop.bonus{font-size:3.8cqw}
 @keyframes rise{from{transform:translate(-50%,0)}70%{opacity:1}to{transform:translate(-50%,-11cqw);opacity:0}}
@@ -209,7 +216,7 @@ body.clean aside{display:none}
 /* a low picture: the button stays clear of the boards */
 @container (max-height:600px){#gear{min-height:0;font-size:11px;padding:3px 9px 0}}
 body.clean #gear{opacity:0}body.clean #gear:hover,body.clean #gear:focus-visible{opacity:1}
-@media(prefers-reduced-motion:reduce){#pad .gift{animation:none!important}.pop{animation-duration:.01s;animation-delay:1.2s}.crown,.card,.also,.seal,.seal *,#count .gold{animation:none}}
+@media(prefers-reduced-motion:reduce){#pad .gift{animation:none!important}.pop{animation-duration:.01s;animation-delay:1.2s}.crown,.card,.also,.seal,.seal *,.face *,#count .gold{animation:none}}
   #ready { white-space: pre-line; }
   #film { position: fixed; left: 0; bottom: 0; width: 2px; height: 2px; opacity: .01; pointer-events: none; }
 </style>
@@ -220,6 +227,7 @@ body.clean #gear{opacity:0}body.clean #gear:hover,body.clean #gear:focus-visible
   <div id="stage">
     <canvas id="view" aria-label="سباق الطائرات"></canvas>
     <div id="veil"></div>
+    <div id="faces"></div>
     <div id="pops"></div>
     <div id="medals" aria-label="الأكثر فوزًا بالمركز الأول" hidden></div>
     <div class="top">
@@ -306,6 +314,7 @@ body.clean #gear{opacity:0}body.clean #gear:hover,body.clean #gear:focus-visible
   <details class="fold" id="giftBox" name="fold"><summary>هدايا الدول</summary><div>
   <p>كل هدايا الداعم تروح للدولة اللي كتب اسمها، أيًا كانت الهدية. وإذا ما كتب اسم، تنتظر هداياه حتى يكتبه. والهدية هنا صورة تحت العلم فقط، وما تحدد الدولة.</p>
   <p>تيك توك يعرض هدايا مختلفة حسب البلد. إذا ما لقيت هدية عندك، غيّرها من هنا. وأي هدية بعملة واحدة تصل في بثك تنضاف للقائمة.</p>
+  <label class="check" for="photos"><input type="checkbox" id="photos" checked>صورة أقوى داعم قدام طائرة المركز الأول</label>
   <label class="check" for="icons"><input type="checkbox" id="icons" checked>إظهار صورة الهدية تحت علم الدولة</label>
   <label for="giftSeek">ابحث عن دولة<input id="giftSeek" type="search" autocomplete="off" placeholder="البرازيل"></label><div id="gifts"></div>
   </div></details>

@@ -600,7 +600,7 @@ function pop(j, text, gift) {
   if (pops > 24 || j.sx < 0 || j.sx > W) return;
   pops++;
   const p = el('div', { className: 'pop big' + (gift ? ' bonus' : ''), textContent: text });
-  const top = j.sy - (gift ? 30 : 4), least = (under + .015) * H + W * .11;     // it rises by 11% of the width: from no higher than keeps it clear of the words above
+  const top = j.sy - (gift ? 30 : 4), least = (under + .015) * H + berth + W * .11;     // it rises by 11% of the width: from no higher than keeps it clear of the words above
   const aside = top < least ? (j.sx > W / 2 ? -1 : 1) * W * .17 : 0;            // there it goes up beside the aircraft, not over it
   p.style.left = Math.max(W * .07, Math.min(W * .93, j.sx + aside + (Math.random() - .5) * (aside ? 8 : 26))) + 'px';
   p.style.top = Math.max(top, least) + 'px';
@@ -623,11 +623,36 @@ function person(f, i) {
   };
   return [seen, line, fit];
 }
+// Whoever has given most to the country in front, ahead of its aircraft: the picture of their account in the golden frame made in Blender, the lion on top, the
+// name on its plate. It stands upright and still between the medals and the aircraft's nose, and goes only where the aircraft goes. Where the medals have left it
+// too little room the leader flies so much lower, and the last one as much (see frameCrew).
+const FACE = .16;                                  // how wide the frame is, in widths of the picture
+let mate = null, berth = 0, brow = 0, looked = -9;  // berth: how far the frame keeps the leader down the picture; brow: where the medals end
+function patron(dt) {
+  const j = race.phase === 'race' && $('photos')?.checked && !BEASTS && lead >= 0 && jets[lead]?.root.visible ? jets[lead] : null;
+  if (!j || clock > looked + .4 || clock < looked) {
+    looked = clock;
+    const f = j && race.best().get(lead), key = f?.points >= WORTH ? [lead, f.user, f.name, faces.get(f.user)].join('|') : '';
+    if (key !== (mate?.key ?? '')) { mate?.box.remove(); mate = key ? framed(f, lead, key) : null; }
+  }
+  const s = FACE * W, want = mate ? Math.max(0, brow + W * .008 + s * .911 - W * .006 - foot - W * GAP) : 0;
+  berth += (want - berth) * Math.min(1, dt * 2.5);
+  if (!mate) return;
+  v3.copy(j.seat); v3.z -= 8 * j.root.scale.x; v3.project(camera);
+  const y = Math.max((1 - v3.y) / 2 * H + W * .006, brow + W * .006 + s * .911), right = y > $('pad').offsetTop ? W * .755 : W * .985, x = Math.max(W * .015 + s / 2, Math.min(right - s / 2, (v3.x + 1) / 2 * W));
+  mate.box.style.opacity = v3.z < 1 && !(shot?.near > .05) && y < foot + berth + W * .12 ? 1 : 0;      // once it is in front: on its way there nobody else is covered
+  mate.box.style.transform = `translate(${(x - s / 2).toFixed(2)}px,${(y - s * .934).toFixed(2)}px)`;
+}
+function framed(f, i, key) {
+  const art = kind => el('img', { className: kind, src: asset(`assets/face_${kind}1.webp`), alt: '' }), [seen, line, fit] = person(f, i), box = el('div', { className: 'face' }, art('glow'), ...seen, art('frame'), art('shine'), art('ember'), line);
+  box.style.setProperty('--s', FACE * 100); box.style.opacity = 0; $('faces').append(box); fit(box);
+  return { box, key };
+}
 // The camera sways a little: the leader follows it slowly, so its nose stays at the very top wherever it flies.
 function atTop(dt) {
   const j = jets[lead];
   if (race.phase !== 'race' || shot?.near > .05 || !j?.root.visible || j.move || Math.abs(j.vz) >= 6 || Math.abs(j.z - FRONT * CLOSER) >= 12) return;
-  nudge = Math.max(-14, Math.min(14, nudge + (noseOf(j) - foot - W * GAP) / W * 120 * Math.min(.05, dt)));
+  nudge = Math.max(-14, Math.min(14, nudge + (noseOf(j) - foot - berth - W * GAP) / W * 120 * Math.min(.05, dt)));
 }
 // how far down the screen its nose is; its own place, also while it flies a figure
 function noseOf(j) { v3.copy(j.seat); v3.z -= 8 * j.root.scale.x; return (1 - v3.project(camera).y) / 2 * H; }
@@ -975,10 +1000,11 @@ function frameCrew(dt) {
   // how far ahead there is room: a leader's nose just below what TikTok covers, whatever the height of the screen
   if (clock > measured || !H) { measured = clock + 1; foot = H ? $('slot').getBoundingClientRect().top - $('stage').getBoundingClientRect().top : 0; under = H ? (foot + (race.phase === 'race' ? 0 : $('slot').offsetHeight) + W * GAP) / H : .14; }
   if (H && clock === measured - 1 && $('medals').offsetHeight) lowered = ($('slot').getBoundingClientRect().top - $('medals').getBoundingClientRect().top - lift) / H;
-  const up = Math.atan((1 - 2 * (under - .004 - .055)) * Math.tan(camera.fov * Math.PI / 360)), nose = EYE.z - (EYE.y - 20) / Math.tan(Math.max(.3, Math.atan2(EYE.y, EYE.z) - up));
+  if (H && clock === measured - 1) brow = $('medals').offsetHeight ? $('medals').getBoundingClientRect().bottom - $('stage').getBoundingClientRect().top : foot;
+  const up = Math.atan((1 - 2 * (under + berth / H - .004 - .055)) * Math.tan(camera.fov * Math.PI / 360)), nose = EYE.z - (EYE.y - 20) / Math.tan(Math.max(.3, Math.atan2(EYE.y, EYE.z) - up));
   FRONT = Math.max(-170, Math.min(20, (nose + 11 - nudge) / CLOSER));
-  // as far as the medals push the leader down the picture, so far down goes the last: the course between them stays as long as it was
-  const down = Math.atan2(EYE.y, EYE.z), low = Math.tan(Math.atan2(EYE.y - 20, EYE.z - 50 * CLOSER) - down) + 2 * lowered * Math.tan(camera.fov * Math.PI / 360);
+  // as far as the medals and the frame push the leader down the picture, so far down goes the last: the course between them stays as long as it was
+  const down = Math.atan2(EYE.y, EYE.z), low = Math.tan(Math.atan2(EYE.y - 20, EYE.z - 50 * CLOSER) - down) + 2 * (lowered + berth / H) * Math.tan(camera.fov * Math.PI / 360);
   REAR = lowered ? (EYE.z - (EYE.y - 20) / Math.tan(down + Math.atan(low))) / CLOSER : 50;
   lanes.position.x += ((race.active.length % 2 ? LANE / 2 : 0) - lanes.position.x) * Math.min(1, dt * 1.8);
 }
@@ -1482,6 +1508,7 @@ function frame(real) {
     j.sx = behind ? -999 : (v3.x + 1) / 2 * W; j.sy = (1 - v3.y) / 2 * H;
   });
   atTop(dt);
+  patron(dt);
   beside(dt);
   // one row above the aircraft: every flag, the country's gift and its points
   const seated = race.active.join();
@@ -1571,7 +1598,8 @@ if (!CALM) (async () => {                              // the route comes alive 
 })().catch(() => {});
 $('icons').checked = store.get('icons', true); showGifts();
 $('icons').addEventListener('change', () => { store.set('icons', $('icons').checked); showGifts(); });
-for (const id of ['songs', 'sound', 'engine', 'taps']) { $(id).checked = store.get(id, true); $(id).addEventListener('change', e => store.set(id, e.target.checked)); }
+for (const id of ['songs', 'sound', 'engine', 'taps', 'photos'].filter($)) {      // the page of an earlier version, on the phone for one visit, has no `photos`
+  $(id).checked = store.get(id, true); $(id).addEventListener('change', e => store.set(id, e.target.checked)); }
 const songOf = $('songOf');
 const songList = () => {
   const was = songOf.value, rest = { id: 'common', name: 'باقي الدول (موسيقى واحدة)' }, list = [...COUNTRIES.filter(seek($('songSeek').value)), ...($('songSeek').value.trim() ? [] : [rest])];
