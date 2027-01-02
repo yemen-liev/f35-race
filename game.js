@@ -650,6 +650,77 @@ function framed(f, i, key) {
   box.style.setProperty('--s', FACE * 100); box.style.opacity = 0; $('faces').append(box); fit(box);
   return { box, key };
 }
+// How many points each country has, small, behind its aircraft's tail: so whoever gave sees what it came to, and how far the next one ahead is. A tag is a small
+// relative of the medals: dark in its flag's own colour, with a thin light edge. While the column of flags is on they stand there, and for a close look they leave.
+// It stands where its aircraft belongs, not where that rocks or rolls to: nothing of it moves until the aircraft itself flies elsewhere. And should a neighbour's
+// wing or tag come where it stands, it gives way a little along its own flame, or aside.
+const TAIL = 14, ROOM = 10, ASIDE = .008;           // how far behind the middle of its aircraft a tag stands and how much further back it may go, in the aircraft's own measure; a step to the side, in widths of the picture
+const HULL = [[1.7, -8.4, -3], [5.5, -3.8, 3], [3.9, 3, 8.2]];         // an aircraft from above, for keeping clear of it: nose, wings, tail. Half its width, from, to
+const hulls = new Float32Array(MAX * 12), stood = new Float32Array(MAX * 4);
+let parted = -9;
+function toned(colors) {                           // the flag's first real colour, as the edge of a tag and as its ground
+  const k = new THREE.Color(), q = {}, c = colors.find(c => { k.set(c).getHSL(q, THREE.SRGBColorSpace); return q.s > .25 && q.l > .1 && q.l < .92; });
+  if (!c) return ['#a9adb3', '#232427'];
+  const s = Math.min(.68, q.s); let l = Math.min(.5, q.l);
+  while (k.setHSL(q.h, s, l, THREE.SRGBColorSpace), .2126 * k.r + .7152 * k.g + .0722 * k.b < .18 && l < .8) l += .01;       // every edge as light as the others: a dark red and a dark blue too
+  return ['#' + k.getHexString(), '#' + k.setHSL(q.h, s * .72, .115, THREE.SRGBColorSpace).getHexString()];
+}
+function screened(x, y, z) { v3.set(x, y, z).project(camera); v3.x = (v3.x + 1) / 2 * W; v3.y = (1 - v3.y) / 2 * H; return v3; }
+function over(at, o, l, t, r, b) { return Math.max(0, Math.min(Math.min(r, at[o + 2]) - Math.max(l, at[o]), Math.min(b, at[o + 3]) - Math.max(t, at[o + 1]))); }      // how deep a box reaches into the one written at `o`
+function part() {                                  // each tag's place among all the others
+  const n = race.active.length;
+  race.active.forEach((i, s) => HULL.forEach(([half, from, to], m) => {
+    const j = jets[i], k = j.root.scale.x, o = s * 12 + m * 4; if (!j.tail) return void hulls.fill(-999, o, o + 4);
+    screened(j.spot.x - half * k, j.spot.y, j.spot.z + from * k); hulls[o] = v3.x - 1; hulls[o + 1] = v3.y - 1;
+    screened(j.spot.x + half * k, j.spot.y, j.spot.z + to * k); hulls[o + 2] = v3.x + 1; hulls[o + 3] = v3.y + 1;
+  }));
+  race.active.forEach((i, s) => {
+    const j = jets[i], t = j.tail, put = s * 4; stood.fill(-999, put, put + 4); if (!t) return;
+    const own = TAIL + 3 * (j.size - 1) / (BIG - 1), was = t.go;          // the leader's flame is longer: as far along it as on the others
+    const w = t.wide * W / 2 + 1, h = t.tall * W / 2 + 1; let least = Infinity;
+    for (let d = 0; d < ROOM * 4 && Math.ceil(d / 2) / 2 < least; d++) {          // nearest first: 0, half a step back, half a step ahead, and so on; ahead only as far as its own tail
+      const far = own + Math.ceil(d / 2) / 2 * (d % 2 ? 1 : -1); if (far < TAIL - 3) continue;
+      const { x, y } = screened(j.spot.x, j.spot.y, j.spot.z + far * j.root.scale.x);
+      for (let side = -2; side <= 2; side++) {
+        const at = x + side * ASIDE * W; let bad = 0;
+        for (let m = 0; m < n; m++) if (m !== s) { for (let q = 0; q < 12; q += 4) bad += over(hulls, m * 12 + q, at - w, y - h, at + w, y + h); if (m < s) bad += 1.5 * over(stood, m * 4, at - w, y - h, at + w, y + h); }
+        const cost = bad * 10 + Math.abs(far - own) + Math.abs(side) * 1.6 + Math.abs(far - was) * .1;       // where it is already, if that is as good
+        if (cost < least) { least = cost; t.go = far; t.off = side * ASIDE; stood[put] = at - w; stood[put + 1] = y - h; stood[put + 2] = at + w; stood[put + 3] = y + h; }
+      }
+    }
+  });
+}
+function tails(dt) {
+  const on = $('tails') && $('pad').hidden && (race.phase === 'race' || race.phase === 'finish') && !(shot?.near > 0), sharp = Math.min(devicePixelRatio || 1, 3);
+  jets.forEach((j, i) => {
+    let t = j.tail;
+    if (!on || !j.root.visible || !race.active.includes(i)) {
+      if (t && !t.left) { t.left = clock; t.box.style.opacity = 0; } else if (t && (clock > t.left + .4 || clock < t.left)) { t.box.remove(); j.tail = null; }
+      return;
+    }
+    const points = race.points[i];
+    if (!t) {
+      const box = $('tails').appendChild(el('b')), [edge, fill] = toned(COUNTRIES[i].colors); box.style.cssText = `--edge:${edge};--fill:${fill}`;
+      t = j.tail = { box, points, text: '', wide: 0, tall: 0, go: TAIL, off: 0, far: 0, aside: 0, x: 0, y: 0, left: 0, lit: -9, bright: false }; parted = -9;
+    } else if (t.left) { t.left = 0; t.box.style.opacity = 1; }
+    if (t.points !== points || !t.text) {
+      if (points - t.points >= WORTH && clock > t.lit + .8) t.lit = clock;       // a gift lights it up for a moment; a like or a word does not
+      const text = short(t.points = points);
+      if (t.text !== text) { t.box.textContent = t.text = text; t.wide = t.box.offsetWidth / W; t.tall = t.box.offsetHeight / W; }
+    }
+    const bright = clock >= t.lit && clock < t.lit + .15; if (t.bright !== bright) t.box.classList.toggle('lit', t.bright = bright);
+  });
+  if (!on) return;
+  if (clock > parted + .2 || clock < parted) { parted = clock; part(); }
+  for (const i of race.active) {
+    const j = jets[i], t = j.tail; if (!t || t.left) continue;
+    const k = t.far ? Math.min(1, dt * 4) : 1; if (k === 1) t.box.style.opacity = 1; t.far += (t.go - t.far) * k; t.aside += (t.off - t.aside) * k;
+    screened(j.spot.x, j.spot.y, j.spot.z + t.far * j.root.scale.x);
+    const x = v3.x + (t.aside - t.wide / 2) * W, y = v3.z > 1 ? 2 * H : v3.y - t.tall / 2 * W;                // out of the picture while it is behind the camera
+    if (Math.abs(x - t.x) * sharp < .7 && Math.abs(y - t.y) * sharp < .7) continue;                            // on whole dots of the screen, so the digits stay crisp, and never to and fro between two
+    t.x = Math.round(x * sharp) / sharp; t.y = Math.round(y * sharp) / sharp; t.box.style.transform = `translate(${t.x}px,${t.y}px)`;
+  }
+}
 // The camera sways a little: the leader follows it slowly, so its nose stays at the very top wherever it flies.
 function atTop(dt) {
   const j = jets[lead];
@@ -1417,7 +1488,7 @@ function frame(real) {
     j.wide = win || race.phase === 'finish' && place === 0 ? mix(j.wide ?? show1, show1, Math.min(1, dt * (win ? 5 : 1.2))) : 1 + .0018 * Math.max(0, -j.z) / CLOSER + .3 * j.grew;
     j.root.scale.setScalar(j.size * near * j.wide);      // and far ahead it must not look small
     j.root.rotation.set(Math.max(-.3, Math.min(.3, j.vz * -.006)), 0, CALM ? 0 : j.roll);
-    j.seat.copy(j.root.position);
+    j.seat.copy(j.root.position); (j.spot ??= new THREE.Vector3()).set(j.x * near, 14 + high, j.z + high * .9);      // spot: the same without the rocking
     if (won) j.move = null; else figure(j, dt);
     const off = flying && act.part === 'salute' && act.i === 0 && i === race.result.winner && act.t < 1.8;
     if (win && flying && act.part === 'salute') light(j.root, act.t, false);
@@ -1511,6 +1582,7 @@ function frame(real) {
   });
   atTop(dt);
   patron(dt);
+  tails(dt);
   beside(dt);
   // one row above the aircraft: every flag, the country's gift and its points
   const seated = race.active.join();

@@ -102,6 +102,10 @@ img.gift{width:4.6cqw;height:4.6cqw;object-fit:contain}
 #route .rail{inset:0 -.65cqw;width:3.8cqw;height:100%}#route>i{left:-.65cqw;width:3.8cqw;bottom:0;height:calc(var(--p)*100%);overflow:hidden}#route>i img{position:absolute;left:0;bottom:0;width:100%;height:var(--long)}
 #route .end{left:50%;bottom:calc(100% + .6cqw);width:8cqw;transform:translateX(-50%)}#route.alive #spot{z-index:1}
 .digits{display:inline-flex;direction:ltr;align-items:center}
+/* each country's points, small, behind its aircraft: a small relative of the medals */
+#tails{inset:0;pointer-events:none;overflow:hidden;direction:ltr}
+#tails b{position:absolute;left:0;top:0;opacity:0;transition:opacity .25s,background-color .6s;will-change:transform;box-sizing:border-box;height:3.9cqw;padding:0 .75cqw;border:.26cqw solid var(--edge);border-radius:.8cqw;background:var(--fill);box-shadow:0 .25cqw .7cqw #0006;color:#fff;font:900 2.7cqw/4.35cqw Tajawal,"Segoe UI",sans-serif;-webkit-text-stroke:.1cqw #fff;font-variant-numeric:tabular-nums;white-space:nowrap}
+#tails b.lit{background-color:var(--edge);transition-duration:.25s,.08s}
 #faces{inset:0;pointer-events:none;overflow:hidden}
 .face{position:absolute;left:0;top:0;width:calc(var(--s)*1cqw);aspect-ratio:1;transition:opacity .35s;will-change:transform}
 .face>*{position:absolute}.face .frame,.face .shine,.face .ember{inset:0;width:100%;height:100%}
@@ -227,6 +231,7 @@ body.clean #gear{opacity:0}body.clean #gear:hover,body.clean #gear:focus-visible
   <div id="stage">
     <canvas id="view" aria-label="سباق الطائرات"></canvas>
     <div id="veil"></div>
+    <div id="tails"></div>
     <div id="faces"></div>
     <div id="pops"></div>
     <div id="medals" aria-label="الأكثر فوزًا بالمركز الأول" hidden></div>
