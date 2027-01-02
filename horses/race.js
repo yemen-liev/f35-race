@@ -1,7 +1,7 @@
 // The rules of the race of horses, and nothing of its picture: who cheers for which country, and what a comment, likes and a
 // gift are worth. So many points (a hundred, unless the host says otherwise) are one run from the left to the line; the points
 // are never taken back, so the number of runs a country has finished is its points over that many.
-import { findCountry, sameGift } from '../rules.js';
+import { findCountry } from '../rules.js';
 
 export const LAP = 100;
 export const RATE = { comments: 1, likes: 10, coin: 3, lap: LAP };      // comments for one point, likes for one point (none: they are worth nothing); points for a coin; points for one run to the line
@@ -9,7 +9,7 @@ export const RATE = { comments: 1, likes: 10, coin: 3, lap: LAP };      // comme
 export const relapped = (p, from, to) => from === to ? p : Math.floor(p / from) * to + Math.min(to - 1, Math.round(p % from / from * to));
 
 /**
- * lanes: [{ c: a country of rules.js, gift: its own gift or undefined }], from the top lane down.
+ * lanes: [{ c: a country of rules.js }], from the top lane down.
  * rate: what things are worth, as RATE; the host may change it while the race runs.
  */
 export function makeRace(lanes, rate = { ...RATE }) {
@@ -28,8 +28,7 @@ export function makeRace(lanes, rate = { ...RATE }) {
       const n = Number(ev.count);
       if (v.lane !== undefined && rate.likes > 0 && n > 0 && Number.isFinite(n)) { v.likes = (v.likes ?? 0) + n; points = Math.floor(v.likes / rate.likes); v.likes -= points * rate.likes; }
     } else if (ev.type === 'gift') {
-      const coins = Number(ev.coins), own = lanes.findIndex(l => l.gift && sameGift(l.gift, ev));
-      if (own >= 0) v.lane = own;                     // a country's own gift is its name, said with a gift
+      const coins = Number(ev.coins);                 // no gift belongs to a country: every one goes to the country its sender wrote
       if (coins > 0 && Number.isFinite(coins)) {
         if (v.lane !== undefined) { points = Math.round(coins * rate.coin); push = true; }
         else { v.pending = (v.pending ?? 0) + Math.round(coins * rate.coin); v.name = String(ev.name ?? ''); }      // no gift is lost: it waits until its giver has a country

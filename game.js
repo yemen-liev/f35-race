@@ -946,6 +946,13 @@ const iPhone = /iPhone|iPad|iPod/.test(navigator.userAgent) || /Mac/.test(naviga
 const SHARP = 2.5;                                 // the picture stays this sharp on every phone, always: the host wants the shine, so nothing here lowers it
 // a page in the iPhone's browser begins below the clock, and the stream shows that strip too: so much less is left to keep clear for TikTok's buttons
 if (/iPhone/.test(navigator.userAgent) && !navigator.standalone && window === window.top) document.documentElement.style.setProperty('--strip', (screen.height > 800 ? 47 : 20) + 'px');
+// Opened from its icon it begins below the clock too. There the medals alone go up by as much, to the line where TikTok's buttons end (so the host drew it); all else stays where it is
+let lift = 0;
+function raise3() {
+  const clockBar = navigator.standalone && window === window.top ? screen.height - innerHeight : 0;
+  lift = clockBar > 0 && clockBar < 70 ? clockBar : 0; document.documentElement.style.setProperty('--lift', lift + 'px');
+}
+raise3(); addEventListener('resize', raise3);
 function fit() {
   const s = $('stage'), w = s.clientWidth, h = s.clientHeight;
   if (w === W && h === H) return;
@@ -967,7 +974,7 @@ function frameCrew(dt) {
   EYE.set(0, 158 * CLOSER, 128 * CLOSER); LOOK.set(0, 0, 0);
   // how far ahead there is room: a leader's nose just below what TikTok covers, whatever the height of the screen
   if (clock > measured || !H) { measured = clock + 1; foot = H ? $('slot').getBoundingClientRect().top - $('stage').getBoundingClientRect().top : 0; under = H ? (foot + (race.phase === 'race' ? 0 : $('slot').offsetHeight) + W * GAP) / H : .14; }
-  if (H && clock === measured - 1 && $('medals').offsetHeight) lowered = ($('slot').getBoundingClientRect().top - $('medals').getBoundingClientRect().top) / H;
+  if (H && clock === measured - 1 && $('medals').offsetHeight) lowered = ($('slot').getBoundingClientRect().top - $('medals').getBoundingClientRect().top - lift) / H;
   const up = Math.atan((1 - 2 * (under - .004 - .055)) * Math.tan(camera.fov * Math.PI / 360)), nose = EYE.z - (EYE.y - 20) / Math.tan(Math.max(.3, Math.atan2(EYE.y, EYE.z) - up));
   FRONT = Math.max(-170, Math.min(20, (nose + 11 - nudge) / CLOSER));
   // as far as the medals push the leader down the picture, so far down goes the last: the course between them stays as long as it was
@@ -1677,11 +1684,9 @@ $('guest').addEventListener('submit', e => {
   const c = findCountry(text, COUNTRIES);
   if (c < 0) { $('guestNote').textContent = 'لم أجد هذه الدولة في اللعبة.'; return; }
   if (what === 'comment' && !bare(text, COUNTRIES[c])) { $('guestNote').textContent = 'هذا التعليق ما ينحسب. ينحسب اسم الدولة إذا انكتب لحاله.'; return; }
-  if (what === 'own' && !race.gifts[c]) { $('guestNote').textContent = 'هذه الدولة ما لها هدية خاصة. تدخل بكتابة اسمها.'; return; }
   rehearse();
   $('guestNote').textContent = '';
-  if (what === 'own') take({ type: 'gift', user, name, coins: 1, id: race.gifts[c].id });      // no name written: the gift alone says which country, and brings it in
-  else take({ type: 'comment', user, name, text: COUNTRIES[c].name });
+  take({ type: 'comment', user, name, text: COUNTRIES[c].name });
   if (what === 'likes') take({ type: 'like', user, name, count: 100 });
   if (what === 'gift') take({ type: 'gift', user, name, coins: 10 });
   $('panel').classList.remove('open');

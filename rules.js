@@ -196,6 +196,9 @@ export class Race {
     this.banked = Array(n).fill(0);   // when it arrived
     this.seen = Array(n).fill(0);     // when each country was last named or supported
     this.missed = Array(n).fill(0);   // races each country has waited for a place
+    this.gave = Array(n).fill(0);     // how much of `points` came as gifts,
+    this.gaveNext = Array(n).fill(0); // and how much of `bank`
+    this.stays = [];                  // the countries somebody gave to in the race before: they keep their place in this one
     this.mark = -1;                   // where the clock of `seen` stood when this race began
     this.length = this.settings.raceSeconds;
     this.wins = Array(n).fill(0);
@@ -245,34 +248,14 @@ export class Race {
       v.likes += ev.count;
       this.likes(v, ev);
     } else if (ev.type === 'gift') {
-      const pts = Math.round(ev.coins * this.settings.coin), c = this.giftOf(ev);
+      const pts = Math.round(ev.coins * this.settings.coin);
       if (pts <= 0) return;
-      if (c >= 0 && v.country >= 0 && c !== v.country) {       // a country's gift goes to that country and to no other; its sender's own country, and every other gift of theirs, stays as it was
-        this.add(c, pts, ev);
-        return;
-      }
-      if (c >= 0 && v.country < 0) {  // whoever has no country yet is with the one whose gift they send
-        v.country = c;
-        this.enlist(c, ev.name);
-        this.notify('join', { country: c, name: ev.name });
-        const held = v.pending;
-        v.pending = 0;
-        this.add(c, held, ev);
-        this.likes(v, ev);
-      }
-      if (v.country < 0) {
+      if (v.country < 0) {            // no gift belongs to a country: every one goes to the country its sender wrote, and waits for that
         v.pending += pts;
         v.name = ev.name;
         this.notify('choose', { name: ev.name });
       } else { v.gave = true; this.add(v.country, pts, ev); }
     }
-  }
-
-  /** The country a gift belongs to: its own gift, or a heart that names it, as in "I Love UAE" or "Qatar Heart"; -1 for any other. */
-  giftOf(ev) {
-    const byId = this.gifts.findIndex(g => ev.id && g?.id === String(ev.id)), i = byId >= 0 ? byId : this.gifts.findIndex(g => g && sameGift(g, ev));
-    if (i >= 0) return i;
-    return /\b(love|heart)\b|احب|قلب/.test(normalize(ev.gift ?? '')) ? findCountry(ev.gift, this.list) : -1;
   }
 
   likes(v, ev) {
@@ -309,9 +292,9 @@ export class Race {
   shift(user, name, from, to, pts, book) {
     if (!this.list[to] || from === to || !(pts > 0)) return 0;
     const id = user + '|' + from, now = this.phase === 'race' && (book === this.fans || (book === this.nextFans && !book.has(id))) && this.fans.has(id);
-    const at = now ? this.fans : book === this.nextFans && book.has(id) ? book : null, sums = now ? this.points : this.bank, f = at?.get(id);
+    const at = now ? this.fans : book === this.nextFans && book.has(id) ? book : null, sums = now ? this.points : this.bank, gave = now ? this.gave : this.gaveNext, f = at?.get(id);
     const took = f ? Math.min(pts, f.points, sums[from]) : 0;
-    if (took) { sums[from] -= took; if (f.points > took) at.set(id, { ...f, points: f.points - took }); else at.delete(id); }
+    if (took) { sums[from] -= took; gave[from] = Math.max(0, gave[from] - took); if (f.points > took) at.set(id, { ...f, points: f.points - took }); else at.delete(id); }
     const v = this.viewer(user);
     v.country = to; v.gave = true;
     this.add(to, pts, { type: 'gift', user, name });
@@ -321,6 +304,8 @@ export class Race {
   /** A real stream begins: nothing from the rehearsal counts in it. */
   forget() {
     this.bank.fill(0);
+    this.gave.fill(0);
+    this.gaveNext.fill(0);
     this.nextFans = new Map();
     this.viewers.clear();
     this.called = null;
@@ -335,8 +320,8 @@ export class Race {
     this.seen[country] = ++this.stamp;
     if (this.active.includes(country)) return true;
     if (!['wait', 'countdown', 'race'].includes(this.phase)) return false;
-    if (this.active.length >= MAX) {      // a full course: a country nobody supports in this race withdraws, whoever was quiet longest first
-      const idle = this.active.filter(i => !this.points[i] && !this.bank[i]).sort((a, b) => this.seen[a] - this.seen[b])[0];
+    if (this.active.length >= MAX) {      // a full course: a country nobody supports in this race, nor gave to in the one before, withdraws, whoever was quiet longest first
+      const idle = this.active.filter(i => !this.points[i] && !this.bank[i] && !this.stays.includes(i)).sort((a, b) => this.seen[a] - this.seen[b])[0];
       if (idle === undefined) return false;
       this.active.splice(this.active.indexOf(idle), 1);
       this.notify('leave', { country: idle });
@@ -345,7 +330,8 @@ export class Race {
     this.missed[country] = 0;
     if (this.phase === 'race' && this.bank[country]) {       // what waited for a place flies along with it
       this.points[country] += this.bank[country];
-      this.bank[country] = 0;
+      this.gave[country] += this.gaveNext[country];
+      this.bank[country] = this.gaveNext[country] = 0;
       this.reached[country] = ++this.stamp;
       for (const [k, f] of this.nextFans) if (f.country === country) { this.fans.set(k, { ...f, points: f.points + (this.fans.get(k)?.points ?? 0) }); this.nextFans.delete(k); }
       this.recalled();
@@ -360,20 +346,23 @@ export class Race {
     this.called = next ? { country: next.country, name: next.name } : c >= 0 ? { country: c, name: '' } : null;
   }
 
-  /** Who is on the course when a race is set up: the starters, everyone who flew in the last one, and every country supported since. */
+  /**
+   * Who is on the course when a race is set up: the starters, everyone who flew in the last one, and every country supported since. When they are
+   * too many, a country that somebody gave to in the last race keeps its place, always; the others make room for those that wait for one.
+   */
   seat() {
     const held = this.bank.map((_, i) => i).filter(i => this.bank[i] > 0).sort((a, b) => this.banked[a] - this.banked[b]);
     const flown = this.chosen ? this.active.filter(i => this.seen[i] > 0) : this.active;
     this.chosen = false;
     const all = [...new Set([...this.starters, ...flown, ...held])];
-    const least = (a, b) => this.points[a] - this.points[b] || this.seen[a] - this.seen[b] || all.indexOf(b) - all.indexOf(a);
-    while (all.length > MAX) {            // support that waits goes before an idle country, and the least supported in the last race makes room first
-      const [out] = all.filter(i => !this.bank[i]).sort(least);
-      if (out === undefined) break;
-      all.splice(all.indexOf(out), 1);
-    }
-    if (all.length > MAX) all.sort((a, b) => this.missed[b] - this.missed[a] || this.bank[b] - this.bank[a]);      // all of them have support waiting: whoever was left out goes first
-    this.active = all.slice(0, MAX);
+    if (all.length > MAX) {
+      const were = new Set(this.active), order = all.slice();
+      const rank = i => were.has(i) ? (this.gave[i] || this.gaveNext[i] ? 3 : 0) : this.gaveNext[i] ? 2 : this.bank[i] ? 1 : 0;      // gave and flew; gave and waits; was named and waits; nobody gave
+      const first = (a, b) => rank(b) - rank(a) || (rank(a) ? this.missed[b] - this.missed[a] || this.bank[b] - this.bank[a] : 0)
+        || this.points[b] - this.points[a] || this.seen[b] - this.seen[a] || order.indexOf(a) - order.indexOf(b);
+      const stay = new Set(all.sort(first).slice(0, MAX));
+      this.active = order.filter(i => stay.has(i));
+    } else this.active = all;
   }
 
   /** The host picks other starters: countries that viewers brought in stay. */
@@ -400,13 +389,13 @@ export class Race {
 
   /** The race as it stands, for the device to keep, and back again after the page was closed. */
   save() {
-    const { phase, left, length, active, points, reached, bank, banked, seen, missed, stamp, mark } = this;
-    return { ids: this.list.map(c => c.id).join(), phase, left, length, active, points, reached, bank, banked, seen, missed, stamp, mark, fans: [...this.fans], nextFans: [...this.nextFans] };
+    const { phase, left, length, active, points, reached, bank, banked, gave, gaveNext, stays, seen, missed, stamp, mark } = this;
+    return { ids: this.list.map(c => c.id).join(), phase, left, length, active, points, reached, bank, banked, gave, gaveNext, stays, seen, missed, stamp, mark, fans: [...this.fans], nextFans: [...this.nextFans] };
   }
   load(d) {
     if (d?.ids !== this.list.map(c => c.id).join()) return false;
     const { phase, left, ids, fans, nextFans, ...rest } = d;
-    Object.assign(this, rest, { fans: new Map(fans), nextFans: new Map(nextFans), leader: -1 });
+    Object.assign(this, { gave: d.points.slice(), gaveNext: d.bank.slice() }, rest, { fans: new Map(fans), nextFans: new Map(nextFans), leader: -1 });
     this.recalled();
     if (phase === 'race') { this.leader = Math.max(...this.points) > 0 ? this.ranking()[0] : -1; this.enter('race', left); }
     else if (phase === 'lobby') this.enter('lobby', 0);
@@ -417,12 +406,17 @@ export class Race {
   add(country, pts, ev) {
     if (!(pts > 0)) return;
     const seated = this.enlist(country, ev.name), live = this.phase === 'race' && seated;
-    if (['wait', 'countdown', 'race'].includes(this.phase) && !seated) { this.missed[country] ||= 1; this.notify('full', { country, name: ev.name }); }   // no place left: it counts, and flies, in the next race
+    if (['wait', 'countdown', 'race'].includes(this.phase) && !seated) {      // no place left: it counts in the next race that has one for it. Said only when a place does come free
+      this.missed[country] ||= 1;
+      if (this.active.some(i => !this.gave[i] && !this.gaveNext[i])) this.notify('full', { country, name: ev.name });
+    }
     if (live) {
       this.points[country] += pts;
+      if (ev.type === 'gift') this.gave[country] += pts;
       this.reached[country] = ++this.stamp;
     } else {
       this.bank[country] += pts;
+      if (ev.type === 'gift') this.gaveNext[country] += pts;
       this.banked[country] = ++this.stamp;
       this.called ??= { country, name: ev.name };
     }
@@ -481,6 +475,8 @@ export class Race {
   /** The aircraft line up; the first support sends them off, also support that came during the last show. `now` does not wait for it. */
   start(now = false) {
     this.seat();                          // looks at the points of the race before
+    this.stays = this.active.filter(i => this.gave[i] > 0);
+    this.gave.fill(0);
     this.points.fill(0);
     this.reached.fill(0);
     this.result = null;
@@ -497,7 +493,7 @@ export class Race {
   /** `keep`: what this race had counted is not thrown away, the next one begins with it. */
   stop(keep = false) {
     if (keep && this.phase === 'race') {
-      for (const i of this.active) if (this.points[i]) { this.bank[i] += this.points[i]; this.points[i] = 0; this.banked[i] = ++this.stamp; }
+      for (const i of this.active) if (this.points[i]) { this.bank[i] += this.points[i]; this.points[i] = 0; this.gaveNext[i] += this.gave[i]; this.gave[i] = 0; this.banked[i] = ++this.stamp; }
       for (const [k, f] of this.fans) this.nextFans.set(k, { ...f, points: f.points + (this.nextFans.get(k)?.points ?? 0) });
       this.fans = new Map();
       this.recalled();
@@ -518,9 +514,11 @@ export class Race {
     if (this.phase === 'countdown') {
       const flies = this.list.map((_, i) => this.active.includes(i));
       this.points = this.bank.map((b, i) => flies[i] ? b : 0);
+      this.gave = this.gaveNext.map((g, i) => flies[i] ? g : 0);
       this.reached = this.banked.slice();
       this.length = this.settings.raceSeconds;
       this.bank = this.bank.map((b, i) => flies[i] ? 0 : b);      // support for countries without a place waits for the next race
+      this.gaveNext = this.gaveNext.map((g, i) => flies[i] ? 0 : g);
       this.fans = new Map([...this.nextFans].filter(([, f]) => flies[f.country]));
       this.nextFans = new Map([...this.nextFans].filter(([, f]) => !flies[f.country]));
       this.leader = -1;

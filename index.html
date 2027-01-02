@@ -34,7 +34,7 @@ body{margin:0;background:var(--sand);color:var(--ink);font:700 16px/1.5 Tajawal,
    The flags stand right below the buttons, then one line of news; the results take their place. */
 /* the three countries that came first most often, and how many times: a medal, the flag, the number. A place nobody has taken is left empty.
    The flags, the news and the leader's nose come below it; game.js moves the last aircraft down by as much, so the course between the first and the last is as long as without it */
-#medals{top:var(--top);inset-inline:1.6cqw;height:9.2cqw;direction:ltr;display:grid;grid-template-columns:repeat(3,1fr);gap:1.9cqw;pointer-events:none}.won #medals{display:none}
+#medals{top:calc(var(--top) - var(--lift,0px));inset-inline:1.6cqw;height:9.2cqw;direction:ltr;display:grid;grid-template-columns:repeat(3,1fr);gap:1.9cqw;pointer-events:none}.won #medals{display:none}
 #medals>div{display:flex;align-items:center;border:.5cqw solid var(--edge);border-radius:1.5cqw;background:var(--fill);padding-inline:1.5cqw 2.1cqw;gap:1.5cqw;color:#fff}
 #medals svg{width:6.6cqw;height:6.6cqw;flex:none;display:block;overflow:visible}#medals img{width:8.1cqw;height:5.6cqw;object-fit:cover;flex:none;border-radius:.8cqw;box-shadow:0 0 0 .18cqw #ffffff73}
 #medals b{margin-inline-start:auto;font:900 5.2cqw/1 Tajawal,"Segoe UI",sans-serif;-webkit-text-stroke:.26cqw #fff;transform:translateY(.7cqw);font-variant-numeric:tabular-nums}#medals b.long{font-size:4.1cqw;-webkit-text-stroke-width:.18cqw}
@@ -268,14 +268,14 @@ body.clean #gear{opacity:0}body.clean #gear:hover,body.clean #gear:focus-visible
   <label class="check" for="autoNext"><input type="checkbox" id="autoNext">سباق جديد تلقائياً</label>
   </div></details>
   <details class="fold" name="fold"><summary>طائرات البداية <span id="picked"></span></summary><div>
-  <p>يبدأ أول سباق بهذه الطائرات. وأي مشاهد يكتب اسم دولته لحاله، بدون كلام معه، تدخل طائرتها وتبقى في السباقات التالية، حتى 7 طائرات. يكتبه مرة واحدة، وبعدها إعجاباته وهداياه لدولته. وكل مرة يكتب اسمها لحاله تنحسب نقاط، وأي كلام ثاني ما ينحسب. وإذا اكتمل العدد وجاءت دولة جديدة، تنسحب دولة ليس لها دعم في هذا السباق وتدخل الجديدة مكانها. وإذا كانت السبع كلها مدعومة، تدخل في السباق التالي.</p>
+  <p>يبدأ أول سباق بهذه الطائرات. وأي مشاهد يكتب اسم دولته لحاله، بدون كلام معه، تدخل طائرتها وتبقى في السباقات التالية، حتى 7 طائرات. يكتبه مرة واحدة، وبعدها إعجاباته وهداياه لدولته. وكل مرة يكتب اسمها لحاله تنحسب نقاط، وأي كلام ثاني ما ينحسب. وإذا اكتمل العدد وجاءت دولة جديدة، تنسحب لها في السباق التالي دولة ما أحد دعمها بهدية. والدولة اللي لها داعم ما تطلع. وإذا كانت السبع كلها مدعومة، تنتظر الجديدة حتى يفضى مكان.</p>
   <label for="teamSeek">كل دول العالم موجودة. ابحث عن دولة<input id="teamSeek" type="search" autocomplete="off" placeholder="البرازيل"></label>
   <div id="teams"></div>
   <button id="apply" type="button" disabled>اعتمد طائرات البداية</button>
   </div></details>
   <details class="fold" name="fold"><summary>التجربة قبل البث</summary><div>
   <form id="guest"><label for="guestText">جرّب كأنك مشاهد. اكتب اسم دولة<input id="guestText" autocomplete="off" placeholder="مصر"></label>
-    <div class="trio"><button value="comment">تعليق</button><button value="likes">100 تكبيسة</button><button value="own">هدية الدولة</button><button value="gift">هدية 10 عملات</button></div>
+    <div class="trio"><button value="comment">تعليق</button><button value="likes">100 تكبيسة</button><button value="gift">هدية 10 عملات</button></div>
     <p id="guestNote" role="status"></p></form>
   <label class="check" for="bots"><input type="checkbox" id="bots">مشاهدون وهميون</label>
   <label class="check" for="taps"><input type="checkbox" id="taps" checked>التشجيع بلمس الأعلام</label>
@@ -304,7 +304,7 @@ body.clean #gear{opacity:0}body.clean #gear:hover,body.clean #gear:focus-visible
   <p>الأغاني المسجّلة لها حقوق، وقد يكتم تيك توك البث بسببها. استخدم ما تملك حق بثه.</p>
   </div></details>
   <details class="fold" id="giftBox" name="fold"><summary>هدايا الدول</summary><div>
-  <p>22 دولة لكل واحدة منها هدية بعملة واحدة، وبقية دول العالم تدخل بكتابة اسمها أو علمها. وتقدر تعطي أي دولة هدية من هنا. من يرسل هدية الدولة تدخل طائرة الدولة، وما تروح إلا لها. وبقية هدايا الداعم تروح للدولة اللي كتب اسمها، وإذا ما كتب اسم، فأول هدية دولة يرسلها تثبّت دولته.</p>
+  <p>كل هدايا الداعم تروح للدولة اللي كتب اسمها، أيًا كانت الهدية. وإذا ما كتب اسم، تنتظر هداياه حتى يكتبه. والهدية هنا صورة تحت العلم فقط، وما تحدد الدولة.</p>
   <p>تيك توك يعرض هدايا مختلفة حسب البلد. إذا ما لقيت هدية عندك، غيّرها من هنا. وأي هدية بعملة واحدة تصل في بثك تنضاف للقائمة.</p>
   <label class="check" for="icons"><input type="checkbox" id="icons" checked>إظهار صورة الهدية تحت علم الدولة</label>
   <label for="giftSeek">ابحث عن دولة<input id="giftSeek" type="search" autocomplete="off" placeholder="البرازيل"></label><div id="gifts"></div>
