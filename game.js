@@ -570,7 +570,7 @@ function onRace(kind, d) {
   }
   else if (kind === 'enter') { showBanner(flag(d.country), COUNTRIES[d.country].name + ' تدخل السباق'); beep(440, .14); beep(660, .14, .12); beep(880, .3, .24); if (makeJet) jetOf(d.country).boost = 3; }
   else if (kind === 'full') { if (clock - lastFull > 4) { lastFull = clock; announce(d.country, 'تدخل السباق القادم'); } }
-  else if (kind === 'choose') { if (clock - lastAsk > 6) { lastAsk = clock; showBanner(el('bdi', { textContent: d.name }), ' اكتب اسم بلدك'); } }      // support with no country yet waits for one
+  // 'choose', support with no country yet: it waits for one without a word. Nothing on this screen asks anybody to write or to give
   else if (kind === 'lead') {
     if (clock - lastLead > 5 && clock - lastShout > 2.6) { lastLead = clock; announce(d.country, 'في الصدارة'); }
   }
@@ -639,7 +639,7 @@ function patron(dt) {
   berth += (want - berth) * Math.min(1, dt * 2.5); rested += ((mate ? 1 : 0) - rested) * Math.min(1, dt * 1.5);      // the camera does not sway while there is a frame: it would sway with it
   if (!mate) return;
   v3.copy(j.seat); v3.z -= 8 * j.root.scale.x; v3.project(camera);
-  const y = Math.max((1 - v3.y) / 2 * H + W * .006, brow + W * .006 + s * .911), right = y > $('pad').offsetTop ? W * .755 : W * .985, x = Math.max(W * .015 + s / 2, Math.min(right - s / 2, (v3.x + 1) / 2 * W));
+  const y = Math.max((1 - v3.y) / 2 * H + W * .006, brow + W * .006 + s * .911), right = !$('pad').hidden && y > $('pad').offsetTop ? W * .755 : W * .985, x = Math.max(W * .015 + s / 2, Math.min(right - s / 2, (v3.x + 1) / 2 * W));
   // once the aircraft has arrived in front; and it goes and comes in its place, so a close look of the camera does not drag it along
   mate.on = v3.z < 1 && !(shot?.near > 0) && y < foot + berth + W * (mate.on ? .12 : .035) && (mate.on || berth > want - W * .015);
   mate.box.style.opacity = mate.on ? 1 : 0;
@@ -658,7 +658,7 @@ function atTop(dt) {
 }
 // how far down the screen its nose is; its own place, also while it flies a figure
 function noseOf(j) { v3.copy(j.seat); v3.z -= 8 * j.root.scale.x; return (1 - v3.project(camera).y) / 2 * H; }
-let shoutTimer, lastLead = -9, lastFull = -9, lastAsk = -9, lastShout = -9;
+let shoutTimer, lastLead = -9, lastFull = -9, lastShout = -9;
 function shout(country, name, points) { lastShout = clock; showBanner(...(name ? [el('bdi', { textContent: name }), ' يطلق ' + COUNTRIES[country].name] : [COUNTRIES[country].name + ' تنطلق ']), flag(country), el('bdi', { dir: 'ltr', textContent: '+' + num(points) })); }      // support the host gives from the second phone has no name
 /** Support that was put right: the aircraft it now sends off flies in the name of whoever gave it. */
 function flew(name, country) { if (!['countdown', 'race'].includes(race.phase) || !race.active.includes(country)) return; lastShout = clock; showBanner(flag(country), el('bdi', { textContent: name }), ' أطلق ' + COUNTRIES[country].name); }
@@ -1486,7 +1486,7 @@ function frame(real) {
   if (dark !== veiled) { veiled = dark; $('veil').style.opacity = dark; }
   const board = now.part === 'page' ? 1 : won ? 1 - dark : ''; if (board !== boarded) $('podium').style.opacity = boarded = board;
   // during a race the picture sits a little lower, under the results a little higher, clear of the comments; and beside the column of flags a little to the left
-  const lower = race.phase === 'countdown' || race.phase === 'race' || race.phase === 'finish' ? .055 : won && flying && home ? Math.max(-.3, Math.min(0, (act.part === 'results' ? .47 : camera.aspect > .6 ? .49 : .39) - seenAt(act.part === 'show' || !show ? jets[star].root.position : v3.fromArray(act.part === 'salute' ? show.jet.at(-1) : show.rest[Math.min(show.rest.length - 1, Math.round(act.t * show.fps))]).add(home)))) : 0, left = won ? 0 : .05;
+  const lower = race.phase === 'countdown' || race.phase === 'race' || race.phase === 'finish' ? .055 : won && flying && home ? Math.max(-.3, Math.min(0, (act.part === 'results' ? .47 : camera.aspect > .6 ? .49 : .39) - seenAt(act.part === 'show' || !show ? jets[star].root.position : v3.fromArray(act.part === 'salute' ? show.jet.at(-1) : show.rest[Math.min(show.rest.length - 1, Math.round(act.t * show.fps))]).add(home)))) : 0, left = won || $('pad').hidden ? 0 : .05;
   if (hard && since < .05) { slide = lower; aside = left; }
   const k25 = Math.min(1, dt * 2.5), raise = slide - (won ? 0 : .22 * zoomed);      // the close look is lifted clear of the comments
   slide += (lower - slide) * k25; aside += (left - aside) * k25;
@@ -1598,6 +1598,10 @@ if (!CALM) (async () => {                              // the route comes alive 
   const [rail, flow, end] = all, long = el('i', {}, flow), box = $('route'); rail.className = 'rail'; end.className = 'end';
   box.prepend(rail, long, end); box.classList.add('alive');
 })().catch(() => {});
+if ($('column')) {                                   // the column of flags and points: off unless the host turns it on
+  $('column').checked = store.get('column', false); $('pad').hidden = !$('column').checked;
+  $('column').addEventListener('change', e => { store.set('column', e.target.checked); $('pad').hidden = !e.target.checked; });
+}
 $('icons').checked = store.get('icons', true); showGifts();
 $('icons').addEventListener('change', () => { store.set('icons', $('icons').checked); showGifts(); });
 for (const id of ['songs', 'sound', 'engine', 'taps', 'photos'].filter($)) {      // the page of an earlier version, on the phone for one visit, has no `photos`
