@@ -15,7 +15,7 @@ const store = {
 };
 const COUNTRIES = ALL, starters = () => lineup(store.get('starters') ?? location.hash.slice(1).split('-')).map(c => ALL.indexOf(c));
 const BEASTS = globalThis.RACE ?? null;         // another kind of race: dragon/dragon.js brings its racers and its world; none: aircraft over the runway
-const LANE = 9.2, SPEED = 185, CALM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const LANE = 9.2, SPEED = 290, CALM = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const num = n => Math.round(n).toLocaleString('en-US');
 const short = n => n < 1e4 ? num(n) : n < 1e6 ? Math.floor(n / 100) / 10 + 'K' : Math.floor(n / 1e4) / 100 + 'M';      // never more than there is
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
@@ -627,7 +627,7 @@ function person(f, i) {
 // name on its plate. It stands upright and still between the medals and the aircraft's nose, and goes only where the aircraft goes. Where the medals have left it
 // too little room the leader flies so much lower, and the last one as much (see frameCrew).
 const FACE = .16;                                  // how wide the frame is, in widths of the picture
-let mate = null, berth = 0, brow = 0, looked = -9;  // berth: how far the frame keeps the leader down the picture; brow: where the medals end
+let mate = null, berth = 0, brow = 0, rested = 0, looked = -9;  // berth: how far the frame keeps the leader down the picture; brow: where the medals end
 function patron(dt) {
   const j = race.phase === 'race' && $('photos')?.checked && !BEASTS && lead >= 0 && jets[lead]?.root.visible ? jets[lead] : null;
   if (!j || clock > looked + .4 || clock < looked) {
@@ -636,12 +636,14 @@ function patron(dt) {
     if (key !== (mate?.key ?? '')) { mate?.box.remove(); mate = key ? framed(f, lead, key) : null; }
   }
   const s = FACE * W, want = mate ? Math.max(0, brow + W * .008 + s * .911 - W * .006 - foot - W * GAP) : 0;
-  berth += (want - berth) * Math.min(1, dt * 2.5);
+  berth += (want - berth) * Math.min(1, dt * 2.5); rested += ((mate ? 1 : 0) - rested) * Math.min(1, dt * 1.5);      // the camera does not sway while there is a frame: it would sway with it
   if (!mate) return;
   v3.copy(j.seat); v3.z -= 8 * j.root.scale.x; v3.project(camera);
   const y = Math.max((1 - v3.y) / 2 * H + W * .006, brow + W * .006 + s * .911), right = y > $('pad').offsetTop ? W * .755 : W * .985, x = Math.max(W * .015 + s / 2, Math.min(right - s / 2, (v3.x + 1) / 2 * W));
-  mate.box.style.opacity = v3.z < 1 && !(shot?.near > .05) && y < foot + berth + W * .12 ? 1 : 0;      // once it is in front: on its way there nobody else is covered
-  mate.box.style.transform = `translate(${(x - s / 2).toFixed(2)}px,${(y - s * .934).toFixed(2)}px)`;
+  // once the aircraft has arrived in front; and it goes and comes in its place, so a close look of the camera does not drag it along
+  mate.on = v3.z < 1 && !(shot?.near > 0) && y < foot + berth + W * (mate.on ? .12 : .035) && (mate.on || berth > want - W * .015);
+  mate.box.style.opacity = mate.on ? 1 : 0;
+  if (mate.on) mate.box.style.transform = `translate(${(x - s / 2).toFixed(2)}px,${(y - s * .934).toFixed(2)}px)`;
 }
 function framed(f, i, key) {
   const art = kind => el('img', { className: kind, src: asset(`assets/face_${kind}1.webp`), alt: '' }), [seen, line, fit] = person(f, i), box = el('div', { className: 'face' }, art('glow'), ...seen, art('frame'), art('shine'), art('ember'), line);
@@ -651,7 +653,7 @@ function framed(f, i, key) {
 // The camera sways a little: the leader follows it slowly, so its nose stays at the very top wherever it flies.
 function atTop(dt) {
   const j = jets[lead];
-  if (race.phase !== 'race' || shot?.near > .05 || !j?.root.visible || j.move || Math.abs(j.vz) >= 6 || Math.abs(j.z - FRONT * CLOSER) >= 12) return;
+  if (race.phase !== 'race' || shot?.near > .05 || !j?.root.visible || Math.abs(j.vz) >= 6 || Math.abs(j.z - FRONT * CLOSER) >= 12) return;
   nudge = Math.max(-14, Math.min(14, nudge + (noseOf(j) - foot - berth - W * GAP) / W * 120 * Math.min(.05, dt)));
 }
 // how far down the screen its nose is; its own place, also while it flies a figure
@@ -1105,13 +1107,14 @@ function unpack(j) {
     await new Promise(r => setTimeout(r, 40));
   });
 }
-// Whoever leads the race shows off: a grand figure on taking the lead or when supported, another every few seconds. All keyed in Blender.
+// Whoever leads the race shows off: it rolls round itself, twice the faster one on taking the lead or when supported, and again every few seconds. Nothing but
+// rolls, on the spot: it never leaves its lane nor climbs, so its supporter's frame stands still. Keyed in Blender.
 const BIG = 1.4;                                    // the leader is drawn this much larger, and its neighbours make room
-const GRAND = ['loop', 'climb', 'barrel'], EASY = ['wave', 'roll', 'barrel', 'double', 'loop', 'climb'];
+const ROLLS = ['roll', 'double'];
 let due = 0, grand = false, figures = 0, taken = false, shot = null, again = 0, thunder = 0, zoomed = 0;
 function start(j, name) {
   const m = show.moves[name];
-  j.move = { ...m, level: name === 'roll' || name === 'double' || name === 'wave', t: 0, secs: (m.at.length - 1) / show.fps };
+  j.move = { ...m, level: true, t: 0, secs: (m.at.length - 1) / show.fps };
 }
 const inView = j => j.ready && show?.closeEye && !CALM && !shot && clock > again && race.left > 9;
 function showOff(first) {
@@ -1123,8 +1126,7 @@ function showOff(first) {
     again = clock + (taken ? 12 : 16);
   }
   if (!j || !show?.moves || CALM || clock < due || j.move || j.armed || !j.ready || race.left < 4.5) return;      // level again before the finish line
-  const second = jets[race.ranking()[1]], level = shot || race.active.length > 1 && second.z - j.z < 26;      // a loop falls back a little: only with room behind, so the leader never drops among the others
-  start(j, level ? (shot ? ['barrel', 'double'] : ['barrel', 'double', 'wave', 'roll'])[figures++ % (shot ? 2 : 4)] : grand ? GRAND[Math.floor(Math.random() * GRAND.length)] : EASY[figures++ % EASY.length]);
+  start(j, grand || shot ? 'double' : ROLLS[figures++ % ROLLS.length]);
   grand = taken = false;
   due = clock + j.move.secs + 4.5 + Math.random() * 2;
 }
@@ -1151,9 +1153,8 @@ function figure(j, dt) {
   if (!m) return;
   m.t += dt;
   if (m.t >= m.secs) { j.move = null; return; }
-  j.root.position.add(follow(m.at, show.fps, m.t, v3));
-  j.root.position.z += v3.y * (j.size - 1) * 1.2;                   // a larger aircraft climbs a little further back, clear of the flags
-  j.root.quaternion.multiply(follow(m.turn, show.fps, m.t, turned));
+  follow(m.turn, show.fps, m.t, turned); turned.x = turned.y = 0;    // round its own length alone: the nose stays where it is
+  j.root.quaternion.multiply(turned.normalize());
 }
 // After the line the others break away from the winner: one after the other they bank, turn out and are gone past the edge of the picture.
 function leave(j, i) {
@@ -1342,17 +1343,18 @@ function frame(real) {
   // after the win the ground passes at the speed of the camera ship
   pace += ((race.phase === 'wait' ? .3 : 1) - pace) * Math.min(1, dt * 4);   // waiting aircraft hold back, then the support sends them off
   const run = dt * (won && flying ? show.pace[Math.min(show.pace.length - 1, Math.round((act.part === 'show' ? act.t : 99) * show.fps))] : SPEED * pace);
-  for (const [m, period, base = 0, rate = 1] of moving) m.position.z = base + ((m.position.z - base + run * rate) % period);
+  const passed = run + (won && flying ? dt * (SPEED - show.pace[0]) * Math.exp(-2.5 * (clock - wonAt)) : 0);      // behind the line the ground slows down, it does not do so at once
+  for (const [m, period, base = 0, rate = 1] of moving) m.position.z = base + ((m.position.z - base + passed * rate) % period);
   wind.visible = !won && !CALM;
   airMat.opacity = .55 * rush.value * rush.value * Math.max(0, 1 - 2 * (shot?.near ?? 0));      // none right in front of the lens
-  sandMap.offset.y = (sandMap.offset.y + run / 100) % 100;    // every sampling scale is a whole number per 100
+  sandMap.offset.y = (sandMap.offset.y + passed / 100) % 100;    // every sampling scale is a whole number per 100
   rush.value += ((won ? 0 : racing ? .8 : .3) - rush.value) * Math.min(1, dt * 2);
   // the start gate arrives as the countdown ends, the finish gate as the race does
   if (startGate.visible) {
     startGate.position.z = race.phase === 'countdown' ? 10 - race.left * SPEED : startGate.position.z + run;
     if (startGate.position.z > 190) startGate.visible = false;
   }
-  if (endGate.visible && (endGate.position.z += run) > 190) endGate.visible = false;
+  if (endGate.visible && (endGate.position.z += passed) > 190) endGate.visible = false;
 
   frameCrew(dt);
   const order = race.ranking(), top = race.points[order[0]], far = ahead(order.map(i => race.points[i]), WORTH);
@@ -1405,11 +1407,11 @@ function frame(real) {
     if (j.armed && race.phase === 'race' && j.z < 70) { if (!(shot ? shot.j === j && shot.near < .55 && shot.t < 2 : place === 0 && !j.move && inView(j)) && launch(j)) j.armed--; else if (j.move && j.move.t > j.move.secs - .1) j.move = null; }
     const high = (slot % 2) * 4 + grown * 4;                          // a higher one looks further ahead: drawn that much back
     j.boost *= Math.exp(-dt * 1.1);
-    const win = won && star === i, sway = Math.sin(clock * 1.1 + j.seed);
+    const win = won && star === i, calm = won ? 1 : 1 - grown, sway = Math.sin(clock * 1.1 + j.seed) * calm;      // the leader does not rock: the frame ahead of it stands still
     j.roll += (sway * .1 - Math.max(-.5, Math.min(.5, j.vx * .05)) - j.roll) * Math.min(1, dt * 4);
     (j.was ??= new THREE.Vector3()).copy(j.root.position); (j.faced ??= new THREE.Quaternion()).copy(j.root.quaternion);
     const near = 1 - .0033 * Math.max(0, j.z) / CLOSER;               // further back is nearer the camera: drawn in by as much, so the row fits the picture
-    j.root.position.set((j.x + sway * .5) * near, 14 + high + Math.sin(clock * 1.4 + j.seed * 2) * .7, j.z + high * .9);
+    j.root.position.set((j.x + sway * .5) * near, 14 + high + Math.sin(clock * 1.4 + j.seed * 2) * .7 * calm, j.z + high * .9);
     j.grew = mix(j.grew ?? 0, race.phase === 'race' || race.phase === 'finish' ? far[place] : 0, Math.min(1, dt * 1.5));      // the further forward, the larger
     const show1 = Math.max(1, Math.min(1.31, 1.11 + .0515 * Math.log(Math.max(1, race.points[i]) / 300)));      // the winner flies its show in the size its points give, however near the race was
     j.wide = win || race.phase === 'finish' && place === 0 ? mix(j.wide ?? show1, show1, Math.min(1, dt * (win ? 5 : 1.2))) : 1 + .0018 * Math.max(0, -j.z) / CLOSER + .3 * j.grew;
@@ -1468,7 +1470,7 @@ function frame(real) {
         const t = race.phase === 'wait' ? 1.2 - 1.2 * Math.cos(since * .35) : 6 - race.left, s = Math.max(0, Math.min(1, (t - 2.4) / 3.4)), k = s * s * (3 - 2 * s), half = crew * LANE / 2;
         eyeTo.lerpVectors(follow(show.startEye, show.fps, t, v3).multiply(back.set(half, 1, 1)), EYE, k);
         lookTo.lerpVectors(follow(show.startAim, show.fps, t, v3).multiply(back.set(half, 1, 1)), LOOK, k);
-      } else eyeTo.addScaledVector(follow(show.drift, show.fps, clock % 16, v3), Math.min(1, since / 3) * CLOSER);
+      } else eyeTo.addScaledVector(follow(show.drift, show.fps, clock % 16, v3), Math.min(1, since / 3) * CLOSER * (1 - rested));
     }
     zoomed = 0;
     if (shot) closeUp(dt);
